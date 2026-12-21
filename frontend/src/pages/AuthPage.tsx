@@ -23,16 +23,30 @@ import { useI18n } from '../i18n/I18nContext';
 
 export function AuthPage() {
   const { login, register, apiMode } = useAuth();
-  const { t } = useI18n();
+  const { locale, setLocale, t } = useI18n();
   const navigate = useNavigate();
   const location = useLocation();
   const initialMode = location.pathname === '/register' ? 'register' : 'login';
 
+  useEffect(() => {
+    if (location.pathname === '/en' && locale !== 'en') {
+      setLocale('en');
+    }
+  }, [location.pathname, locale, setLocale]);
+
+  const isIndexable = location.pathname === '/' || location.pathname === '/en';
+  const isEnRoute = location.pathname === '/en';
+
   usePageSeo({
     title: t('seo.homeTitle'),
     description: t('seo.homeDescription'),
-    canonicalPath: '/',
-    robots: location.pathname === '/' ? 'index, follow' : 'noindex, follow',
+    canonicalPath: isEnRoute ? '/en' : '/',
+    robots: isIndexable ? 'index, follow' : 'noindex, follow',
+    ogLocale: locale === 'en' ? 'en_US' : 'de_DE',
+    ogImage:
+      locale === 'en'
+        ? 'https://cachebuilder.de/og-image-en.png'
+        : 'https://cachebuilder.de/og-image.png',
   });
 
   const [mode, setMode] = useState<'login' | 'register'>(initialMode);
@@ -154,7 +168,7 @@ export function AuthPage() {
     <div className="min-h-full flex flex-col bg-slate-50 text-slate-900">
       <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3">
-          <Link to="/" className="flex items-center gap-2.5">
+          <Link to={locale === 'en' ? '/en' : '/'} className="flex items-center gap-2.5">
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-sm">
               <Compass className="h-5 w-5" />
             </span>

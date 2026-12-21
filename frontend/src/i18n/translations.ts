@@ -1636,6 +1636,12 @@ export function translate(
 }
 
 export function detectInitialLocale(): Locale {
+  if (typeof window !== 'undefined') {
+    const pathname = window.location.pathname;
+    if (pathname === '/en' || pathname.startsWith('/en/')) {
+      return 'en';
+    }
+  }
   try {
     const stored = localStorage.getItem(LOCALE_STORAGE_KEY);
     if (stored === 'de' || stored === 'en') {

@@ -74,6 +74,7 @@ export function App() {
         <Routes>
           <Route path="/login" element={<PublicAuthRoute />} />
           <Route path="/register" element={<PublicAuthRoute />} />
+          <Route path="/en" element={<HomeRoute />} />
           <Route path="/" element={<HomeRoute />} />
           <Route
             path="/editor/:id"

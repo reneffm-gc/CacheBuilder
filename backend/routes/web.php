@@ -1,11 +1,24 @@
 <?php
 
+use App\Support\SeoHtmlRenderer;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
-// SPA-Fallback für alle Frontend-Routen (/, /login, /editor/..., /play/...)
-Route::get('/{any?}', function () {
+// SPA-Fallback für alle Frontend-Routen (/, /en, /login, /editor/..., /play/...)
+Route::get('/{any?}', function (Request $request) {
     $spaPath = public_path('app.html');
     if (file_exists($spaPath)) {
+        $html = file_get_contents($spaPath);
+        if ($html !== false) {
+            $locale = ($request->is('en') || $request->is('en/*') || $request->query('lang') === 'en')
+                ? 'en'
+                : 'de';
+
+            return response(SeoHtmlRenderer::render($html, $locale), 200, [
+                'Content-Type' => 'text/html; charset=UTF-8',
+            ]);
+        }
+
         return response()->file($spaPath, ['Content-Type' => 'text/html; charset=UTF-8']);
     }
 

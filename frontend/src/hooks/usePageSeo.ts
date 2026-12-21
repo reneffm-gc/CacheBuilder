@@ -8,6 +8,8 @@ export interface PageSeoOptions {
   canonicalPath?: string;
   robots?: string;
   ogType?: 'website' | 'article';
+  ogImage?: string;
+  ogLocale?: string;
 }
 
 function setMetaTag(attr: 'name' | 'property', key: string, content: string): void {
@@ -36,6 +38,8 @@ export function usePageSeo({
   canonicalPath = '/',
   robots = 'index, follow',
   ogType = 'website',
+  ogImage,
+  ogLocale,
 }: PageSeoOptions): void {
   useEffect(() => {
     const cleanPath = canonicalPath.startsWith('/') ? canonicalPath : `/${canonicalPath}`;
@@ -48,8 +52,15 @@ export function usePageSeo({
     setMetaTag('property', 'og:description', description);
     setMetaTag('property', 'og:url', canonicalUrl);
     setMetaTag('property', 'og:type', ogType);
+    if (ogImage) {
+      setMetaTag('property', 'og:image', ogImage);
+      setMetaTag('name', 'twitter:image', ogImage);
+    }
+    if (ogLocale) {
+      setMetaTag('property', 'og:locale', ogLocale);
+    }
     setMetaTag('name', 'twitter:title', title);
     setMetaTag('name', 'twitter:description', description);
     setCanonicalLink(canonicalUrl);
-  }, [title, description, canonicalPath, robots, ogType]);
+  }, [title, description, canonicalPath, robots, ogType, ogImage, ogLocale]);
 }

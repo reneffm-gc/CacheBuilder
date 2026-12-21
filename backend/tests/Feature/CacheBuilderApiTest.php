@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Support\SeoHtmlRenderer;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -241,5 +242,29 @@ class CacheBuilderApiTest extends TestCase
             ->assertOk()
             ->assertJsonPath('0.stats.startsCount', 1)
             ->assertJsonPath('0.stats.completionsCount', 1);
+    }
+
+    public function test_seo_html_renderer_outputs_english_meta_tags_and_valid_json_ld(): void
+    {
+        $sampleHtml = '<!doctype html><html lang="de"><head>'
+            .'<!-- SEO_HEAD_START --><title>DE</title><!-- SEO_HEAD_END -->'
+            .'</head><body><!-- NOSCRIPT_START --><noscript>DE</noscript><!-- NOSCRIPT_END --></body></html>';
+
+        $deOut = SeoHtmlRenderer::render($sampleHtml, 'de');
+        $this->assertStringContainsString('<html lang="de">', $deOut);
+        $this->assertStringContainsString('<title>DE</title>', $deOut);
+
+        $enOut = SeoHtmlRenderer::render($sampleHtml, 'en');
+        $this->assertStringContainsString('<html lang="en">', $enOut);
+        $this->assertStringContainsString('<link rel="canonical" href="https://cachebuilder.de/en" />', $enOut);
+        $this->assertStringContainsString('property="og:locale" content="en_US"', $enOut);
+        $this->assertStringContainsString('https://cachebuilder.de/og-image-en.png', $enOut);
+        $this->assertStringContainsString('Legal Notice', $enOut);
+
+        preg_match('/<script type="application\/ld\+json">(.*?)<\/script>/s', $enOut, $matches);
+        $this->assertNotEmpty($matches[1] ?? '');
+        $decoded = json_decode(trim($matches[1]), true);
+        $this->assertIsArray($decoded);
+        $this->assertCount(2, $decoded['@graph'] ?? []);
     }
 }

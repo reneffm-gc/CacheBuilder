@@ -1,3 +1,4 @@
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useI18n } from '../i18n/I18nContext';
 import type { Locale } from '../i18n/translations';
 
@@ -7,13 +8,24 @@ interface LanguageSwitcherProps {
 
 export function LanguageSwitcher({ compact = false }: LanguageSwitcherProps) {
   const { locale, setLocale, t } = useI18n();
+  const location = useLocation();
+  const navigate = useNavigate();
+
+  const handleSelect = (code: Locale) => {
+    setLocale(code);
+    if (location.pathname === '/' && code === 'en') {
+      navigate('/en', { replace: true });
+    } else if (location.pathname === '/en' && code === 'de') {
+      navigate('/', { replace: true });
+    }
+  };
 
   const btn = (code: Locale, label: string) => {
     const active = locale === code;
     return (
       <button
         type="button"
-        onClick={() => setLocale(code)}
+        onClick={() => handleSelect(code)}
         aria-pressed={active}
         className={`rounded-md font-semibold transition-colors ${
           compact ? 'px-1.5 py-0.5 text-[10px]' : 'px-2 py-1 text-[11px]'
