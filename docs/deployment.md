@@ -34,9 +34,12 @@
    sudo chmod -R 775 storage bootstrap/cache database
    ```
 
-4. **Backend-Tests prüfen (optional, vor `--no-dev` bzw. in Dev-Umgebung):**
+4. **Backend-Tests prüfen (optional, in Dev-Umgebung):**
    ```bash
-   php artisan test
+   composer install
+   ./vendor/bin/phpunit
+   # oder: php artisan test
+   composer install --no-dev --optimize-autoloader
    ```
 
 5. **Apache-VirtualHost aktivieren:**

@@ -13,11 +13,23 @@ class AuthController extends Controller
 {
     public function register(Request $request): JsonResponse
     {
-        $data = $request->validate([
-            'name' => ['required', 'string', 'max:120'],
-            'email' => ['required', 'email', 'max:190', 'unique:users,email'],
-            'password' => ['required', 'string', 'min:8', 'confirmed'],
-        ]);
+        $data = $request->validate(
+            [
+                'name' => ['required', 'string', 'max:120'],
+                'email' => ['required', 'email', 'max:190', 'unique:users,email'],
+                'password' => ['required', 'string', 'min:8', 'confirmed'],
+            ],
+            [
+                'name.required' => 'Bitte gib einen Namen an.',
+                'name.max' => 'Der Name darf höchstens 120 Zeichen lang sein.',
+                'email.required' => 'Bitte gib eine E-Mail-Adresse an.',
+                'email.email' => 'Bitte gib eine gültige E-Mail-Adresse an.',
+                'email.unique' => 'Diese E-Mail-Adresse ist bereits registriert.',
+                'password.required' => 'Bitte gib ein Passwort an.',
+                'password.min' => 'Das Passwort muss mindestens 8 Zeichen lang sein.',
+                'password.confirmed' => 'Die Passwort-Bestätigung stimmt nicht überein.',
+            ]
+        );
 
         $user = User::create([
             'name' => $data['name'],
@@ -39,10 +51,17 @@ class AuthController extends Controller
 
     public function login(Request $request): JsonResponse
     {
-        $data = $request->validate([
-            'email' => ['required', 'email'],
-            'password' => ['required', 'string'],
-        ]);
+        $data = $request->validate(
+            [
+                'email' => ['required', 'email'],
+                'password' => ['required', 'string'],
+            ],
+            [
+                'email.required' => 'Bitte gib eine E-Mail-Adresse an.',
+                'email.email' => 'Bitte gib eine gültige E-Mail-Adresse an.',
+                'password.required' => 'Bitte gib dein Passwort an.',
+            ]
+        );
 
         $user = User::where('email', strtolower($data['email']))->first();
 

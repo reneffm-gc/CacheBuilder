@@ -118,16 +118,27 @@ class GameController extends Controller
 
     private function validateGamePayload(Request $request): array
     {
-        return $request->validate([
-            'id' => ['nullable', 'string', 'max:64'],
-            'slug' => ['nullable', 'string', 'max:140'],
-            'status' => ['nullable', 'string', Rule::in(['draft', 'published'])],
-            'schemaVersion' => ['nullable', 'integer', 'min:1'],
-            'meta' => ['required', 'array'],
-            'meta.title' => ['required', 'string', 'max:200'],
-            'meta.description' => ['nullable', 'string'],
-            'zones' => ['required', 'array'],
-        ]);
+        return $request->validate(
+            [
+                'id' => ['nullable', 'string', 'max:64'],
+                'slug' => ['nullable', 'string', 'max:140'],
+                'status' => ['nullable', 'string', Rule::in(['draft', 'published'])],
+                'schemaVersion' => ['nullable', 'integer', 'min:1'],
+                'meta' => ['required', 'array'],
+                'meta.title' => ['required', 'string', 'max:200'],
+                'meta.description' => ['nullable', 'string'],
+                'zones' => ['present', 'array'],
+            ],
+            [
+                'meta.required' => 'Spiel-Metadaten (meta) fehlen.',
+                'meta.array' => 'Spiel-Metadaten (meta) müssen ein Objekt sein.',
+                'meta.title.required' => 'Bitte gib einen Spieltitel an.',
+                'meta.title.max' => 'Der Spieltitel darf höchstens 200 Zeichen lang sein.',
+                'zones.present' => 'Das Feld „zones“ muss vorhanden sein.',
+                'zones.array' => 'Das Feld „zones“ muss eine Liste sein.',
+                'status.in' => 'Der Status muss „draft“ oder „published“ sein.',
+            ]
+        );
     }
 
     private function makeUniqueSlug(string $baseSlug, ?string $ignoreGameId = null): string
