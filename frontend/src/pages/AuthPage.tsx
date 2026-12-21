@@ -499,7 +499,8 @@ export function AuthPage() {
 
       {/* Footer */}
       <footer className="mt-auto border-t border-slate-200 bg-slate-50 py-6 text-center text-xs text-slate-500">
-        CacheBuilder · cachebuilder.de · Interaktive WebApps für die Geocaching-Community
+        cachebuilder.de · Interaktive WebApps für die Geocaching-Community<br/>
+        <a href="https://reneffm-gc.de/de/impressum">Impressum</a> | <a href="https://reneffm-gc.de/de/datenschutzerklaerung">Datenschutzerklärung</a>
       </footer>
     </div>
   );
