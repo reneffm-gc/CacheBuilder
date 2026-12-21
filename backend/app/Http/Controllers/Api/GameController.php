@@ -1,0 +1,157 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Models\Game;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+
+class GameController extends Controller
+{
+    public function index(Request $request): JsonResponse
+    {
+        $games = Game::where('owner_id', $request->user()->id)
+            ->orderByDesc('updated_at')
+            ->get()
+            ->map(fn (Game $game) => $game->toFrontendArray())
+            ->values();
+
+        return response()->json($games);
+    }
+
+    public function show(Request $request, string $id): JsonResponse
+    {
+        $game = Game::find($id);
+
+        if (! $game) {
+            return response()->json(['message' => 'Spiel nicht gefunden.'], 404);
+        }
+
+        if ($game->owner_id !== $request->user()->id) {
+            return response()->json(['message' => 'Kein Zugriff auf dieses Spiel.'], 403);
+        }
+
+        return response()->json($game->toFrontendArray());
+    }
+
+    public function store(Request $request): JsonResponse
+    {
+        $validated = $this->validateGamePayload($request);
+        $payload = $request->all();
+
+        $id = $validated['id'] ?? 'game_'.strtolower(Str::random(12));
+        if (Game::where('id', $id)->exists()) {
+            $id = 'game_'.strtolower(Str::random(12));
+        }
+
+        $baseSlug = Str::slug($validated['slug'] ?? $validated['meta']['title']) ?: 'spiel';
+        $slug = $this->makeUniqueSlug($baseSlug);
+        $status = $validated['status'] ?? 'draft';
+
+        $game = Game::create([
+            'id' => $id,
+            'owner_id' => $request->user()->id,
+            'slug' => $slug,
+            'title' => $validated['meta']['title'],
+            'description' => $validated['meta']['description'] ?? '',
+            'status' => $status,
+            'schema_version' => $validated['schemaVersion'] ?? 1,
+            'definition_json' => $payload,
+        ]);
+
+        return response()->json($game->toFrontendArray(), 201);
+    }
+
+    public function update(Request $request, string $id): JsonResponse
+    {
+        $game = Game::find($id);
+
+        if (! $game) {
+            return response()->json(['message' => 'Spiel nicht gefunden.'], 404);
+        }
+
+        if ($game->owner_id !== $request->user()->id) {
+            return response()->json(['message' => 'Kein Zugriff auf dieses Spiel.'], 403);
+        }
+
+        $validated = $this->validateGamePayload($request);
+        $payload = $request->all();
+
+        $baseSlug = Str::slug($validated['slug'] ?? $game->slug) ?: 'spiel';
+        $slug = $this->makeUniqueSlug($baseSlug, $game->id);
+        $status = $validated['status'] ?? $game->status;
+
+        $game->update([
+            'slug' => $slug,
+            'title' => $validated['meta']['title'],
+            'description' => $validated['meta']['description'] ?? '',
+            'status' => $status,
+            'schema_version' => $validated['schemaVersion'] ?? $game->schema_version,
+            'definition_json' => $payload,
+        ]);
+
+        return response()->json($game->fresh()->toFrontendArray());
+    }
+
+    public function destroy(Request $request, string $id): JsonResponse|Response
+    {
+        $game = Game::find($id);
+
+        if (! $game) {
+            return response()->json(['message' => 'Spiel nicht gefunden.'], 404);
+        }
+
+        if ($game->owner_id !== $request->user()->id) {
+            return response()->json(['message' => 'Kein Zugriff auf dieses Spiel.'], 403);
+        }
+
+        Storage::disk('public')->deleteDirectory("games/{$game->id}");
+        $game->delete();
+
+        return response()->noContent();
+    }
+
+    private function validateGamePayload(Request $request): array
+    {
+        return $request->validate([
+            'id' => ['nullable', 'string', 'max:64'],
+            'slug' => ['nullable', 'string', 'max:140'],
+            'status' => ['nullable', 'string', Rule::in(['draft', 'published'])],
+            'schemaVersion' => ['nullable', 'integer', 'min:1'],
+            'meta' => ['required', 'array'],
+            'meta.title' => ['required', 'string', 'max:200'],
+            'meta.description' => ['nullable', 'string'],
+            'zones' => ['required', 'array'],
+        ]);
+    }
+
+    private function makeUniqueSlug(string $baseSlug, ?string $ignoreGameId = null): string
+    {
+        $slug = Str::limit($baseSlug, 128, '');
+        $query = Game::where('slug', $slug);
+        if ($ignoreGameId) {
+            $query->where('id', '!=', $ignoreGameId);
+        }
+
+        if (! $query->exists()) {
+            return $slug;
+        }
+
+        for ($i = 0; $i < 10; $i++) {
+            $candidate = Str::limit($slug, 120, '').'-'.strtolower(Str::random(5));
+            $exists = Game::where('slug', $candidate)
+                ->when($ignoreGameId, fn ($q) => $q->where('id', '!=', $ignoreGameId))
+                ->exists();
+            if (! $exists) {
+                return $candidate;
+            }
+        }
+
+        return Str::limit($slug, 115, '').'-'.time();
+    }
+}

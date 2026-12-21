@@ -1,0 +1,29 @@
+<?php
+
+use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\GameController;
+use App\Http\Controllers\Api\MediaController;
+use App\Http\Controllers\Api\PlayController;
+use Illuminate\Support\Facades\Route;
+
+// Öffentliche Auth-Endpunkte (Selbstregistrierung & Login für Cache-Owner)
+Route::post('/auth/register', [AuthController::class, 'register']);
+Route::post('/auth/login', [AuthController::class, 'login']);
+
+// Öffentlicher Player-Endpunkt (Spieler brauchen kein Konto)
+Route::get('/play/{slugOrId}', [PlayController::class, 'show']);
+
+// Geschützte Owner-Endpunkte (Laravel Sanctum)
+Route::middleware('auth:sanctum')->group(function () {
+    Route::post('/auth/logout', [AuthController::class, 'logout']);
+    Route::get('/auth/me', [AuthController::class, 'me']);
+
+    Route::get('/games', [GameController::class, 'index']);
+    Route::post('/games', [GameController::class, 'store']);
+    Route::get('/games/{id}', [GameController::class, 'show']);
+    Route::put('/games/{id}', [GameController::class, 'update']);
+    Route::delete('/games/{id}', [GameController::class, 'destroy']);
+
+    Route::post('/games/{gameId}/media', [MediaController::class, 'store']);
+    Route::delete('/games/{gameId}/media/{mediaId}', [MediaController::class, 'destroy']);
+});

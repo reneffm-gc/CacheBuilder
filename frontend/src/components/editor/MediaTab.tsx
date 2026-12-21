@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { Image as ImageIcon, Link2, Music, Trash2, Upload } from 'lucide-react';
 import { generateId, type GameDefinition, type MediaAsset } from '../../engine/schema';
+import { gameRepository } from '../../storage/repository';
 
 interface MediaTabProps {
   game: GameDefinition;
@@ -66,6 +67,9 @@ export function MediaTab({ game, updateGame }: MediaTabProps) {
   const [urlLabel, setUrlLabel] = useState('');
   const [urlValue, setUrlValue] = useState('');
   const [notice, setNotice] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
+
+  const serverUploadAvailable = Boolean(gameRepository.uploadMedia);
 
   const handleFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -78,6 +82,14 @@ export function MediaTab({ game, updateGame }: MediaTabProps) {
       const isAudio = file.type.startsWith('audio/');
       if (!isImage && !isAudio) {
         setNotice('Bitte wähle eine Bild- oder Audio-Datei aus.');
+        return;
+      }
+
+      if (gameRepository.uploadMedia) {
+        setUploading(true);
+        const uploaded = await gameRepository.uploadMedia(game.id, file);
+        updateGame((g) => ({ ...g, media: [...g.media, uploaded] }));
+        setNotice('Datei erfolgreich auf den Server hochgeladen.');
         return;
       }
 
@@ -100,7 +112,9 @@ export function MediaTab({ game, updateGame }: MediaTabProps) {
       };
       updateGame((g) => ({ ...g, media: [...g.media, asset] }));
     } catch {
-      setNotice('Die Datei konnte leider nicht verarbeitet werden.');
+      setNotice('Die Datei konnte leider nicht verarbeitet oder hochgeladen werden.');
+    } finally {
+      setUploading(false);
     }
   };
 
@@ -123,8 +137,9 @@ export function MediaTab({ game, updateGame }: MediaTabProps) {
       <div>
         <h2 className="text-base font-bold text-slate-900">Medien (Bilder &amp; Audio)</h2>
         <p className="text-xs text-slate-500">
-          Lade Bilder (werden automatisch auf max. 800 px komprimiert) oder Audio-Dateien hoch –
-          oder binde externe URLs ein.
+          {serverUploadAvailable
+            ? 'Dateien werden direkt auf den CacheBuilder-Server hochgeladen (bis 10 MB pro Datei).'
+            : 'Lade Bilder (werden automatisch auf max. 800 px komprimiert) oder Audio-Dateien lokal ein – oder binde externe URLs ein.'}
         </p>
       </div>
 
@@ -138,9 +153,11 @@ export function MediaTab({ game, updateGame }: MediaTabProps) {
         <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-5 flex flex-col items-center justify-center text-center gap-3">
           <Upload className="h-7 w-7 text-emerald-600" />
           <div>
-            <p className="text-sm font-semibold text-slate-800">Datei lokal einbetten</p>
+            <p className="text-sm font-semibold text-slate-800">
+              {serverUploadAvailable ? 'Datei auf Server hochladen' : 'Datei lokal einbetten'}
+            </p>
             <p className="text-xs text-slate-500">
-              Bilder (JPG, PNG, WebP, SVG) oder Audio (MP3, WAV, OGG)
+              Bilder (JPG, PNG, WebP, SVG) oder Audio (MP3, WAV, OGG, M4A)
             </p>
           </div>
           <input
@@ -152,10 +169,11 @@ export function MediaTab({ game, updateGame }: MediaTabProps) {
           />
           <button
             type="button"
+            disabled={uploading}
             onClick={() => fileRef.current?.click()}
-            className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
+            className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
           >
-            Datei auswählen
+            {uploading ? 'Wird hochgeladen…' : 'Datei auswählen'}
           </button>
         </div>
 
@@ -214,11 +232,7 @@ export function MediaTab({ game, updateGame }: MediaTabProps) {
             >
               {asset.kind === 'image' ? (
                 <div className="h-40 bg-slate-100 flex items-center justify-center overflow-hidden">
-                  <img
-                    src={asset.url}
-                    alt={asset.label}
-                    className="h-full w-full object-cover"
-                  />
+                  <img src={asset.url} alt={asset.label} className="h-full w-full object-cover" />
                 </div>
               ) : (
                 <div className="h-28 bg-slate-900 text-white p-4 flex flex-col justify-center gap-2">

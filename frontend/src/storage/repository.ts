@@ -1,11 +1,21 @@
+import {
+  ApiError,
+  getApiBaseUrl,
+  getAuthToken,
+  isApiMode,
+  parseApiError,
+} from '../auth/authClient';
 import { createDemoGame } from '../engine/sampleGame';
-import type { GameDefinition } from '../engine/schema';
+import { normalizeGameDefinition, type GameDefinition, type MediaAsset } from '../engine/schema';
 
 export interface GameRepository {
   listGames(): Promise<GameDefinition[]>;
   getGame(idOrSlug: string): Promise<GameDefinition | null>;
+  /** Öffentlicher Abruf für Spieler (kein Login erforderlich). */
+  getPublicGame(slugOrId: string): Promise<GameDefinition | null>;
   saveGame(game: GameDefinition): Promise<GameDefinition>;
   deleteGame(id: string): Promise<void>;
+  uploadMedia?(gameId: string, file: File): Promise<MediaAsset>;
 }
 
 const STORAGE_KEY = 'cachebuilder:games:v1';
@@ -20,7 +30,9 @@ class LocalGameRepository implements GameRepository {
         return seeded;
       }
       const parsed = JSON.parse(raw);
-      return Array.isArray(parsed) ? (parsed as GameDefinition[]) : [];
+      return Array.isArray(parsed)
+        ? (parsed as GameDefinition[]).map(normalizeGameDefinition)
+        : [];
     } catch {
       return [];
     }
@@ -41,15 +53,20 @@ class LocalGameRepository implements GameRepository {
     return games.find((g) => g.id === idOrSlug || g.slug === idOrSlug) ?? null;
   }
 
+  async getPublicGame(slugOrId: string): Promise<GameDefinition | null> {
+    return this.getGame(slugOrId);
+  }
+
   async saveGame(game: GameDefinition): Promise<GameDefinition> {
     const games = this.readAll();
-    const updated: GameDefinition = {
+    const updated: GameDefinition = normalizeGameDefinition({
       ...game,
+      status: game.status ?? 'draft',
       meta: {
         ...game.meta,
         updatedAt: new Date().toISOString(),
       },
-    };
+    });
     const index = games.findIndex((g) => g.id === updated.id);
     if (index >= 0) {
       games[index] = updated;
@@ -67,66 +84,110 @@ class LocalGameRepository implements GameRepository {
 }
 
 /**
- * Vorbereiteter REST-Client für das Laravel/SQLite-Backend (siehe docs/api-contract.md).
+ * REST-Client für das Laravel/SQLite-Backend (siehe docs/api-contract.md).
  * Aktivierung über VITE_STORAGE_MODE=api in frontend/.env.
  */
 export class ApiGameRepository implements GameRepository {
   private readonly baseUrl: string;
 
-  constructor(baseUrl = '/api') {
+  constructor(baseUrl = getApiBaseUrl()) {
     this.baseUrl = baseUrl.replace(/\/$/, '');
   }
 
-  private async request<T>(path: string, init?: RequestInit): Promise<T> {
+  private async request<T>(
+    path: string,
+    init: RequestInit = {},
+    includeAuth = true
+  ): Promise<T> {
+    const token = includeAuth ? getAuthToken() : null;
+    const isFormData = init.body instanceof FormData;
+    const headers: Record<string, string> = {
+      Accept: 'application/json',
+      ...(isFormData ? {} : { 'Content-Type': 'application/json' }),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...((init.headers as Record<string, string>) ?? {}),
+    };
+
     const res = await fetch(`${this.baseUrl}${path}`, {
-      credentials: 'include',
-      headers: {
-        'Content-Type': 'application/json',
-        Accept: 'application/json',
-        ...(init?.headers ?? {}),
-      },
       ...init,
+      headers,
     });
+
     if (!res.ok) {
-      throw new Error(`API-Fehler (${res.status}): ${path}`);
+      throw await parseApiError(res);
     }
+
     if (res.status === 204) {
       return undefined as T;
     }
+
     return (await res.json()) as T;
   }
 
   async listGames(): Promise<GameDefinition[]> {
-    return this.request<GameDefinition[]>('/games');
+    const list = await this.request<GameDefinition[]>('/games');
+    return list.map(normalizeGameDefinition);
   }
 
   async getGame(idOrSlug: string): Promise<GameDefinition | null> {
     try {
-      return await this.request<GameDefinition>(`/games/${encodeURIComponent(idOrSlug)}`);
-    } catch {
-      try {
-        return await this.request<GameDefinition>(`/play/${encodeURIComponent(idOrSlug)}`);
-      } catch {
+      const game = await this.request<GameDefinition>(
+        `/games/${encodeURIComponent(idOrSlug)}`
+      );
+      return normalizeGameDefinition(game);
+    } catch (err) {
+      if (err instanceof ApiError && (err.status === 404 || err.status === 401 || err.status === 403)) {
         return null;
       }
+      throw err;
+    }
+  }
+
+  async getPublicGame(slugOrId: string): Promise<GameDefinition | null> {
+    try {
+      const game = await this.request<GameDefinition>(
+        `/play/${encodeURIComponent(slugOrId)}`,
+        {},
+        false
+      );
+      return normalizeGameDefinition(game);
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 404) {
+        // Fallback: falls der eingeloggte Owner seinen eigenen Entwurf im Player testet
+        if (getAuthToken()) {
+          return this.getGame(slugOrId);
+        }
+        return null;
+      }
+      throw err;
     }
   }
 
   async saveGame(game: GameDefinition): Promise<GameDefinition> {
-    const updated: GameDefinition = {
+    const updated: GameDefinition = normalizeGameDefinition({
       ...game,
+      status: game.status ?? 'draft',
       meta: { ...game.meta, updatedAt: new Date().toISOString() },
-    };
+    });
+
     try {
-      return await this.request<GameDefinition>(`/games/${encodeURIComponent(game.id)}`, {
-        method: 'PUT',
-        body: JSON.stringify(updated),
-      });
-    } catch {
-      return this.request<GameDefinition>('/games', {
-        method: 'POST',
-        body: JSON.stringify(updated),
-      });
+      const saved = await this.request<GameDefinition>(
+        `/games/${encodeURIComponent(updated.id)}`,
+        {
+          method: 'PUT',
+          body: JSON.stringify(updated),
+        }
+      );
+      return normalizeGameDefinition(saved);
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 404) {
+        const created = await this.request<GameDefinition>('/games', {
+          method: 'POST',
+          body: JSON.stringify(updated),
+        });
+        return normalizeGameDefinition(created);
+      }
+      throw err;
     }
   }
 
@@ -135,11 +196,18 @@ export class ApiGameRepository implements GameRepository {
       method: 'DELETE',
     });
   }
+
+  async uploadMedia(gameId: string, file: File): Promise<MediaAsset> {
+    const formData = new FormData();
+    formData.append('file', file);
+    formData.append('label', file.name.replace(/\.[^.]+$/, ''));
+    return this.request<MediaAsset>(`/games/${encodeURIComponent(gameId)}/media`, {
+      method: 'POST',
+      body: formData,
+    });
+  }
 }
 
-const useApi = import.meta.env.VITE_STORAGE_MODE === 'api';
-const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || '/api';
-
-export const gameRepository: GameRepository = useApi
-  ? new ApiGameRepository(apiBaseUrl)
+export const gameRepository: GameRepository = isApiMode()
+  ? new ApiGameRepository()
   : new LocalGameRepository();

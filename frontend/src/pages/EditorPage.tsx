@@ -7,6 +7,7 @@ import {
   CheckSquare,
   Clock,
   Download,
+  Globe,
   Image as ImageIcon,
   MapPin,
   MessageSquare,
@@ -17,6 +18,7 @@ import {
   RefreshCw,
   Save,
   Settings2,
+  Share2,
   Trash2,
   Undo2,
   Users,
@@ -27,6 +29,7 @@ import QRCode from 'qrcode';
 import { Layout } from '../components/Layout';
 import { MapCanvas } from '../components/MapCanvas';
 import { QrCodeDisplay } from '../components/QrCodeDisplay';
+import { ShareGameModal } from '../components/ShareGameModal';
 import { CharactersTab } from '../components/editor/CharactersTab';
 import { InputsTab } from '../components/editor/InputsTab';
 import { ItemsTab } from '../components/editor/ItemsTab';
@@ -82,6 +85,7 @@ export function EditorPage() {
   const [tab, setTab] = useState<EditorTab>('overview');
   const [dirty, setDirty] = useState(false);
   const [saveNotice, setSaveNotice] = useState<string | null>(null);
+  const [showShareModal, setShowShareModal] = useState(false);
 
   // Zonen-Editor Zustand
   const [selectedZoneId, setSelectedZoneId] = useState<string | null>(null);
@@ -260,6 +264,18 @@ export function EditorPage() {
     { id: 'simulator', label: 'Simulator', icon: Play },
   ];
 
+  const handleToggleStatus = async () => {
+    if (!game) return;
+    const nextStatus = (game.status ?? 'draft') === 'published' ? 'draft' : 'published';
+    const nextGame: GameDefinition = { ...game, status: nextStatus };
+    setGame(nextGame);
+    const saved = await gameRepository.saveGame(nextGame);
+    setGame(normalizeGameDefinition(saved));
+    setDirty(false);
+    setSaveNotice(nextStatus === 'published' ? 'Veröffentlicht' : 'Als Entwurf gespeichert');
+    window.setTimeout(() => setSaveNotice(null), 2400);
+  };
+
   return (
     <Layout
       title={game.meta.title}
@@ -274,12 +290,34 @@ export function EditorPage() {
           </Link>
           <button
             type="button"
+            onClick={() => void handleToggleStatus()}
+            title="Veröffentlichungsstatus umschalten"
+            className={`hidden sm:inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold border transition-colors ${
+              (game.status ?? 'draft') === 'published'
+                ? 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                : 'border-slate-300 bg-white text-slate-600 hover:bg-slate-50'
+            }`}
+          >
+            <Globe className="h-3.5 w-3.5" />
+            {(game.status ?? 'draft') === 'published' ? 'Veröffentlicht' : 'Entwurf'}
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowShareModal(true)}
+            title="Spiel-Link & Start-QR teilen"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+          >
+            <Share2 className="h-4 w-4" />
+            <span className="hidden sm:inline">Teilen</span>
+          </button>
+          <button
+            type="button"
             onClick={handleExport}
             title="JSON exportieren"
             className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
           >
             <Download className="h-4 w-4" />
-            <span className="hidden sm:inline">Export</span>
+            <span className="hidden md:inline">Export</span>
           </button>
           <Link
             to={`/play/${game.id}`}
@@ -418,6 +456,37 @@ export function EditorPage() {
                   }
                   className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                 />
+              </div>
+            </div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">
+                  Öffentlicher URL-Slug (/play/…)
+                </label>
+                <input
+                  type="text"
+                  value={game.slug}
+                  onChange={(e) =>
+                    updateGame((g) => ({ ...g, slug: slugifyTitle(e.target.value) }))
+                  }
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">Status</label>
+                <select
+                  value={game.status ?? 'draft'}
+                  onChange={(e) =>
+                    updateGame((g) => ({
+                      ...g,
+                      status: e.target.value as 'draft' | 'published',
+                    }))
+                  }
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                >
+                  <option value="draft">Entwurf (nur für dich sichtbar)</option>
+                  <option value="published">Veröffentlicht (öffentlich spielbar)</option>
+                </select>
               </div>
             </div>
             <div>
@@ -1259,6 +1328,13 @@ export function EditorPage() {
             </div>
           )}
         </div>
+      )}
+      {showShareModal && (
+        <ShareGameModal
+          game={game}
+          onPublish={() => void handleToggleStatus()}
+          onClose={() => setShowShareModal(false)}
+        />
       )}
     </Layout>
   );

@@ -1,0 +1,19 @@
+<IfModule mod_rewrite.c>
+    <IfModule mod_negotiation.c>
+        Options -MultiViews -Indexes
+    </IfModule>
+
+    RewriteEngine On
+
+    # Authorization-Header für Bearer-Tokens (Laravel Sanctum) an PHP weitergeben
+    RewriteCond %{HTTP:Authorization} .
+    RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+
+    # Vorhandene statische Dateien (Vite-Assets, Storage-Symlink) direkt ausliefern
+    RewriteCond %{REQUEST_FILENAME} -f [OR]
+    RewriteCond %{REQUEST_FILENAME} -d
+    RewriteRule ^ - [L]
+
+    # Alles andere (API, Healthcheck & React-SPA-Routen) an Laravel index.php
+    RewriteRule ^ index.php [L]
+</IfModule>

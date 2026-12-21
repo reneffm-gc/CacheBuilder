@@ -1,0 +1,118 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApiError, authClient, getAuthToken, setAuthToken } from '../../auth/authClient';
+import { createEmptyGame } from '../../engine/schema';
+import { ApiGameRepository } from '../repository';
+
+function mockJsonResponse(status: number, body?: unknown): Response {
+  if (status === 204) {
+    return new Response(null, { status });
+  }
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  });
+}
+
+describe('authClient & ApiGameRepository', () => {
+  const store = new Map<string, string>();
+  const mockStorage: Storage = {
+    get length() {
+      return store.size;
+    },
+    clear: () => store.clear(),
+    getItem: (key) => store.get(key) ?? null,
+    key: (index) => Array.from(store.keys())[index] ?? null,
+    removeItem: (key) => {
+      store.delete(key);
+    },
+    setItem: (key, value) => {
+      store.set(key, value);
+    },
+  };
+
+  beforeEach(() => {
+    store.clear();
+    vi.stubGlobal('localStorage', mockStorage);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it('registers, stores token, handles 422 errors and logs out', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        mockJsonResponse(201, {
+          user: { id: 1, name: 'Rene', email: 'rene@cachebuilder.de' },
+          token: 'tok_abc',
+        })
+      )
+      .mockResolvedValueOnce(
+        mockJsonResponse(422, {
+          message: 'E-Mail oder Passwort ist falsch.',
+        })
+      )
+      .mockResolvedValueOnce(mockJsonResponse(204));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const res = await authClient.register('Rene', 'rene@cachebuilder.de', 'secret1234', 'secret1234');
+    expect(res.token).toBe('tok_abc');
+    expect(getAuthToken()).toBe('tok_abc');
+
+    await expect(authClient.login('rene@cachebuilder.de', 'wrong')).rejects.toBeInstanceOf(ApiError);
+
+    await authClient.logout();
+    expect(getAuthToken()).toBeNull();
+  });
+
+  it('sends Bearer token for owner endpoints and omits it for public play endpoint', async () => {
+    setAuthToken('tok_owner');
+    const game = createEmptyGame('API-Test');
+    game.status = 'published';
+
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(mockJsonResponse(200, [game]))
+      .mockResolvedValueOnce(mockJsonResponse(404, { message: 'Not found' }))
+      .mockResolvedValueOnce(mockJsonResponse(201, game))
+      .mockResolvedValueOnce(mockJsonResponse(200, game))
+      .mockResolvedValueOnce(
+        mockJsonResponse(201, {
+          id: 'media_1',
+          kind: 'image',
+          label: 'foto',
+          url: '/storage/games/1/foto.png',
+        })
+      );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const repo = new ApiGameRepository('https://cachebuilder.de/api');
+
+    const list = await repo.listGames();
+    expect(list).toHaveLength(1);
+    expect(fetchMock.mock.calls[0][1].headers.Authorization).toBe('Bearer tok_owner');
+
+    // saveGame: PUT 404 -> fällt sauber auf POST zurück
+    const saved = await repo.saveGame(game);
+    expect(saved.status).toBe('published');
+    expect(fetchMock.mock.calls[1][1].method).toBe('PUT');
+    expect(fetchMock.mock.calls[2][1].method).toBe('POST');
+
+    // Öffentlicher Play-Abruf sendet keinen Authorization-Header
+    const pub = await repo.getPublicGame(game.slug);
+    expect(pub?.meta.title).toBe('API-Test');
+    expect(fetchMock.mock.calls[3][0]).toBe(
+      `https://cachebuilder.de/api/play/${encodeURIComponent(game.slug)}`
+    );
+    expect(fetchMock.mock.calls[3][1].headers.Authorization).toBeUndefined();
+
+    // Media-Upload nutzt FormData
+    const file = new File(['abc'], 'foto.png', { type: 'image/png' });
+    const media = await repo.uploadMedia(game.id, file);
+    expect(media.url).toBe('/storage/games/1/foto.png');
+    expect(fetchMock.mock.calls[4][1].body).toBeInstanceOf(FormData);
+    expect(fetchMock.mock.calls[4][1].headers['Content-Type']).toBeUndefined();
+  });
+});

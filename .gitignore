@@ -12,12 +12,17 @@ pnpm-debug.log*
 .env
 .env.*
 !.env.example
+!frontend/.env.example
+!backend/.env.example
 
 # Laravel / PHP / SQLite (Backend)
 backend/vendor/
 backend/storage/*.key
-backend/storage/logs/*
-backend/bootstrap/cache/*
+backend/storage/logs/*.log
+backend/bootstrap/cache/*.php
+backend/public/assets/
+backend/public/app.html
+backend/public/storage
 *.sqlite
 *.sqlite-shm
 *.sqlite-wal

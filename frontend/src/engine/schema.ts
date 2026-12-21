@@ -194,9 +194,12 @@ export interface GameMeta {
   updatedAt: string;
 }
 
+export type GameStatus = 'draft' | 'published';
+
 export interface GameDefinition {
   id: string;
   slug: string;
+  status?: GameStatus;
   schemaVersion: typeof SCHEMA_VERSION;
   meta: GameMeta;
   zones: Zone[];
@@ -242,6 +245,7 @@ export function generateQrCodeValue(prefix = 'CB'): string {
 export function normalizeGameDefinition(game: GameDefinition): GameDefinition {
   return {
     ...game,
+    status: game.status ?? 'draft',
     zones: game.zones ?? [],
     items: game.items ?? [],
     characters: game.characters ?? [],
@@ -261,6 +265,7 @@ export function createEmptyGame(title = 'Neues Geocaching-Spiel'): GameDefinitio
   return {
     id,
     slug: `${slugifyTitle(title)}-${id.slice(-4)}`,
+    status: 'draft',
     schemaVersion: SCHEMA_VERSION,
     meta: {
       title,

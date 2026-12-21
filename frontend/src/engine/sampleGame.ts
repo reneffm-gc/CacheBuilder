@@ -25,6 +25,7 @@ export function createDemoGame(): GameDefinition {
   return {
     id: 'demo_alte_eiche',
     slug: 'geheimnis-der-alten-eiche',
+    status: 'published',
     schemaVersion: SCHEMA_VERSION,
     meta: {
       title: 'Das Geheimnis der alten Eiche',

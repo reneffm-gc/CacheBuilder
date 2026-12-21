@@ -1,0 +1,62 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+class Game extends Model
+{
+    public $incrementing = false;
+
+    protected $keyType = 'string';
+
+    protected $fillable = [
+        'id',
+        'owner_id',
+        'slug',
+        'title',
+        'description',
+        'status',
+        'schema_version',
+        'definition_json',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'schema_version' => 'integer',
+            'definition_json' => 'array',
+        ];
+    }
+
+    public function owner(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'owner_id');
+    }
+
+    public function mediaFiles(): HasMany
+    {
+        return $this->hasMany(MediaFile::class, 'game_id');
+    }
+
+    public function toFrontendArray(): array
+    {
+        $def = is_array($this->definition_json) ? $this->definition_json : [];
+        $meta = is_array($def['meta'] ?? null) ? $def['meta'] : [];
+
+        $meta['title'] = $this->title;
+        $meta['description'] = $this->description;
+        $meta['updatedAt'] = $this->updated_at?->toIso8601String() ?? ($meta['updatedAt'] ?? now()->toIso8601String());
+        $meta['createdAt'] = $this->created_at?->toIso8601String() ?? ($meta['createdAt'] ?? now()->toIso8601String());
+
+        $def['id'] = $this->id;
+        $def['slug'] = $this->slug;
+        $def['status'] = $this->status;
+        $def['schemaVersion'] = $this->schema_version;
+        $def['meta'] = $meta;
+
+        return $def;
+    }
+}

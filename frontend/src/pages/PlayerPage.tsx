@@ -92,7 +92,7 @@ export function PlayerPage() {
   useEffect(() => {
     if (!id) return;
     setLoading(true);
-    gameRepository.getGame(id).then((loaded) => {
+    gameRepository.getPublicGame(id).then((loaded) => {
       if (!loaded) {
         setGame(null);
         setState(null);
