@@ -773,23 +773,13 @@ export function AuthPage() {
       <footer className="mt-auto border-t border-slate-200 bg-slate-50 py-6 text-center text-xs text-slate-500">
         {t('landing.footer')}
         <br />
-        <a
-          href="https://reneffm-gc.de/de/impressum"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="hover:underline"
-        >
+        <Link to={locale === 'en' ? '/legal-notice' : '/impressum'} className="hover:underline">
           {t('landing.imprint')}
-        </a>{' '}
+        </Link>{' '}
         |{' '}
-        <a
-          href="https://reneffm-gc.de/de/datenschutzerklaerung"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="hover:underline"
-        >
+        <Link to={locale === 'en' ? '/privacy' : '/datenschutz'} className="hover:underline">
           {t('landing.privacy')}
-        </a>
+        </Link>
       </footer>
     </div>
   );

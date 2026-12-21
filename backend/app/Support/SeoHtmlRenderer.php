@@ -156,8 +156,8 @@ HTML;
         </p>
         <p>Please enable JavaScript to use the editor or player.</p>
         <p>
-          <a href="https://reneffm-gc.de/de/impressum">Legal Notice</a> |
-          <a href="https://reneffm-gc.de/de/datenschutzerklaerung">Privacy Policy</a>
+          <a href="/legal-notice">Legal Notice</a> |
+          <a href="/privacy">Privacy Policy</a>
         </p>
       </main>
     </noscript>

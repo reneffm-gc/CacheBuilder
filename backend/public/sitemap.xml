@@ -3,7 +3,7 @@
         xmlns:xhtml="http://www.w3.org/1999/xhtml">
   <url>
     <loc>https://cachebuilder.de/</loc>
-    <lastmod>2026-12-21</lastmod>
+    <lastmod>2026-12-22</lastmod>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
     <xhtml:link rel="alternate" hreflang="de" href="https://cachebuilder.de/" />
@@ -12,11 +12,27 @@
   </url>
   <url>
     <loc>https://cachebuilder.de/en</loc>
-    <lastmod>2026-12-21</lastmod>
+    <lastmod>2026-12-22</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
     <xhtml:link rel="alternate" hreflang="de" href="https://cachebuilder.de/" />
     <xhtml:link rel="alternate" hreflang="en" href="https://cachebuilder.de/en" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://cachebuilder.de/" />
+  </url>
+  <url>
+    <loc>https://cachebuilder.de/datenschutz</loc>
+    <lastmod>2026-12-22</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.3</priority>
+    <xhtml:link rel="alternate" hreflang="de" href="https://cachebuilder.de/datenschutz" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://cachebuilder.de/privacy" />
+  </url>
+  <url>
+    <loc>https://cachebuilder.de/privacy</loc>
+    <lastmod>2026-12-22</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.3</priority>
+    <xhtml:link rel="alternate" hreflang="de" href="https://cachebuilder.de/datenschutz" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://cachebuilder.de/privacy" />
   </url>
 </urlset>

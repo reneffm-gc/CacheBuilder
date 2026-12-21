@@ -17,6 +17,14 @@ export function LanguageSwitcher({ compact = false }: LanguageSwitcherProps) {
       navigate('/en', { replace: true });
     } else if (location.pathname === '/en' && code === 'de') {
       navigate('/', { replace: true });
+    } else if (location.pathname === '/datenschutz' && code === 'en') {
+      navigate('/privacy', { replace: true });
+    } else if (location.pathname === '/privacy' && code === 'de') {
+      navigate('/datenschutz', { replace: true });
+    } else if (location.pathname === '/impressum' && code === 'en') {
+      navigate('/legal-notice', { replace: true });
+    } else if (location.pathname === '/legal-notice' && code === 'de') {
+      navigate('/impressum', { replace: true });
     }
   };
 

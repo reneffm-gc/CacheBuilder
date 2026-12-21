@@ -5,7 +5,9 @@ import { I18nProvider, useI18n } from './i18n/I18nContext';
 import { AuthPage } from './pages/AuthPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { EditorPage } from './pages/EditorPage';
+import { ImprintPage } from './pages/ImprintPage';
 import { PlayerPage } from './pages/PlayerPage';
+import { PrivacyPage } from './pages/PrivacyPage';
 
 function SessionLoader() {
   const { t } = useI18n();
@@ -76,6 +78,10 @@ export function App() {
           <Route path="/register" element={<PublicAuthRoute />} />
           <Route path="/verify-email" element={<PublicAuthRoute />} />
           <Route path="/reset-password" element={<PublicAuthRoute />} />
+          <Route path="/datenschutz" element={<PrivacyPage />} />
+          <Route path="/privacy" element={<PrivacyPage />} />
+          <Route path="/impressum" element={<ImprintPage />} />
+          <Route path="/legal-notice" element={<ImprintPage />} />
           <Route path="/en" element={<HomeRoute />} />
           <Route path="/" element={<HomeRoute />} />
           <Route

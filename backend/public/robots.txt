@@ -2,5 +2,7 @@ User-agent: *
 Allow: /
 Disallow: /api/
 Disallow: /editor/
+Disallow: /impressum
+Disallow: /legal-notice
 
 Sitemap: https://cachebuilder.de/sitemap.xml
