@@ -30,4 +30,12 @@ for asset in favicon.svg og-image.png og-image-en.png robots.txt sitemap.xml; do
   fi
 done
 
+if [ "$(id -u)" -eq 0 ] && id -u www-data >/dev/null 2>&1; then
+  echo "==> Setting www-data permissions on writable Laravel directories"
+  chown -R www-data:www-data \
+    "${ROOT_DIR}/backend/storage" \
+    "${ROOT_DIR}/backend/bootstrap/cache" \
+    "${ROOT_DIR}/backend/database"
+fi
+
 echo "==> Deployment complete!"
