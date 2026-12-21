@@ -1,10 +1,16 @@
 <?php
 
 use App\Support\SeoHtmlRenderer;
+use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
+use Illuminate\Cookie\Middleware\EncryptCookies;
+use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Http\Request;
+use Illuminate\Session\Middleware\StartSession;
 use Illuminate\Support\Facades\Route;
+use Illuminate\View\Middleware\ShareErrorsFromSession;
 
 // SPA-Fallback für alle Frontend-Routen (/, /en, /login, /editor/..., /play/...)
+// Zustandslose Bearer-Token-Auth via /api/*: keine Laravel-Session-/CSRF-Cookies setzen.
 Route::get('/{any?}', function (Request $request) {
     $spaPath = public_path('app.html');
     if (file_exists($spaPath)) {
@@ -31,4 +37,11 @@ Route::get('/{any?}', function (Request $request) {
         200,
         ['Content-Type' => 'text/html; charset=UTF-8']
     );
-})->where('any', '^(?!api|storage|up).*$');
+})->where('any', '^(?!api|storage|up).*$')
+    ->withoutMiddleware([
+        EncryptCookies::class,
+        AddQueuedCookiesToResponse::class,
+        StartSession::class,
+        ShareErrorsFromSession::class,
+        ValidateCsrfToken::class,
+    ]);

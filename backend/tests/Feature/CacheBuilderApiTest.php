@@ -611,4 +611,15 @@ class CacheBuilderApiTest extends TestCase
 
         $this->assertNull(User::where('email', 'neu@cachebuilder.de')->first());
     }
+
+    public function test_spa_route_sets_no_cookies(): void
+    {
+        $deResponse = $this->get('/');
+        $deResponse->assertOk();
+        $this->assertSame([], $deResponse->headers->getCookies());
+
+        $enResponse = $this->get('/en');
+        $enResponse->assertOk();
+        $this->assertSame([], $enResponse->headers->getCookies());
+    }
 }

@@ -4,6 +4,9 @@ import {
   Backpack,
   CheckCircle2,
   Compass,
+  Gamepad2,
+  GitBranch,
+  Languages,
   LogIn,
   MapPin,
   MessageSquare,
@@ -13,7 +16,6 @@ import {
   Smartphone,
   Sparkles,
   UserPlus,
-  Workflow,
 } from 'lucide-react';
 import { ApiError, authClient, type PowSolution } from '../auth/authClient';
 import { useAuth } from '../auth/AuthContext';
@@ -227,34 +229,52 @@ export function AuthPage() {
       description: t('landing.feature1Text'),
     },
     {
-      icon: Backpack,
-      accent: 'bg-amber-100 text-amber-700',
+      icon: Gamepad2,
+      accent: 'bg-indigo-100 text-indigo-700',
       title: t('landing.feature2Title'),
       description: t('landing.feature2Text'),
     },
     {
-      icon: QrCode,
-      accent: 'bg-orange-100 text-orange-700',
+      icon: Compass,
+      accent: 'bg-teal-100 text-teal-700',
       title: t('landing.feature3Title'),
       description: t('landing.feature3Text'),
     },
     {
       icon: MessageSquare,
-      accent: 'bg-violet-100 text-violet-700',
+      accent: 'bg-fuchsia-100 text-fuchsia-700',
       title: t('landing.feature4Title'),
       description: t('landing.feature4Text'),
     },
     {
-      icon: Workflow,
-      accent: 'bg-blue-100 text-blue-700',
+      icon: Backpack,
+      accent: 'bg-amber-100 text-amber-700',
       title: t('landing.feature5Title'),
       description: t('landing.feature5Text'),
     },
     {
-      icon: Play,
-      accent: 'bg-teal-100 text-teal-700',
+      icon: QrCode,
+      accent: 'bg-orange-100 text-orange-700',
       title: t('landing.feature6Title'),
       description: t('landing.feature6Text'),
+    },
+    {
+      icon: GitBranch,
+      accent: 'bg-blue-100 text-blue-700',
+      title: t('landing.feature7Title'),
+      description: t('landing.feature7Text'),
+    },
+    {
+      icon: Languages,
+      accent: 'bg-sky-100 text-sky-700',
+      title: t('landing.feature8Title'),
+      description: t('landing.feature8Text'),
+    },
+    {
+      icon: Play,
+      accent: 'bg-rose-100 text-rose-700',
+      title: t('landing.feature9Title'),
+      description: t('landing.feature9Text'),
     },
   ];
 
