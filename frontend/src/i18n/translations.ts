@@ -133,7 +133,7 @@ export const de = {
   'auth.tabLogin': 'Anmelden',
   'auth.tabRegister': 'Registrieren',
   'auth.registrationClosed':
-    'Willkommen zur Vorschau! Unsere Webapp ist aktuell noch in der Testphase und geht bald live. Damit eure Daten geschützt bleiben und alles reibungslos läuft, ist die öffentlcihe Registrierung noch deaktiviert.',
+    'Willkommen zur Vorschau! Unsere Webapp ist aktuell noch in der Testphase und geht bald live. Damit eure Daten geschützt bleiben und alles reibungslos läuft, ist die öffentliche Registrierung noch deaktiviert.',
   'auth.nameLabel': 'Owner-Name / Benutzername',
   'auth.namePlaceholder': 'z. B. Waldgeist',
   'auth.emailLabel': 'E-Mail',
