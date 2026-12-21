@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\AdminMailController;
 use App\Http\Controllers\Api\AdminUserController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\GameController;
@@ -9,8 +10,13 @@ use App\Http\Controllers\Api\SettingsController;
 use Illuminate\Support\Facades\Route;
 
 // Öffentliche Auth-Endpunkte (Selbstregistrierung & Login für Cache-Owner)
+Route::get('/captcha/challenge', [AuthController::class, 'captchaChallenge'])->middleware('throttle:30,1');
 Route::post('/auth/register', [AuthController::class, 'register']);
 Route::post('/auth/login', [AuthController::class, 'login']);
+Route::post('/auth/verify-email', [AuthController::class, 'verifyEmail']);
+Route::post('/auth/resend-verification', [AuthController::class, 'resendVerification'])->middleware('throttle:5,5');
+Route::post('/auth/forgot-password', [AuthController::class, 'forgotPassword'])->middleware('throttle:5,5');
+Route::post('/auth/reset-password', [AuthController::class, 'resetPassword']);
 Route::get('/settings/public', [SettingsController::class, 'publicSettings']);
 
 // Öffentlicher Player-Endpunkt (Spieler brauchen kein Konto)
@@ -32,6 +38,9 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::delete('/games/{gameId}/media/{mediaId}', [MediaController::class, 'destroy']);
 
     Route::put('/admin/settings', [SettingsController::class, 'updateAdminSettings']);
+    Route::get('/admin/mail-settings', [AdminMailController::class, 'show']);
+    Route::put('/admin/mail-settings', [AdminMailController::class, 'update']);
+    Route::post('/admin/mail-settings/test', [AdminMailController::class, 'sendTest']);
     Route::get('/admin/users', [AdminUserController::class, 'index']);
     Route::post('/admin/users', [AdminUserController::class, 'store']);
     Route::put('/admin/users/{id}', [AdminUserController::class, 'update']);

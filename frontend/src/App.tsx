@@ -74,6 +74,8 @@ export function App() {
         <Routes>
           <Route path="/login" element={<PublicAuthRoute />} />
           <Route path="/register" element={<PublicAuthRoute />} />
+          <Route path="/verify-email" element={<PublicAuthRoute />} />
+          <Route path="/reset-password" element={<PublicAuthRoute />} />
           <Route path="/en" element={<HomeRoute />} />
           <Route path="/" element={<HomeRoute />} />
           <Route

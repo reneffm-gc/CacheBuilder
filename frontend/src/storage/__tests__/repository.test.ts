@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, authClient, getAuthToken, setAuthToken } from '../../auth/authClient';
+import { sha256Hex, solvePowChallenge } from '../../auth/powSolver';
 import { createEmptyGame } from '../../engine/schema';
 import { ApiGameRepository } from '../repository';
 
@@ -58,7 +59,7 @@ describe('authClient & ApiGameRepository', () => {
     vi.stubGlobal('fetch', fetchMock);
 
     const res = await authClient.register('Rene', 'rene@cachebuilder.de', 'secret1234', 'secret1234');
-    expect(res.token).toBe('tok_abc');
+    expect('token' in res && res.token).toBe('tok_abc');
     expect(getAuthToken()).toBe('tok_abc');
 
     await expect(authClient.login('rene@cachebuilder.de', 'wrong')).rejects.toBeInstanceOf(ApiError);
@@ -203,5 +204,47 @@ describe('authClient & ApiGameRepository', () => {
     await authClient.deleteAdminUser(2);
     expect(fetchMock.mock.calls[3][0]).toBe('/api/admin/users/2');
     expect(fetchMock.mock.calls[3][1].method).toBe('DELETE');
+  });
+
+  it('solves Proof-of-Work captcha challenges and calls mail/verify endpoints', async () => {
+    const salt = 'test-salt-123';
+    const secret = 123;
+    const challengeHash = await sha256Hex(`${salt}${secret}`);
+    const solution = await solvePowChallenge({
+      algorithm: 'SHA-256',
+      challenge: challengeHash,
+      salt,
+      maxNumber: 500,
+      expires: Math.floor(Date.now() / 1000) + 600,
+      signature: 'sig',
+    });
+    expect(solution.number).toBe(secret);
+
+    setAuthToken('tok_admin');
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        mockJsonResponse(200, {
+          mailer: 'smtp',
+          host: 'smtp.example.de',
+          port: 587,
+          encryption: 'tls',
+          username: 'noreply@cachebuilder.de',
+          hasPassword: true,
+          fromAddress: 'noreply@cachebuilder.de',
+          fromName: 'CacheBuilder',
+          requireEmailVerification: false,
+        })
+      )
+      .mockResolvedValueOnce(mockJsonResponse(200, { ok: true, message: 'Sent' }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const cfg = await authClient.getAdminMailSettings();
+    expect(cfg.host).toBe('smtp.example.de');
+    expect(cfg.hasPassword).toBe(true);
+
+    const testRes = await authClient.sendTestMail('mail@renebretz.de');
+    expect(testRes.ok).toBe(true);
+    expect(fetchMock.mock.calls[1][0]).toBe('/api/admin/mail-settings/test');
   });
 });

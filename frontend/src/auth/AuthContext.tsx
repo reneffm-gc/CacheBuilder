@@ -13,6 +13,7 @@ import {
   isApiMode,
   setAuthToken,
   type AuthUser,
+  type PowSolution,
 } from './authClient';
 
 interface AuthContextValue {
@@ -24,8 +25,13 @@ interface AuthContextValue {
     name: string,
     email: string,
     password: string,
-    passwordConfirmation: string
-  ) => Promise<void>;
+    passwordConfirmation: string,
+    options?: {
+      captcha?: PowSolution | null;
+      website?: string;
+      locale?: 'de' | 'en';
+    }
+  ) => Promise<{ requiresVerification?: boolean; message?: string; email?: string }>;
   logout: () => Promise<void>;
 }
 
@@ -90,10 +96,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       name: string,
       email: string,
       password: string,
-      passwordConfirmation: string
+      passwordConfirmation: string,
+      options?: {
+        captcha?: PowSolution | null;
+        website?: string;
+        locale?: 'de' | 'en';
+      }
     ) => {
-      const res = await authClient.register(name, email, password, passwordConfirmation);
-      setUser(res.user);
+      const res = await authClient.register(
+        name,
+        email,
+        password,
+        passwordConfirmation,
+        options
+      );
+      if ('requiresVerification' in res && res.requiresVerification) {
+        return {
+          requiresVerification: true,
+          email: res.email,
+          message: res.message,
+        };
+      }
+      setUser((res as { user: AuthUser }).user);
+      return {};
     },
     []
   );

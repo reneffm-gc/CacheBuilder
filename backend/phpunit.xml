@@ -17,6 +17,7 @@
         <env name="DB_DATABASE" value=":memory:"/>
         <env name="FILESYSTEM_DISK" value="public"/>
         <env name="MAIL_MAILER" value="array"/>
+        <env name="CAPTCHA_ENABLED" value="false"/>
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="SESSION_DRIVER" value="array"/>
     </php>

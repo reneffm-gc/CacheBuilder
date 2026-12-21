@@ -15,9 +15,10 @@ import {
   UserPlus,
   Workflow,
 } from 'lucide-react';
-import { ApiError, authClient } from '../auth/authClient';
+import { ApiError, authClient, type PowSolution } from '../auth/authClient';
 import { useAuth } from '../auth/AuthContext';
 import { LanguageSwitcher } from '../components/LanguageSwitcher';
+import { PowCaptcha } from '../components/PowCaptcha';
 import { usePageSeo } from '../hooks/usePageSeo';
 import { useI18n } from '../i18n/I18nContext';
 
@@ -49,15 +50,29 @@ export function AuthPage() {
         : 'https://cachebuilder.de/og-image.png',
   });
 
-  const [mode, setMode] = useState<'login' | 'register'>(initialMode);
+  const [mode, setMode] = useState<'login' | 'register' | 'forgot'>(initialMode);
   const [registrationEnabled, setRegistrationEnabled] = useState(true);
+  const [captchaEnabled, setCaptchaEnabled] = useState(false);
+  const [captchaSolution, setCaptchaSolution] = useState<PowSolution | null>(null);
+  const [captchaReset, setCaptchaReset] = useState(0);
+  const [honeypot, setHoneypot] = useState('');
+
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [passwordConfirm, setPasswordConfirm] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [unverifiedEmail, setUnverifiedEmail] = useState<string | null>(null);
+  const [resending, setResending] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
+
+  const isVerifyRoute = location.pathname === '/verify-email';
+  const isResetRoute = location.pathname === '/reset-password';
+  const searchParams = new URLSearchParams(location.search);
+  const resetToken = searchParams.get('token') || '';
+  const resetEmail = searchParams.get('email') || '';
 
   useEffect(() => {
     if (!apiMode) return;
@@ -67,7 +82,8 @@ export function AuthPage() {
       .then((settings) => {
         if (cancelled) return;
         setRegistrationEnabled(settings.registrationEnabled);
-        if (!settings.registrationEnabled) {
+        setCaptchaEnabled(Boolean(settings.captchaEnabled));
+        if (!settings.registrationEnabled && mode === 'register') {
           setMode('login');
         }
       })
@@ -79,25 +95,116 @@ export function AuthPage() {
     };
   }, [apiMode]);
 
+  // Automatische E-Mail-Verifizierung unter /verify-email
+  useEffect(() => {
+    if (!apiMode || !isVerifyRoute) return;
+    const vid = searchParams.get('id');
+    const hash = searchParams.get('hash');
+    const expires = searchParams.get('expires');
+    const signature = searchParams.get('signature');
+    if (!vid || !hash || !expires || !signature) {
+      setError(t('auth.verifyInvalid'));
+      return;
+    }
+    let cancelled = false;
+    setSubmitting(true);
+    setError(null);
+    authClient
+      .verifyEmail({ id: vid, hash, expires, signature })
+      .then((res) => {
+        if (!cancelled) {
+          setNotice(res.message || t('auth.verifySuccess'));
+          setMode('login');
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setError(err instanceof ApiError ? err.message : t('auth.verifyInvalid'));
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setSubmitting(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [apiMode, isVerifyRoute, location.search]);
+
   const from = (location.state as { from?: string } | null)?.from || '/';
+
+  const handleResendVerification = async (targetEmail: string) => {
+    if (!targetEmail) return;
+    setResending(true);
+    setError(null);
+    try {
+      const res = await authClient.resendVerification(targetEmail, locale);
+      setNotice(res.message);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : t('auth.connectionError'));
+    } finally {
+      setResending(false);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    setNotice(null);
+    setUnverifiedEmail(null);
     setFieldErrors({});
     setSubmitting(true);
 
     try {
+      if (isResetRoute) {
+        const res = await authClient.resetPassword({
+          email: resetEmail || email,
+          token: resetToken,
+          password,
+          passwordConfirmation: passwordConfirm,
+        });
+        setNotice(res.message);
+        setPassword('');
+        setPasswordConfirm('');
+        navigate('/login', { replace: true });
+        return;
+      }
+
+      if (mode === 'forgot') {
+        const res = await authClient.forgotPassword(email, locale);
+        setNotice(res.message);
+        return;
+      }
+
       if (mode === 'login') {
         await login(email, password);
+        navigate(from, { replace: true });
       } else {
-        await register(name, email, password, passwordConfirm);
+        const res = await register(name, email, password, passwordConfirm, {
+          captcha: captchaSolution,
+          website: honeypot,
+          locale,
+        });
+        if (res.requiresVerification) {
+          setNotice(res.message || t('auth.verifyCheckInbox'));
+          setUnverifiedEmail(res.email || email);
+          setMode('login');
+          setPassword('');
+          setPasswordConfirm('');
+          setCaptchaReset((c) => c + 1);
+          return;
+        }
+        navigate(from, { replace: true });
       }
-      navigate(from, { replace: true });
     } catch (err) {
       if (err instanceof ApiError) {
         setError(err.message);
+        if (err.code === 'email_not_verified') {
+          setUnverifiedEmail(email);
+        }
         if (err.fieldErrors) setFieldErrors(err.fieldErrors);
+        if (mode === 'register') {
+          setCaptchaReset((c) => c + 1);
+        }
       } else {
         setError(t('auth.connectionError'));
       }
@@ -341,13 +448,75 @@ export function AuthPage() {
                   </div>
                 )}
 
+                {notice && (
+                  <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-sm text-emerald-800 space-y-2">
+                    <p>{notice}</p>
+                    {unverifiedEmail && (
+                      <button
+                        type="button"
+                        disabled={resending}
+                        onClick={() => void handleResendVerification(unverifiedEmail)}
+                        className="text-xs font-semibold text-emerald-900 underline hover:opacity-80 disabled:opacity-50"
+                      >
+                        {resending ? t('auth.resending') : t('auth.resendVerify')}
+                      </button>
+                    )}
+                  </div>
+                )}
+
                 {error && (
-                  <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700">
-                    {error}
+                  <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700 space-y-2">
+                    <p>{error}</p>
+                    {unverifiedEmail && (
+                      <button
+                        type="button"
+                        disabled={resending}
+                        onClick={() => void handleResendVerification(unverifiedEmail)}
+                        className="text-xs font-semibold text-red-900 underline hover:opacity-80 disabled:opacity-50"
+                      >
+                        {resending ? t('auth.resending') : t('auth.resendVerify')}
+                      </button>
+                    )}
                   </div>
                 )}
 
                 <form onSubmit={handleSubmit} className="space-y-4">
+                  {isResetRoute ? (
+                    <>
+                      <div className="rounded-xl bg-slate-50 border border-slate-200 px-3 py-2 text-xs text-slate-600">
+                        {t('auth.resetFor', { email: resetEmail || email })}
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 mb-1">
+                          {t('auth.newPasswordLabel')}
+                        </label>
+                        <input
+                          type="password"
+                          required
+                          minLength={8}
+                          value={password}
+                          onChange={(e) => setPassword(e.target.value)}
+                          placeholder={t('auth.passwordPlaceholderNew')}
+                          className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-emerald-500 focus:outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 mb-1">
+                          {t('auth.passwordConfirmLabel')}
+                        </label>
+                        <input
+                          type="password"
+                          required
+                          minLength={8}
+                          value={passwordConfirm}
+                          onChange={(e) => setPasswordConfirm(e.target.value)}
+                          placeholder={t('auth.passwordConfirmPlaceholder')}
+                          className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-emerald-500 focus:outline-none"
+                        />
+                      </div>
+                    </>
+                  ) : (
+                    <>
                   {mode === 'register' && (
                     <div>
                       <label className="block text-xs font-semibold text-slate-700 mb-1">
@@ -384,49 +553,87 @@ export function AuthPage() {
                     )}
                   </div>
 
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">
-                      {t('auth.passwordLabel')}
-                    </label>
-                    <input
-                      type="password"
-                      required
-                      minLength={mode === 'register' ? 8 : undefined}
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      placeholder={
-                        mode === 'register' ? t('auth.passwordPlaceholderNew') : '••••••••'
-                      }
-                      className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-emerald-500 focus:outline-none"
-                    />
-                    {firstFieldError('password') && (
-                      <p className="mt-1 text-xs text-red-600">{firstFieldError('password')}</p>
-                    )}
-                  </div>
-
-                  {mode === 'register' && (
+                  {mode !== 'forgot' && (
                     <div>
-                      <label className="block text-xs font-semibold text-slate-700 mb-1">
-                        {t('auth.passwordConfirmLabel')}
-                      </label>
+                      <div className="flex items-center justify-between mb-1">
+                        <label className="block text-xs font-semibold text-slate-700">
+                          {t('auth.passwordLabel')}
+                        </label>
+                        {mode === 'login' && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setMode('forgot');
+                              setError(null);
+                              setNotice(null);
+                            }}
+                            className="text-[11px] font-medium text-emerald-700 hover:underline"
+                          >
+                            {t('auth.forgotLink')}
+                          </button>
+                        )}
+                      </div>
                       <input
                         type="password"
                         required
-                        minLength={8}
-                        value={passwordConfirm}
-                        onChange={(e) => setPasswordConfirm(e.target.value)}
-                        placeholder={t('auth.passwordConfirmPlaceholder')}
+                        minLength={mode === 'register' ? 8 : undefined}
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        placeholder={
+                          mode === 'register' ? t('auth.passwordPlaceholderNew') : '••••••••'
+                        }
                         className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-emerald-500 focus:outline-none"
                       />
+                      {firstFieldError('password') && (
+                        <p className="mt-1 text-xs text-red-600">{firstFieldError('password')}</p>
+                      )}
                     </div>
+                  )}
+
+                  {mode === 'register' && (
+                    <>
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 mb-1">
+                          {t('auth.passwordConfirmLabel')}
+                        </label>
+                        <input
+                          type="password"
+                          required
+                          minLength={8}
+                          value={passwordConfirm}
+                          onChange={(e) => setPasswordConfirm(e.target.value)}
+                          placeholder={t('auth.passwordConfirmPlaceholder')}
+                          className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-emerald-500 focus:outline-none"
+                        />
+                      </div>
+
+                      {captchaEnabled && (
+                        <PowCaptcha
+                          resetCounter={captchaReset}
+                          honeypot={honeypot}
+                          onHoneypotChange={setHoneypot}
+                          onSolved={setCaptchaSolution}
+                        />
+                      )}
+                    </>
+                  )}
+                    </>
                   )}
 
                   <button
                     type="submit"
-                    disabled={submitting || !apiMode}
+                    disabled={
+                      submitting ||
+                      !apiMode ||
+                      (!isResetRoute && mode === 'register' && captchaEnabled && !captchaSolution)
+                    }
                     className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
                   >
-                    {mode === 'login' ? (
+                    {isResetRoute ? (
+                      t('auth.resetSubmit')
+                    ) : mode === 'forgot' ? (
+                      t('auth.forgotSubmit')
+                    ) : mode === 'login' ? (
                       <>
                         <LogIn className="h-4 w-4" />
                         {submitting ? t('auth.submitLoginBusy') : t('auth.submitLogin')}
@@ -438,6 +645,20 @@ export function AuthPage() {
                       </>
                     )}
                   </button>
+
+                  {mode === 'forgot' && !isResetRoute && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMode('login');
+                        setError(null);
+                        setNotice(null);
+                      }}
+                      className="w-full text-center text-xs font-medium text-slate-600 hover:underline"
+                    >
+                      {t('auth.backToLogin')}
+                    </button>
+                  )}
                 </form>
 
                 <div className="flex items-center justify-center gap-1.5 border-t border-slate-100 pt-3 text-[11px] text-slate-500">

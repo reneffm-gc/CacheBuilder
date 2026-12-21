@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\AppSetting;
+use App\Support\DynamicMailService;
+use App\Support\PowCaptchaService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -13,6 +15,8 @@ class SettingsController extends Controller
     {
         return response()->json([
             'registrationEnabled' => AppSetting::isRegistrationEnabled(),
+            'captchaEnabled' => PowCaptchaService::isRequired(),
+            'emailVerificationRequired' => DynamicMailService::isVerificationRequired(),
         ]);
     }
 

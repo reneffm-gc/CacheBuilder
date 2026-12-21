@@ -54,6 +54,7 @@ class AdminUserController extends Controller
             'name' => $data['name'],
             'email' => strtolower($data['email']),
             'password' => $data['password'],
+            'email_verified_at' => now(),
             'is_admin' => (bool) ($data['isAdmin'] ?? false),
             'is_blocked' => false,
         ]);

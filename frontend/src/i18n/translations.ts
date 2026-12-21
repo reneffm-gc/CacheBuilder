@@ -848,6 +848,56 @@ export const de = {
   'admin.users.deleteConfirm':
     'Konto „{name}“ ({email}) inklusive aller Spiele und Dateien endgültig löschen?',
   'admin.users.deletedToast': 'Konto „{name}“ wurde gelöscht.',
+
+  // Captcha (Proof-of-Work)
+  'captcha.label': 'Ich bin kein Roboter',
+  'captcha.solving': 'Sicherheitsprüfung läuft…',
+  'captcha.verified': 'Bestätigt – kein Bot',
+  'captcha.retry': 'Fehlgeschlagen – erneut versuchen',
+  'captcha.badge': 'Ohne Drittanbieter',
+
+  // E-Mail-Verifizierung & Passwort-Reset
+  'auth.verifyCheckInbox':
+    'Bitte prüfe dein E-Mail-Postfach und bestätige deine Adresse über den zugesendeten Link.',
+  'auth.verifySuccess':
+    'E-Mail-Adresse erfolgreich bestätigt! Du kannst dich jetzt anmelden.',
+  'auth.verifyInvalid': 'Der Bestätigungslink ist ungültig oder abgelaufen.',
+  'auth.resendVerify': 'Bestätigungs-Mail erneut senden',
+  'auth.resending': 'Wird gesendet…',
+  'auth.forgotLink': 'Passwort vergessen?',
+  'auth.forgotSubmit': 'Reset-Link senden',
+  'auth.backToLogin': 'Zurück zur Anmeldung',
+  'auth.resetFor': 'Neues Passwort für {email}',
+  'auth.newPasswordLabel': 'Neues Passwort',
+  'auth.resetSubmit': 'Passwort speichern',
+
+  // Admin Mailserver-Einstellungen
+  'admin.mail.toggleBtn': 'Mailserver',
+  'admin.mail.title': 'Mailserver-Einstellungen (SMTP)',
+  'admin.mail.mailer': 'Versandart',
+  'admin.mail.mailerLog': 'Log-Datei (Testbetrieb)',
+  'admin.mail.host': 'SMTP-Host',
+  'admin.mail.port': 'Port',
+  'admin.mail.encryption': 'Verschlüsselung',
+  'admin.mail.encNone': 'Keine',
+  'admin.mail.username': 'Benutzername',
+  'admin.mail.password': 'Passwort',
+  'admin.mail.passwordStored': 'gespeichert',
+  'admin.mail.clearPassword': 'Passwort löschen',
+  'admin.mail.fromAddress': 'Absender-E-Mail',
+  'admin.mail.fromName': 'Absender-Name',
+  'admin.mail.requireVerifyLabel': 'E-Mail-Verifizierung bei Registrierung erzwingen',
+  'admin.mail.requireVerifyHint':
+    '(Erst aktivieren, wenn der Test-Versand unten erfolgreich funktioniert!)',
+  'admin.mail.savedToast': 'Mailserver-Einstellungen gespeichert.',
+  'admin.mail.loadError': 'Mailserver-Einstellungen konnten nicht geladen werden.',
+  'admin.mail.saveError': 'Mailserver-Einstellungen konnten nicht gespeichert werden.',
+  'admin.mail.testTitle': 'Mailversand testen',
+  'admin.mail.testHint':
+    'Speichere deine Einstellungen zuerst und sende dann eine Test-E-Mail zur Prüfung.',
+  'admin.mail.sendTestBtn': 'Test-E-Mail senden',
+  'admin.mail.sending': 'Sendet…',
+  'admin.mail.testError': 'Test-E-Mail konnte nicht gesendet werden.',
 } as const;
 
 export type TranslationKey = keyof typeof de;
@@ -1693,6 +1743,56 @@ export const en: Record<TranslationKey, string> = {
   'admin.users.deleteConfirm':
     'Permanently delete account "{name}" ({email}) including all games and files?',
   'admin.users.deletedToast': 'Account "{name}" has been deleted.',
+
+  // Captcha (Proof-of-Work)
+  'captcha.label': 'I am not a robot',
+  'captcha.solving': 'Verifying…',
+  'captcha.verified': 'Verified — not a bot',
+  'captcha.retry': 'Failed — try again',
+  'captcha.badge': 'Self-hosted',
+
+  // Email verification & password reset
+  'auth.verifyCheckInbox':
+    'Please check your inbox and confirm your email address using the link we sent.',
+  'auth.verifySuccess':
+    'Email address verified successfully! You can sign in now.',
+  'auth.verifyInvalid': 'The verification link is invalid or expired.',
+  'auth.resendVerify': 'Resend verification email',
+  'auth.resending': 'Sending…',
+  'auth.forgotLink': 'Forgot password?',
+  'auth.forgotSubmit': 'Send reset link',
+  'auth.backToLogin': 'Back to sign in',
+  'auth.resetFor': 'New password for {email}',
+  'auth.newPasswordLabel': 'New password',
+  'auth.resetSubmit': 'Save password',
+
+  // Admin mailserver settings
+  'admin.mail.toggleBtn': 'Mail server',
+  'admin.mail.title': 'Mail server settings (SMTP)',
+  'admin.mail.mailer': 'Transport',
+  'admin.mail.mailerLog': 'Log file (testing)',
+  'admin.mail.host': 'SMTP host',
+  'admin.mail.port': 'Port',
+  'admin.mail.encryption': 'Encryption',
+  'admin.mail.encNone': 'None',
+  'admin.mail.username': 'Username',
+  'admin.mail.password': 'Password',
+  'admin.mail.passwordStored': 'saved',
+  'admin.mail.clearPassword': 'Clear password',
+  'admin.mail.fromAddress': 'From email',
+  'admin.mail.fromName': 'From name',
+  'admin.mail.requireVerifyLabel': 'Require email verification on sign-up',
+  'admin.mail.requireVerifyHint':
+    '(Only enable once the test email below works successfully!)',
+  'admin.mail.savedToast': 'Mail server settings saved.',
+  'admin.mail.loadError': 'Could not load mail server settings.',
+  'admin.mail.saveError': 'Could not save mail server settings.',
+  'admin.mail.testTitle': 'Test email delivery',
+  'admin.mail.testHint':
+    'Save your settings first, then send a test email to verify delivery.',
+  'admin.mail.sendTestBtn': 'Send test email',
+  'admin.mail.sending': 'Sending…',
+  'admin.mail.testError': 'Could not send test email.',
 };
 
 export const translations: Record<Locale, Record<TranslationKey, string>> = {

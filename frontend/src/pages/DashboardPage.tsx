@@ -8,6 +8,7 @@ import {
   Edit3,
   Gamepad2,
   LayoutTemplate,
+  Mail,
   MapPin,
   Play,
   Plus,
@@ -22,6 +23,7 @@ import {
 } from 'lucide-react';
 import { ApiError, authClient } from '../auth/authClient';
 import { useAuth } from '../auth/AuthContext';
+import { AdminMailPanel } from '../components/AdminMailPanel';
 import { AdminUsersPanel } from '../components/AdminUsersPanel';
 import { Layout } from '../components/Layout';
 import { usePageSeo } from '../hooks/usePageSeo';
@@ -58,6 +60,7 @@ export function DashboardPage() {
   const [registrationEnabled, setRegistrationEnabled] = useState<boolean | null>(null);
   const [savingSetting, setSavingSetting] = useState(false);
   const [showUserAdmin, setShowUserAdmin] = useState(false);
+  const [showMailAdmin, setShowMailAdmin] = useState(false);
 
   const loadGames = async () => {
     setLoading(true);
@@ -254,7 +257,25 @@ export function DashboardPage() {
             <div className="flex flex-wrap items-center gap-2 shrink-0">
               <button
                 type="button"
-                onClick={() => setShowUserAdmin((open) => !open)}
+                onClick={() => {
+                  setShowMailAdmin((open) => !open);
+                  setShowUserAdmin(false);
+                }}
+                className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold transition-colors ${
+                  showMailAdmin
+                    ? 'border-amber-400 bg-amber-200 text-amber-950'
+                    : 'border-amber-300 bg-white text-slate-800 hover:bg-amber-100'
+                }`}
+              >
+                <Mail className="h-3.5 w-3.5" />
+                {t('admin.mail.toggleBtn')}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowUserAdmin((open) => !open);
+                  setShowMailAdmin(false);
+                }}
                 className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold transition-colors ${
                   showUserAdmin
                     ? 'border-amber-400 bg-amber-200 text-amber-950'
@@ -285,6 +306,9 @@ export function DashboardPage() {
 
           {showUserAdmin && user && (
             <AdminUsersPanel currentUserId={user.id} onToast={flash} />
+          )}
+          {showMailAdmin && user && (
+            <AdminMailPanel currentUserEmail={user.email} onToast={flash} />
           )}
         </section>
       )}

@@ -75,6 +75,7 @@ class User extends Authenticatable
             'isSuperAdmin' => $this->isSuperAdmin(),
             'isBlocked' => (bool) $this->is_blocked,
             'blockedAt' => $this->blocked_at?->toIso8601String(),
+            'emailVerified' => $this->email_verified_at !== null,
             'gamesCount' => (int) ($this->games_count ?? 0),
             'createdAt' => $this->created_at?->toIso8601String(),
         ];

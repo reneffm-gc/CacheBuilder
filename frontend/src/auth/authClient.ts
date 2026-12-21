@@ -20,12 +20,47 @@ export interface AdminUser {
 
 export interface PublicSettings {
   registrationEnabled: boolean;
+  captchaEnabled?: boolean;
+  emailVerificationRequired?: boolean;
+}
+
+export interface PowChallenge {
+  algorithm: 'SHA-256';
+  challenge: string;
+  salt: string;
+  maxNumber: number;
+  expires: number;
+  signature: string;
+}
+
+export interface PowSolution extends PowChallenge {
+  number: number;
+}
+
+export interface AdminMailSettings {
+  mailer: 'smtp' | 'log';
+  host: string;
+  port: number;
+  encryption: 'tls' | 'ssl' | '';
+  username: string;
+  hasPassword: boolean;
+  fromAddress: string;
+  fromName: string;
+  requireEmailVerification: boolean;
 }
 
 export interface AuthResponse {
   user: AuthUser;
   token: string;
 }
+
+export interface VerificationRequiredResponse {
+  requiresVerification: true;
+  email: string;
+  message: string;
+}
+
+export type RegisterResponse = AuthResponse | VerificationRequiredResponse;
 
 const TOKEN_STORAGE_KEY = 'cachebuilder:auth:token';
 
@@ -59,12 +94,19 @@ export function setAuthToken(token: string | null): void {
 
 export class ApiError extends Error {
   readonly status: number;
+  readonly code?: string;
   readonly fieldErrors?: Record<string, string[]>;
 
-  constructor(status: number, message: string, fieldErrors?: Record<string, string[]>) {
+  constructor(
+    status: number,
+    message: string,
+    fieldErrors?: Record<string, string[]>,
+    code?: string
+  ) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
+    this.code = code;
     this.fieldErrors = fieldErrors;
   }
 }
@@ -73,12 +115,14 @@ export async function parseApiError(res: Response): Promise<ApiError> {
   try {
     const data = (await res.json()) as {
       message?: string;
+      code?: string;
       errors?: Record<string, string[]>;
     };
     return new ApiError(
       res.status,
       data.message || `Server-Fehler (${res.status})`,
-      data.errors
+      data.errors,
+      data.code
     );
   } catch {
     return new ApiError(res.status, `Server-Fehler (${res.status})`);
@@ -109,23 +153,97 @@ async function authRequest<T>(path: string, init: RequestInit = {}): Promise<T> 
 }
 
 export const authClient = {
+  async getCaptchaChallenge(): Promise<PowChallenge> {
+    const res = await fetch(`${getApiBaseUrl()}/captcha/challenge`, {
+      headers: { Accept: 'application/json' },
+    });
+    if (!res.ok) {
+      throw await parseApiError(res);
+    }
+    return (await res.json()) as PowChallenge;
+  },
+
   async register(
     name: string,
     email: string,
     password: string,
-    passwordConfirmation: string
-  ): Promise<AuthResponse> {
-    const data = await authRequest<AuthResponse>('/auth/register', {
+    passwordConfirmation: string,
+    options?: {
+      captcha?: PowSolution | null;
+      website?: string;
+      locale?: 'de' | 'en';
+    }
+  ): Promise<RegisterResponse> {
+    const data = await authRequest<RegisterResponse>('/auth/register', {
       method: 'POST',
       body: JSON.stringify({
         name,
         email,
         password,
         password_confirmation: passwordConfirmation,
+        captcha: options?.captcha ?? undefined,
+        website: options?.website ?? undefined,
+        locale: options?.locale ?? 'de',
       }),
     });
-    setAuthToken(data.token);
+    if ('token' in data && data.token) {
+      setAuthToken(data.token);
+    }
     return data;
+  },
+
+  async verifyEmail(params: {
+    id: string;
+    hash: string;
+    expires: string;
+    signature: string;
+  }): Promise<{ ok: boolean; message: string }> {
+    return authRequest<{ ok: boolean; message: string }>('/auth/verify-email', {
+      method: 'POST',
+      body: JSON.stringify({
+        id: Number(params.id),
+        hash: params.hash,
+        expires: Number(params.expires),
+        signature: params.signature,
+      }),
+    });
+  },
+
+  async resendVerification(
+    email: string,
+    locale: 'de' | 'en' = 'de'
+  ): Promise<{ message: string }> {
+    return authRequest<{ message: string }>('/auth/resend-verification', {
+      method: 'POST',
+      body: JSON.stringify({ email, locale }),
+    });
+  },
+
+  async forgotPassword(
+    email: string,
+    locale: 'de' | 'en' = 'de'
+  ): Promise<{ message: string }> {
+    return authRequest<{ message: string }>('/auth/forgot-password', {
+      method: 'POST',
+      body: JSON.stringify({ email, locale }),
+    });
+  },
+
+  async resetPassword(payload: {
+    email: string;
+    token: string;
+    password: string;
+    passwordConfirmation: string;
+  }): Promise<{ message: string }> {
+    return authRequest<{ message: string }>('/auth/reset-password', {
+      method: 'POST',
+      body: JSON.stringify({
+        email: payload.email,
+        token: payload.token,
+        password: payload.password,
+        password_confirmation: payload.passwordConfirmation,
+      }),
+    });
   },
 
   async login(email: string, password: string): Promise<AuthResponse> {
@@ -203,6 +321,35 @@ export const authClient = {
   async deleteAdminUser(id: number): Promise<void> {
     await authRequest<void>(`/admin/users/${encodeURIComponent(String(id))}`, {
       method: 'DELETE',
+    });
+  },
+
+  async getAdminMailSettings(): Promise<AdminMailSettings> {
+    return authRequest<AdminMailSettings>('/admin/mail-settings');
+  },
+
+  async updateAdminMailSettings(payload: {
+    mailer: 'smtp' | 'log';
+    host: string;
+    port: number;
+    encryption: 'tls' | 'ssl' | '';
+    username: string;
+    password?: string;
+    clearPassword?: boolean;
+    fromAddress: string;
+    fromName: string;
+    requireEmailVerification: boolean;
+  }): Promise<AdminMailSettings> {
+    return authRequest<AdminMailSettings>('/admin/mail-settings', {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async sendTestMail(toEmail?: string): Promise<{ ok: boolean; message: string }> {
+    return authRequest<{ ok: boolean; message: string }>('/admin/mail-settings/test', {
+      method: 'POST',
+      body: JSON.stringify({ toEmail: toEmail || undefined }),
     });
   },
 };

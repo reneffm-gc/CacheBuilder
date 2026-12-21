@@ -2,8 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Models\User;
+use App\Support\DynamicMailService;
 use App\Support\SeoHtmlRenderer;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Mail;
 use Tests\TestCase;
 
 class CacheBuilderApiTest extends TestCase
@@ -371,5 +374,148 @@ class CacheBuilderApiTest extends TestCase
         $this->withHeader('Authorization', "Bearer {$superToken}")
             ->deleteJson("/api/admin/users/{$testerId}")
             ->assertNoContent();
+    }
+
+    public function test_pow_captcha_protects_registration_against_invalid_replay_and_honeypot(): void
+    {
+        config(['cachebuilder.captcha_enabled' => true]);
+
+        // Ohne Captcha -> 422
+        $this->postJson('/api/auth/register', [
+            'name' => 'Bot',
+            'email' => 'bot@cachebuilder.de',
+            'password' => 'secret1234',
+            'password_confirmation' => 'secret1234',
+        ])->assertUnprocessable()
+            ->assertJsonPath('code', 'captcha_invalid');
+
+        // Honeypot ausgefüllt -> 422
+        $this->postJson('/api/auth/register', [
+            'name' => 'Bot',
+            'email' => 'bot2@cachebuilder.de',
+            'password' => 'secret1234',
+            'password_confirmation' => 'secret1234',
+            'website' => 'https://spam.example',
+        ])->assertUnprocessable();
+
+        // Challenge holen und lösen
+        $challenge = $this->getJson('/api/captcha/challenge')
+            ->assertOk()
+            ->json();
+
+        $solvedNumber = null;
+        for ($n = 0; $n <= (int) $challenge['maxNumber']; $n++) {
+            if (hash_equals($challenge['challenge'], hash('sha256', $challenge['salt'].(string) $n))) {
+                $solvedNumber = $n;
+                break;
+            }
+        }
+        $this->assertNotNull($solvedNumber);
+
+        $solution = [...$challenge, 'number' => $solvedNumber];
+
+        // Gültige Registrierung -> 201
+        $this->postJson('/api/auth/register', [
+            'name' => 'Mensch',
+            'email' => 'mensch@cachebuilder.de',
+            'password' => 'secret1234',
+            'password_confirmation' => 'secret1234',
+            'captcha' => $solution,
+        ])->assertCreated();
+
+        // Replay derselben Lösung -> 422
+        $this->postJson('/api/auth/register', [
+            'name' => 'Replay',
+            'email' => 'replay@cachebuilder.de',
+            'password' => 'secret1234',
+            'password_confirmation' => 'secret1234',
+            'captcha' => $solution,
+        ])->assertUnprocessable()
+            ->assertJsonPath('code', 'captcha_invalid');
+    }
+
+    public function test_admin_mail_settings_email_verification_and_password_reset(): void
+    {
+        Mail::fake();
+
+        $adminRegister = $this->postJson('/api/auth/register', [
+            'name' => 'Admin',
+            'email' => 'mail@renebretz.de',
+            'password' => 'secret1234',
+            'password_confirmation' => 'secret1234',
+        ])->assertCreated();
+        $adminToken = $adminRegister->json('token');
+
+        // Mailserver-Einstellungen speichern & Verifizierung erzwingen
+        $this->app['auth']->forgetGuards();
+        $this->withHeader('Authorization', "Bearer {$adminToken}")
+            ->putJson('/api/admin/mail-settings', [
+                'mailer' => 'smtp',
+                'host' => 'smtp.example.org',
+                'port' => 587,
+                'encryption' => 'tls',
+                'username' => 'noreply@cachebuilder.de',
+                'password' => 'supersecret',
+                'fromAddress' => 'noreply@cachebuilder.de',
+                'fromName' => 'CacheBuilder',
+                'requireEmailVerification' => true,
+            ])
+            ->assertOk()
+            ->assertJsonPath('hasPassword', true)
+            ->assertJsonPath('requireEmailVerification', true);
+
+        // Test-E-Mail senden
+        $this->app['auth']->forgetGuards();
+        $this->withHeader('Authorization', "Bearer {$adminToken}")
+            ->postJson('/api/admin/mail-settings/test', ['toEmail' => 'check@cachebuilder.de'])
+            ->assertOk()
+            ->assertJsonPath('ok', true);
+
+        // Neuer Nutzer registriert sich -> muss erst bestätigen
+        $this->app['auth']->forgetGuards();
+        $this->postJson('/api/auth/register', [
+            'name' => 'Cacher',
+            'email' => 'cacher@cachebuilder.de',
+            'password' => 'secret1234',
+            'password_confirmation' => 'secret1234',
+            'locale' => 'de',
+        ])
+            ->assertCreated()
+            ->assertJsonPath('requiresVerification', true);
+
+        // Login vor Bestätigung -> 403 email_not_verified
+        $this->app['auth']->forgetGuards();
+        $this->postJson('/api/auth/login', [
+            'email' => 'cacher@cachebuilder.de',
+            'password' => 'secret1234',
+        ])->assertForbidden()
+            ->assertJsonPath('code', 'email_not_verified');
+
+        // Signierten Link bestätigen
+        $user = User::where('email', 'cacher@cachebuilder.de')->firstOrFail();
+        $url = DynamicMailService::buildVerificationUrl($user);
+        parse_str((string) parse_url($url, PHP_URL_QUERY), $params);
+
+        $this->postJson('/api/auth/verify-email', [
+            'id' => (int) $params['id'],
+            'hash' => $params['hash'],
+            'expires' => (int) $params['expires'],
+            'signature' => $params['signature'],
+        ])->assertOk()
+            ->assertJsonPath('ok', true);
+
+        // Login klappt nun
+        $this->app['auth']->forgetGuards();
+        $this->postJson('/api/auth/login', [
+            'email' => 'cacher@cachebuilder.de',
+            'password' => 'secret1234',
+        ])->assertOk()
+            ->assertJsonStructure(['token', 'user']);
+
+        // Passwort vergessen anfordern
+        $this->postJson('/api/auth/forgot-password', [
+            'email' => 'cacher@cachebuilder.de',
+            'locale' => 'de',
+        ])->assertOk();
     }
 }
