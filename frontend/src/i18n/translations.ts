@@ -133,7 +133,7 @@ export const de = {
   'auth.tabLogin': 'Anmelden',
   'auth.tabRegister': 'Registrieren',
   'auth.registrationClosed':
-    'Die öffentliche Registrierung ist derzeit deaktiviert. Bestehende Owner können sich wie gewohnt anmelden.',
+    'Willkommen zur Vorschau! Unsere Webapp ist aktuell noch in der Testphase und geht bald live. Damit eure Daten geschützt bleiben und alles reibungslos läuft, ist die Anmeldung noch deaktiviert.',
   'auth.nameLabel': 'Owner-Name / Benutzername',
   'auth.namePlaceholder': 'z. B. Waldgeist',
   'auth.emailLabel': 'E-Mail',
@@ -943,7 +943,7 @@ export const en: Record<TranslationKey, string> = {
   'auth.tabLogin': 'Sign in',
   'auth.tabRegister': 'Register',
   'auth.registrationClosed':
-    'Public registration is currently disabled. Existing owners can sign in as usual.',
+    'Welcome to the preview! Our web app is currently in testing and will go live soon. To keep your data safe and ensure a smooth rollout, sign-in is disabled for now.',
   'auth.nameLabel': 'Owner name / username',
   'auth.namePlaceholder': 'e.g. ForestSpirit',
   'auth.emailLabel': 'Email',
