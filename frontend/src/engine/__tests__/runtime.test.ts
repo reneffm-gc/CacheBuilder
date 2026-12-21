@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
+  completeMinigame,
   consumeAudioQueue,
   dismissCurrentMessage,
+  dismissCurrentMinigame,
+  evaluateCondition,
   executeCommand,
   getInventoryItems,
   getVisibleCharactersInZone,
@@ -16,7 +19,7 @@ import { createDemoGame } from '../sampleGame';
 import { createEmptyGame } from '../schema';
 
 describe('game runtime (Stufe 2)', () => {
-  it('plays through the full Wherigo demo game including character, items, combine, QR, timer and input', () => {
+  it('plays through the full demo game including all 5 minigames, character, items, combine, QR, timer and input', () => {
     const game = createDemoGame();
     let state = startGame(game);
 
@@ -47,28 +50,67 @@ describe('game runtime (Stufe 2)', () => {
     expect(talkRes.state.messageQueue[0].title).toContain('Förster');
     state = dismissCurrentMessage(talkRes.state);
 
+    // Minispiel 1: Morse-Funkspruch öffnen & lösen -> Pergamentkarte im Inventar
+    const morseOpen = executeCommand(game, state, 'char_foerster', 'cmd_morse');
+    expect(morseOpen.state.pendingMinigameQueue).toEqual(['mg_morse']);
+    const morseSolved = completeMinigame(game, morseOpen.state, 'mg_morse', 'solved');
+    expect(morseSolved.state.pendingMinigameQueue).toEqual([]);
+    expect(morseSolved.state.solvedMinigameIds).toContain('mg_morse');
+    expect(getInventoryItems(game, morseSolved.state).map((i) => i.id)).toContain('item_pergament');
+    state = dismissCurrentMessage(morseSolved.state);
+
+    // Minispiel 2: UV-Geheimschrift öffnen & lösen
+    const uvOpen = executeCommand(game, state, 'item_pergament', 'cmd_uv');
+    expect(uvOpen.state.pendingMinigameQueue).toEqual(['mg_uv']);
+    const uvSolved = completeMinigame(game, uvOpen.state, 'mg_uv', 'solved');
+    expect(uvSolved.state.solvedMinigameIds).toContain('mg_uv');
+    state = dismissCurrentMessage(uvSolved.state);
+
     // Schlüssel aufnehmen -> wandert ins Inventar
     const takeRes = executeCommand(game, state, 'item_schluessel', 'cmd_nehmen');
     expect(takeRes.rulesTriggered).toBe(1);
     state = dismissCurrentMessage(takeRes.state);
-    expect(getInventoryItems(game, state).map((i) => i.id)).toEqual(['item_schluessel']);
+    expect(getInventoryItems(game, state).map((i) => i.id)).toContain('item_schluessel');
     expect(getVisibleItemsInZone(game, state, 'zone_wegweiser')).toEqual([]);
 
-    // QR-Code scannen -> Lichtung aktiv & Timer startet
+    // QR-Code scannen -> Lichtung aktiv, Signal-Detektor im Inventar & Timer startet
     const wrongScan = scanQrCode(game, state, 'FALSCH-00');
     expect(wrongScan.matchedQr).toBeNull();
     const okScan = scanQrCode(game, wrongScan.state, '  eiche-42 ');
     expect(okScan.matchedQr?.id).toBe('qr_wegweiser');
     state = dismissCurrentMessage(okScan.state);
     expect(state.zoneStates['zone_lichtung']).toEqual({ active: true, visible: true });
+    expect(getInventoryItems(game, state).map((i) => i.id)).toContain('item_detektor');
     expect(state.timerStates['timer_nebel'].running).toBe(true);
+
+    // Minispiel 3: Signal-Detektor (Heiß-Kalt) öffnen & lösen
+    const hcOpen = executeCommand(game, state, 'item_detektor', 'cmd_scan');
+    expect(hcOpen.state.pendingMinigameQueue).toEqual(['mg_hotcold']);
+    const hcSolved = completeMinigame(game, hcOpen.state, 'mg_hotcold', 'solved');
+    expect(hcSolved.state.solvedMinigameIds).toContain('mg_hotcold');
+    state = dismissCurrentMessage(hcSolved.state);
 
     // Timer um 30 s weiterzählen
     state = tickTimers(game, state, 30);
     expect(state.timerStates['timer_nebel'].remainingSeconds).toBe(270);
 
-    // Zone 2 betreten & Schlüssel mit Truhe benutzen
-    state = updatePosition(game, state, { lat: 51.3120, lng: 9.4828 });
+    // Zone 2 betreten: Stamm ist sichtbar, Truhe noch versteckt
+    state = updatePosition(game, state, { lat: 51.312, lng: 9.4828 });
+    expect(getVisibleItemsInZone(game, state, 'zone_lichtung').map((i) => i.id)).toEqual([
+      'item_stamm',
+    ]);
+
+    // Minispiel 4: Bild-Hotspot am Eichenstamm -> Truhe wird sichtbar
+    const hsOpen = executeCommand(game, state, 'item_stamm', 'cmd_absuchen');
+    expect(hsOpen.state.pendingMinigameQueue).toEqual(['mg_hotspot']);
+    const hsSolved = completeMinigame(game, hsOpen.state, 'mg_hotspot', 'solved');
+    state = dismissCurrentMessage(hsSolved.state);
+    expect(getVisibleItemsInZone(game, state, 'zone_lichtung').map((i) => i.id)).toEqual([
+      'item_stamm',
+      'item_truhe',
+    ]);
+
+    // Schlüssel mit Truhe benutzen -> öffnet Zahlenschloss (Minispiel 5)
     const combineRes = executeCommand(
       game,
       state,
@@ -77,7 +119,12 @@ describe('game runtime (Stufe 2)', () => {
       'item_truhe'
     );
     expect(combineRes.rulesTriggered).toBe(1);
-    state = combineRes.state;
+    expect(combineRes.state.pendingMinigameQueue).toEqual(['mg_lock']);
+
+    // Zahlenschloss lösen -> öffnet klassisches Eichen-Rätsel
+    const lockSolved = completeMinigame(game, combineRes.state, 'mg_lock', 'solved');
+    state = lockSolved.state;
+    expect(state.solvedMinigameIds).toContain('mg_lock');
     expect(state.pendingInputQueue).toEqual(['input_raetsel']);
 
     // Falsche Antwort
@@ -93,6 +140,65 @@ describe('game runtime (Stufe 2)', () => {
     expect(state.timerStates['timer_nebel'].running).toBe(false);
     expect(state.taskStates['task_lichtung']).toBe('completed');
     expect(state.finishInfo?.finalCoordinates).toBe('N 51° 18.842 E 009° 29.415');
+  });
+
+  it('supports minigameSolved condition (incl. negated), failed outcome and dismissCurrentMinigame', () => {
+    const game = createEmptyGame('Minigame-Test');
+    game.minigames = [
+      {
+        id: 'mg_1',
+        name: 'Schloss',
+        prompt: 'Code eingeben',
+        config: { type: 'lock', wheelMode: 'digits', solution: '123' },
+      },
+    ];
+    game.variables = [{ id: 'v_fails', name: 'fails', type: 'number', initialValue: 0 }];
+    game.rules = [
+      {
+        id: 'r_open',
+        name: 'Öffnen',
+        enabled: true,
+        trigger: { type: 'onGameStart' },
+        conditionMode: 'all',
+        conditions: [{ type: 'minigameSolved', minigameId: 'mg_1', negated: true }],
+        actions: [{ type: 'openMinigame', minigameId: 'mg_1' }],
+      },
+      {
+        id: 'r_fail',
+        name: 'Fehlgeschlagen',
+        enabled: true,
+        trigger: { type: 'onMinigameResult', minigameId: 'mg_1', outcome: 'failed' },
+        conditionMode: 'all',
+        conditions: [],
+        actions: [{ type: 'setVariable', variableId: 'v_fails', operation: 'increment', value: 1 }],
+      },
+    ];
+
+    let state = startGame(game);
+    expect(state.pendingMinigameQueue).toEqual(['mg_1']);
+    expect(evaluateCondition(state, { type: 'minigameSolved', minigameId: 'mg_1' })).toBe(false);
+    expect(
+      evaluateCondition(state, { type: 'minigameSolved', minigameId: 'mg_1', negated: true })
+    ).toBe(true);
+
+    // Dismiss removes from queue without solving
+    state = dismissCurrentMinigame(state);
+    expect(state.pendingMinigameQueue).toEqual([]);
+    expect(state.solvedMinigameIds).toEqual([]);
+
+    // Failed outcome fires rule but does not mark solved
+    const failRes = completeMinigame(game, state, 'mg_1', 'failed');
+    state = failRes.state;
+    expect(state.variables['v_fails']).toBe(1);
+    expect(state.solvedMinigameIds).toEqual([]);
+
+    // Solved marks solved
+    const okRes = completeMinigame(game, state, 'mg_1', 'solved');
+    state = okRes.state;
+    expect(evaluateCondition(state, { type: 'minigameSolved', minigameId: 'mg_1' })).toBe(true);
+    expect(
+      evaluateCondition(state, { type: 'minigameSolved', minigameId: 'mg_1', negated: true })
+    ).toBe(false);
   });
 
   it('handles countdown and interval timers', () => {

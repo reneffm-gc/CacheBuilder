@@ -79,6 +79,8 @@ export interface RuntimeState {
   firedOnceRuleIds: string[];
   messageQueue: RuntimeMessage[];
   pendingInputQueue: string[];
+  pendingMinigameQueue: string[];
+  solvedMinigameIds: string[];
   lastInputAnswers: Record<string, string>;
   audioQueue: RuntimeAudioEvent[];
   finishInfo?: RuntimeFinishInfo;
@@ -150,6 +152,10 @@ export function evaluateCondition(state: RuntimeState, condition: ConditionDef):
       return Boolean(state.timerStates[condition.timerId]?.running) === condition.running;
     case 'characterInZone':
       return state.characterStates[condition.characterId]?.zoneId === condition.zoneId;
+    case 'minigameSolved': {
+      const solved = state.solvedMinigameIds.includes(condition.minigameId);
+      return condition.negated ? !solved : solved;
+    }
   }
 }
 
@@ -201,6 +207,12 @@ function triggersMatch(
     }
     case 'onTimerExpire':
       return actual.type === 'onTimerExpire' && expected.timerId === actual.timerId;
+    case 'onMinigameResult':
+      return (
+        actual.type === 'onMinigameResult' &&
+        expected.minigameId === actual.minigameId &&
+        expected.outcome === actual.outcome
+      );
   }
 }
 
@@ -233,6 +245,20 @@ function executeAction(
         ? state
         : { ...state, pendingInputQueue: [...state.pendingInputQueue, action.inputId] };
       return appendLog(next, `Dialog geöffnet: „${inputDef.name}“`);
+    }
+    case 'openMinigame': {
+      const mgDef = (game.minigames ?? []).find((m) => m.id === action.minigameId);
+      if (!mgDef) {
+        return appendLog(state, `Unbekanntes Minispiel angefordert: ${action.minigameId}`);
+      }
+      const alreadyFront = state.pendingMinigameQueue[0] === action.minigameId;
+      const next = alreadyFront
+        ? state
+        : {
+            ...state,
+            pendingMinigameQueue: [...state.pendingMinigameQueue, action.minigameId],
+          };
+      return appendLog(next, `Minispiel geöffnet: „${mgDef.name}“`);
     }
     case 'setZoneState': {
       const current = state.zoneStates[action.zoneId] ?? { active: false, visible: false };
@@ -535,6 +561,8 @@ export function startGame(game: GameDefinition): RuntimeState {
     firedOnceRuleIds: [],
     messageQueue: [],
     pendingInputQueue: [],
+    pendingMinigameQueue: [],
+    solvedMinigameIds: [],
     lastInputAnswers: {},
     audioQueue: [],
     eventLog: [],
@@ -730,6 +758,51 @@ export function dismissCurrentInput(state: RuntimeState): RuntimeState {
   return {
     ...state,
     pendingInputQueue: state.pendingInputQueue.slice(1),
+  };
+}
+
+export function completeMinigame(
+  game: GameDefinition,
+  currentState: RuntimeState,
+  minigameId: string,
+  outcome: 'solved' | 'failed'
+): { state: RuntimeState; rulesTriggered: number } {
+  const mgDef = (game.minigames ?? []).find((m) => m.id === minigameId);
+  const queueIndex = currentState.pendingMinigameQueue.indexOf(minigameId);
+  const pendingMinigameQueue =
+    queueIndex >= 0
+      ? currentState.pendingMinigameQueue.filter((_, idx) => idx !== queueIndex)
+      : currentState.pendingMinigameQueue;
+
+  const solvedMinigameIds =
+    outcome === 'solved' && !currentState.solvedMinigameIds.includes(minigameId)
+      ? [...currentState.solvedMinigameIds, minigameId]
+      : currentState.solvedMinigameIds;
+
+  const label = outcome === 'solved' ? 'gelöst' : 'abgebrochen';
+  const state = appendLog(
+    {
+      ...currentState,
+      pendingMinigameQueue,
+      solvedMinigameIds,
+    },
+    `Minispiel „${mgDef?.name ?? minigameId}“ ${label}`
+  );
+
+  return fireTrigger(game, state, {
+    type: 'onMinigameResult',
+    minigameId,
+    outcome,
+  });
+}
+
+export function dismissCurrentMinigame(state: RuntimeState): RuntimeState {
+  if (state.pendingMinigameQueue.length === 0) {
+    return state;
+  }
+  return {
+    ...state,
+    pendingMinigameQueue: state.pendingMinigameQueue.slice(1),
   };
 }
 

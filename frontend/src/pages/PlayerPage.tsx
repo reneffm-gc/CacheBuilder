@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { LanguageSwitcher } from '../components/LanguageSwitcher';
 import { MapCanvas } from '../components/MapCanvas';
+import { MinigameView } from '../components/MinigameView';
 import { formatTimerSeconds } from '../components/editor/TimersTab';
 import {
   bearingDegrees,
@@ -33,9 +34,11 @@ import {
   getZoneCenter,
 } from '../engine/geo';
 import {
+  completeMinigame,
   consumeAudioQueue,
   dismissCurrentInput,
   dismissCurrentMessage,
+  dismissCurrentMinigame,
   executeCommand,
   getInventoryItems,
   getUsableTargetItems,
@@ -310,6 +313,11 @@ export function PlayerPage() {
     ? game.inputs.find((inp) => inp.id === currentInputId) ?? null
     : null;
   const currentInputImg = getMediaUrl(currentInput?.mediaId);
+
+  const currentMinigameId = state.pendingMinigameQueue[0];
+  const currentMinigame = currentMinigameId
+    ? game.minigames.find((m) => m.id === currentMinigameId) ?? null
+    : null;
 
   const visibleZones = game.zones.filter((z) => state.zoneStates[z.id]?.visible ?? z.visible);
   const insideZones = game.zones.filter((z) => state.insideZoneIds.includes(z.id));
@@ -876,7 +884,28 @@ export function PlayerPage() {
         </div>
       )}
 
-      {!currentMessage && currentInput && (
+      {!currentMessage && currentMinigame && (
+        <div className="fixed inset-0 z-[1100] flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs overflow-y-auto">
+          <MinigameView
+            minigame={currentMinigame}
+            game={game}
+            state={state}
+            muted={muted}
+            simulateMode={simulateMode}
+            onMoveSimulatedPosition={(pos) =>
+              setState((prev) => (prev ? updatePosition(game, prev, pos) : prev))
+            }
+            onComplete={(outcome) =>
+              setState((prev) =>
+                prev ? completeMinigame(game, prev, currentMinigame.id, outcome).state : prev
+              )
+            }
+            onClose={() => setState((prev) => (prev ? dismissCurrentMinigame(prev) : prev))}
+          />
+        </div>
+      )}
+
+      {!currentMessage && !currentMinigame && currentInput && (
         <div className="fixed inset-0 z-[1100] flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs">
           <div className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-xl space-y-3">
             <div className="text-xs font-semibold uppercase tracking-wide text-violet-600">

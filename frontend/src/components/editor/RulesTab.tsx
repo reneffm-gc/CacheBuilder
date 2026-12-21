@@ -98,6 +98,13 @@ export function RulesTab({ game, updateGame }: RulesTabProps) {
       case 'onTimerExpire':
         trigger = { type: 'onTimerExpire', timerId: game.timers[0]?.id ?? '' };
         break;
+      case 'onMinigameResult':
+        trigger = {
+          type: 'onMinigameResult',
+          minigameId: game.minigames[0]?.id ?? '',
+          outcome: 'solved',
+        };
+        break;
     }
     patchRule(ruleId, (r) => ({ ...r, trigger }));
   };
@@ -238,6 +245,7 @@ export function RulesTab({ game, updateGame }: RulesTabProps) {
                       <option value="onCommand">{t('rules.trigCommand')}</option>
                       <option value="onInputAnswer">{t('rules.trigInputAnswer')}</option>
                       <option value="onTimerExpire">{t('rules.trigTimerExpire')}</option>
+                      <option value="onMinigameResult">{t('rules.trigMinigameResult')}</option>
                     </select>
 
                     {(rule.trigger.type === 'onZoneEnter' ||
@@ -466,6 +474,50 @@ export function RulesTab({ game, updateGame }: RulesTabProps) {
                         ))}
                       </select>
                     )}
+
+                    {rule.trigger.type === 'onMinigameResult' && (
+                      <>
+                        <select
+                          value={rule.trigger.minigameId}
+                          onChange={(e) =>
+                            patchRule(rule.id, (r) => ({
+                              ...r,
+                              trigger:
+                                r.trigger.type === 'onMinigameResult'
+                                  ? { ...r.trigger, minigameId: e.target.value }
+                                  : r.trigger,
+                            }))
+                          }
+                          className="rounded-lg border border-blue-200 bg-white px-2.5 py-1.5 text-sm"
+                        >
+                          <option value="">{t('rules.selectMinigame')}</option>
+                          {game.minigames.map((mg) => (
+                            <option key={mg.id} value={mg.id}>
+                              {mg.name}
+                            </option>
+                          ))}
+                        </select>
+                        <select
+                          value={rule.trigger.outcome}
+                          onChange={(e) =>
+                            patchRule(rule.id, (r) => ({
+                              ...r,
+                              trigger:
+                                r.trigger.type === 'onMinigameResult'
+                                  ? {
+                                      ...r.trigger,
+                                      outcome: e.target.value as 'solved' | 'failed',
+                                    }
+                                  : r.trigger,
+                            }))
+                          }
+                          className="rounded-lg border border-blue-200 bg-white px-2.5 py-1.5 text-sm"
+                        >
+                          <option value="solved">{t('rules.outcomeSolved')}</option>
+                          <option value="failed">{t('rules.outcomeFailed')}</option>
+                        </select>
+                      </>
+                    )}
                   </div>
                 </div>
 
@@ -535,6 +587,12 @@ export function RulesTab({ game, updateGame }: RulesTabProps) {
                                 zoneId: game.zones[0]?.id ?? '',
                               };
                               break;
+                            case 'minigameSolved':
+                              nextCond = {
+                                type: 'minigameSolved',
+                                minigameId: game.minigames[0]?.id ?? '',
+                              };
+                              break;
                             default:
                               nextCond = {
                                 type: 'taskStatus',
@@ -555,6 +613,7 @@ export function RulesTab({ game, updateGame }: RulesTabProps) {
                         <option value="taskStatus">{t('rules.condTaskStatus')}</option>
                         <option value="timerRunning">{t('rules.condTimerRunning')}</option>
                         <option value="characterInZone">{t('rules.condCharInZone')}</option>
+                        <option value="minigameSolved">{t('rules.condMinigameSolved')}</option>
                       </select>
 
                       {cond.type === 'variableCompare' && (
@@ -842,6 +901,49 @@ export function RulesTab({ game, updateGame }: RulesTabProps) {
                         </>
                       )}
 
+                      {cond.type === 'minigameSolved' && (
+                        <>
+                          <label className="inline-flex items-center gap-1 text-xs">
+                            <input
+                              type="checkbox"
+                              checked={Boolean(cond.negated)}
+                              onChange={(e) =>
+                                patchRule(rule.id, (r) => ({
+                                  ...r,
+                                  conditions: r.conditions.map((c, i) =>
+                                    i === idx && c.type === 'minigameSolved'
+                                      ? { ...c, negated: e.target.checked }
+                                      : c
+                                  ),
+                                }))
+                              }
+                            />
+                            {t('common.not')}
+                          </label>
+                          <select
+                            value={cond.minigameId}
+                            onChange={(e) =>
+                              patchRule(rule.id, (r) => ({
+                                ...r,
+                                conditions: r.conditions.map((c, i) =>
+                                  i === idx && c.type === 'minigameSolved'
+                                    ? { ...c, minigameId: e.target.value }
+                                    : c
+                                ),
+                              }))
+                            }
+                            className="rounded-lg border border-amber-200 bg-white px-2 py-1 text-xs"
+                          >
+                            <option value="">{t('rules.selectMinigame')}</option>
+                            {game.minigames.map((mg) => (
+                              <option key={mg.id} value={mg.id}>
+                                {mg.name}
+                              </option>
+                            ))}
+                          </select>
+                        </>
+                      )}
+
                       <button
                         type="button"
                         onClick={() =>
@@ -895,6 +997,12 @@ export function RulesTab({ game, updateGame }: RulesTabProps) {
                               nextAction = {
                                 type: 'showInput',
                                 inputId: game.inputs[0]?.id ?? '',
+                              };
+                              break;
+                            case 'openMinigame':
+                              nextAction = {
+                                type: 'openMinigame',
+                                minigameId: game.minigames[0]?.id ?? '',
                               };
                               break;
                             case 'moveItem':
@@ -966,6 +1074,7 @@ export function RulesTab({ game, updateGame }: RulesTabProps) {
                       >
                         <option value="showMessage">{t('rules.actShowMessage')}</option>
                         <option value="showInput">{t('rules.actShowInput')}</option>
+                        <option value="openMinigame">{t('rules.actOpenMinigame')}</option>
                         <option value="moveItem">{t('rules.actMoveItem')}</option>
                         <option value="moveCharacter">{t('rules.actMoveChar')}</option>
                         <option value="setZoneState">{t('rules.actSetZone')}</option>
@@ -1056,6 +1165,30 @@ export function RulesTab({ game, updateGame }: RulesTabProps) {
                             {game.inputs.map((inp) => (
                               <option key={inp.id} value={inp.id}>
                                 {inp.name}
+                              </option>
+                            ))}
+                          </select>
+                        )}
+
+                        {action.type === 'openMinigame' && (
+                          <select
+                            value={action.minigameId}
+                            onChange={(e) =>
+                              patchRule(rule.id, (r) => ({
+                                ...r,
+                                actions: r.actions.map((a, i) =>
+                                  i === idx && a.type === 'openMinigame'
+                                    ? { ...a, minigameId: e.target.value }
+                                    : a
+                                ),
+                              }))
+                            }
+                            className="rounded-lg border border-slate-300 px-2 py-1 text-xs"
+                          >
+                            <option value="">{t('rules.selectMinigame')}</option>
+                            {game.minigames.map((mg) => (
+                              <option key={mg.id} value={mg.id}>
+                                {mg.name}
                               </option>
                             ))}
                           </select>

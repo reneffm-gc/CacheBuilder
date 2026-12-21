@@ -5,6 +5,7 @@ import {
   CheckSquare,
   Download,
   Edit3,
+  Gamepad2,
   MapPin,
   Play,
   Plus,
@@ -350,6 +351,15 @@ export function DashboardPage() {
                       ? t('dashboard.ruleSingular')
                       : t('dashboard.rulePlural')}
                   </div>
+                  {game.minigames.length > 0 && (
+                    <div className="col-span-2 inline-flex items-center gap-1.5 rounded-lg bg-indigo-50 px-2.5 py-1.5 text-indigo-700 font-medium">
+                      <Gamepad2 className="h-3.5 w-3.5 text-indigo-600" />
+                      {game.minigames.length}{' '}
+                      {game.minigames.length === 1
+                        ? t('dashboard.minigameSingular')
+                        : t('dashboard.minigamePlural')}
+                    </div>
+                  )}
                 </div>
               </div>
 

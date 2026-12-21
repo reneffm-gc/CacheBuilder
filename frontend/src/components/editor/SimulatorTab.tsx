@@ -3,6 +3,7 @@ import {
   Backpack,
   Clock,
   FastForward,
+  Gamepad2,
   QrCode,
   RotateCcw,
   User,
@@ -11,6 +12,7 @@ import {
   Wrench,
 } from 'lucide-react';
 import { MapCanvas } from '../MapCanvas';
+import { MinigameView } from '../MinigameView';
 import {
   bearingDegrees,
   bearingToCompassLabel,
@@ -20,9 +22,11 @@ import {
   getZoneCenter,
 } from '../../engine/geo';
 import {
+  completeMinigame,
   consumeAudioQueue,
   dismissCurrentInput,
   dismissCurrentMessage,
+  dismissCurrentMinigame,
   executeCommand,
   getInventoryItems,
   getUsableTargetItems,
@@ -120,6 +124,11 @@ export function SimulatorTab({ game }: SimulatorTabProps) {
   const currentInputMedia = currentInput?.mediaId
     ? game.media.find((m) => m.id === currentInput.mediaId)
     : undefined;
+
+  const currentMinigameId = simState.pendingMinigameQueue[0];
+  const currentMinigame = currentMinigameId
+    ? game.minigames.find((m) => m.id === currentMinigameId) ?? null
+    : null;
 
   const inventoryItems = getInventoryItems(game, simState);
   const usableTargets = getUsableTargetItems(game, simState);
@@ -269,6 +278,22 @@ export function SimulatorTab({ game }: SimulatorTabProps) {
               {t('common.close')}
             </button>
           </div>
+        )}
+
+        {currentMinigame && (
+          <MinigameView
+            minigame={currentMinigame}
+            game={game}
+            state={simState}
+            muted={muted}
+            inline
+            simulateMode
+            onMoveSimulatedPosition={(pos) => setSimState((s) => updatePosition(game, s, pos))}
+            onComplete={(outcome) =>
+              setSimState((s) => completeMinigame(game, s, currentMinigame.id, outcome).state)
+            }
+            onClose={() => setSimState((s) => dismissCurrentMinigame(s))}
+          />
         )}
 
         {pendingTarget && (
@@ -464,6 +489,42 @@ export function SimulatorTab({ game }: SimulatorTabProps) {
             ))
           )}
         </div>
+
+        {game.minigames.length > 0 && (
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm space-y-2">
+            <h3 className="flex items-center gap-1.5 text-sm font-bold text-slate-900">
+              <Gamepad2 className="h-4 w-4 text-indigo-600" /> {t('sim.minigameQuickTest')}
+            </h3>
+            <div className="flex flex-wrap gap-2">
+              {game.minigames.map((mg) => {
+                const solved = simState.solvedMinigameIds.includes(mg.id);
+                return (
+                  <button
+                    key={mg.id}
+                    type="button"
+                    onClick={() =>
+                      setSimState((s) => ({
+                        ...s,
+                        pendingMinigameQueue:
+                          s.pendingMinigameQueue[0] === mg.id
+                            ? s.pendingMinigameQueue
+                            : [mg.id, ...s.pendingMinigameQueue],
+                      }))
+                    }
+                    className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium ${
+                      solved
+                        ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
+                        : 'border-indigo-200 bg-indigo-50 text-indigo-800 hover:bg-indigo-100'
+                    }`}
+                  >
+                    <Gamepad2 className="h-3.5 w-3.5" />
+                    {mg.name}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
         <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm space-y-2">
           <h3 className="text-sm font-bold text-slate-900">{t('sim.qrTitle')}</h3>

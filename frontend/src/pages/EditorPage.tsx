@@ -7,6 +7,7 @@ import {
   CheckSquare,
   Clock,
   Download,
+  Gamepad2,
   Globe,
   Image as ImageIcon,
   MapPin,
@@ -34,6 +35,7 @@ import { CharactersTab } from '../components/editor/CharactersTab';
 import { InputsTab } from '../components/editor/InputsTab';
 import { ItemsTab } from '../components/editor/ItemsTab';
 import { MediaTab } from '../components/editor/MediaTab';
+import { MinigamesTab } from '../components/editor/MinigamesTab';
 import { RulesTab } from '../components/editor/RulesTab';
 import { SimulatorTab } from '../components/editor/SimulatorTab';
 import { TimersTab } from '../components/editor/TimersTab';
@@ -63,6 +65,7 @@ type EditorTab =
   | 'characters'
   | 'tasks'
   | 'inputs'
+  | 'minigames'
   | 'qrcodes'
   | 'timers'
   | 'variables'
@@ -263,6 +266,12 @@ export function EditorPage() {
     },
     { id: 'tasks', label: t('editor.tab.tasks'), icon: CheckSquare, count: game.tasks.length },
     { id: 'inputs', label: t('editor.tab.inputs'), icon: MessageSquare, count: game.inputs.length },
+    {
+      id: 'minigames',
+      label: t('editor.tab.minigames'),
+      icon: Gamepad2,
+      count: game.minigames.length,
+    },
     { id: 'qrcodes', label: t('editor.tab.qrcodes'), icon: QrCode, count: game.qrCodes.length },
     { id: 'timers', label: t('editor.tab.timers'), icon: Clock, count: game.timers.length },
     {
@@ -942,6 +951,7 @@ export function EditorPage() {
       {tab === 'items' && <ItemsTab game={game} updateGame={updateGame} />}
       {tab === 'characters' && <CharactersTab game={game} updateGame={updateGame} />}
       {tab === 'inputs' && <InputsTab game={game} updateGame={updateGame} />}
+      {tab === 'minigames' && <MinigamesTab game={game} updateGame={updateGame} />}
       {tab === 'timers' && <TimersTab game={game} updateGame={updateGame} />}
       {tab === 'media' && <MediaTab game={game} updateGame={updateGame} />}
       {tab === 'rules' && <RulesTab game={game} updateGame={updateGame} />}

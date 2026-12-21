@@ -118,6 +118,65 @@ export interface MediaAsset {
   mimeType?: string;
 }
 
+// Interaktive Minispiele
+export interface LockMinigameConfig {
+  type: 'lock';
+  wheelMode: 'digits' | 'letters';
+  solution: string;
+  hint?: string;
+}
+
+export interface HotColdMinigameConfig {
+  type: 'hotCold';
+  targetZoneId?: string;
+  targetLat?: number;
+  targetLng?: number;
+  maxRangeMeters: number;
+  triggerRadiusMeters: number;
+  soundEnabled?: boolean;
+}
+
+export interface UvLightMinigameConfig {
+  type: 'uvLight';
+  mediaId?: string;
+  secretText: string;
+  secretXPercent: number;
+  secretYPercent: number;
+  spotlightRadiusPx?: number;
+  verifyCode?: string;
+}
+
+export interface HotspotMinigameConfig {
+  type: 'hotspot';
+  mediaId?: string;
+  targetXPercent: number;
+  targetYPercent: number;
+  radiusPercent: number;
+  missMessage?: string;
+}
+
+export interface MorseMinigameConfig {
+  type: 'morse';
+  morseText: string;
+  expectedAnswer?: string;
+  unitMs?: number;
+  showCheatSheet?: boolean;
+}
+
+export type MinigameConfig =
+  | LockMinigameConfig
+  | HotColdMinigameConfig
+  | UvLightMinigameConfig
+  | HotspotMinigameConfig
+  | MorseMinigameConfig;
+
+export interface MinigameDef {
+  id: string;
+  name: string;
+  prompt: string;
+  config: MinigameConfig;
+}
+
 // Auslöser (Trigger)
 export type TriggerDef =
   | { type: 'onGameStart' }
@@ -131,7 +190,8 @@ export type TriggerDef =
       matchMode: 'any' | 'equals' | 'notEquals';
       expectedAnswer?: string;
     }
-  | { type: 'onTimerExpire'; timerId: string };
+  | { type: 'onTimerExpire'; timerId: string }
+  | { type: 'onMinigameResult'; minigameId: string; outcome: 'solved' | 'failed' };
 
 // Bedingungen
 export type ComparisonOperator = '==' | '!=' | '>' | '>=' | '<' | '<=';
@@ -147,12 +207,14 @@ export type ConditionDef =
   | { type: 'taskStatus'; taskId: string; status: TaskStatus }
   | { type: 'hasItem'; itemId: string; negated?: boolean }
   | { type: 'timerRunning'; timerId: string; running: boolean }
-  | { type: 'characterInZone'; characterId: string; zoneId: string };
+  | { type: 'characterInZone'; characterId: string; zoneId: string }
+  | { type: 'minigameSolved'; minigameId: string; negated?: boolean };
 
 // Aktionen
 export type ActionDef =
   | { type: 'showMessage'; title: string; text: string; mediaId?: string }
   | { type: 'showInput'; inputId: string }
+  | { type: 'openMinigame'; minigameId: string }
   | { type: 'setZoneState'; zoneId: string; active?: boolean; visible?: boolean }
   | { type: 'setTaskStatus'; taskId: string; status: TaskStatus }
   | {
@@ -207,6 +269,7 @@ export interface GameDefinition {
   characters: GameCharacter[];
   tasks: GameTask[];
   inputs: InputDef[];
+  minigames: MinigameDef[];
   qrCodes: QrCodeDef[];
   timers: TimerDef[];
   variables: VariableDef[];
@@ -251,6 +314,7 @@ export function normalizeGameDefinition(game: GameDefinition): GameDefinition {
     characters: game.characters ?? [],
     tasks: game.tasks ?? [],
     inputs: game.inputs ?? [],
+    minigames: game.minigames ?? [],
     qrCodes: game.qrCodes ?? [],
     timers: game.timers ?? [],
     variables: game.variables ?? [],
@@ -285,6 +349,7 @@ export function createEmptyGame(title = 'Neues Geocaching-Spiel'): GameDefinitio
     characters: [],
     tasks: [],
     inputs: [],
+    minigames: [],
     qrCodes: [],
     timers: [],
     variables: [],

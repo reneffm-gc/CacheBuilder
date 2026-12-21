@@ -19,7 +19,15 @@ export function loadRuntimeState(gameId: string): RuntimeState | null {
       Array.isArray(parsed.pendingInputQueue) &&
       Array.isArray(parsed.audioQueue)
     ) {
-      return parsed as RuntimeState;
+      return {
+        ...parsed,
+        pendingMinigameQueue: Array.isArray(parsed.pendingMinigameQueue)
+          ? parsed.pendingMinigameQueue
+          : [],
+        solvedMinigameIds: Array.isArray(parsed.solvedMinigameIds)
+          ? parsed.solvedMinigameIds
+          : [],
+      } as RuntimeState;
     }
     return null;
   } catch {
