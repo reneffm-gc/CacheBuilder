@@ -29,20 +29,53 @@ function RequireAuth({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
 
+function HomeRoute() {
+  const { user, loading, apiMode } = useAuth();
+
+  if (!apiMode) {
+    return <DashboardPage />;
+  }
+
+  if (loading) {
+    return (
+      <div className="min-h-full flex items-center justify-center bg-slate-50 text-sm text-slate-500">
+        Sitzung wird geprüft…
+      </div>
+    );
+  }
+
+  if (!user) {
+    return <AuthPage />;
+  }
+
+  return <DashboardPage />;
+}
+
+function PublicAuthRoute() {
+  const { user, loading, apiMode } = useAuth();
+
+  if (apiMode && loading) {
+    return (
+      <div className="min-h-full flex items-center justify-center bg-slate-50 text-sm text-slate-500">
+        Sitzung wird geprüft…
+      </div>
+    );
+  }
+
+  if (apiMode && user) {
+    return <Navigate to="/" replace />;
+  }
+
+  return <AuthPage />;
+}
+
 export function App() {
   return (
     <AuthProvider>
       <Routes>
-        <Route path="/login" element={<AuthPage />} />
-        <Route path="/register" element={<AuthPage />} />
-        <Route
-          path="/"
-          element={
-            <RequireAuth>
-              <DashboardPage />
-            </RequireAuth>
-          }
-        />
+        <Route path="/login" element={<PublicAuthRoute />} />
+        <Route path="/register" element={<PublicAuthRoute />} />
+        <Route path="/" element={<HomeRoute />} />
         <Route
           path="/editor/:id"
           element={
