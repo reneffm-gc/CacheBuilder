@@ -3,7 +3,9 @@ export interface AuthUser {
   name: string;
   email: string;
   isAdmin?: boolean;
+  isSuperAdmin?: boolean;
   isBlocked?: boolean;
+  emailVerified?: boolean;
 }
 
 export interface AdminUser {
@@ -351,5 +353,43 @@ export const authClient = {
       method: 'POST',
       body: JSON.stringify({ toEmail: toEmail || undefined }),
     });
+  },
+
+  async updateProfile(payload: {
+    name: string;
+    email: string;
+    currentPassword?: string;
+    locale?: 'de' | 'en';
+  }): Promise<{ user: AuthUser; emailChanged: boolean; verificationSent: boolean }> {
+    return authRequest<{ user: AuthUser; emailChanged: boolean; verificationSent: boolean }>(
+      '/auth/profile',
+      {
+        method: 'PUT',
+        body: JSON.stringify(payload),
+      }
+    );
+  },
+
+  async updatePassword(payload: {
+    currentPassword: string;
+    password: string;
+    passwordConfirmation: string;
+  }): Promise<{ message: string }> {
+    return authRequest<{ message: string }>('/auth/password', {
+      method: 'PUT',
+      body: JSON.stringify({
+        currentPassword: payload.currentPassword,
+        password: payload.password,
+        password_confirmation: payload.passwordConfirmation,
+      }),
+    });
+  },
+
+  async deleteAccount(currentPassword: string): Promise<void> {
+    await authRequest<void>('/auth/account', {
+      method: 'DELETE',
+      body: JSON.stringify({ currentPassword }),
+    });
+    setAuthToken(null);
   },
 };

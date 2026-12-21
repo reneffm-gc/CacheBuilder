@@ -19,6 +19,8 @@ class User extends Authenticatable
         'is_admin',
         'is_blocked',
         'blocked_at',
+        'failed_login_attempts',
+        'last_failed_login_at',
     ];
 
     protected $hidden = [
@@ -34,6 +36,8 @@ class User extends Authenticatable
             'is_admin' => 'boolean',
             'is_blocked' => 'boolean',
             'blocked_at' => 'datetime',
+            'failed_login_attempts' => 'integer',
+            'last_failed_login_at' => 'datetime',
         ];
     }
 
@@ -61,7 +65,9 @@ class User extends Authenticatable
             'name' => $this->name,
             'email' => $this->email,
             'isAdmin' => $this->isAdmin(),
+            'isSuperAdmin' => $this->isSuperAdmin(),
             'isBlocked' => (bool) $this->is_blocked,
+            'emailVerified' => $this->email_verified_at !== null,
         ];
     }
 

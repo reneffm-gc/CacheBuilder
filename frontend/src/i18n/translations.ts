@@ -898,6 +898,33 @@ export const de = {
   'admin.mail.sendTestBtn': 'Test-E-Mail senden',
   'admin.mail.sending': 'Sendet…',
   'admin.mail.testError': 'Test-E-Mail konnte nicht gesendet werden.',
+
+  // Mein Konto (Profil, Passwort, Löschung)
+  'account.title': 'Mein Konto',
+  'account.tabProfile': 'Profil',
+  'account.tabPassword': 'Passwort',
+  'account.tabDelete': 'Löschen',
+  'account.emailChangeHint':
+    'Zur Änderung deiner E-Mail-Adresse bestätige bitte mit deinem aktuellen Passwort.',
+  'account.currentPasswordLabel': 'Aktuelles Passwort',
+  'account.currentPasswordPlaceholder': 'Aktuelles Passwort eingeben…',
+  'account.profileSaved': 'Dein Profil wurde gespeichert.',
+  'account.profileSavedVerify':
+    'Profil gespeichert! Wir haben einen Bestätigungslink an deine neue E-Mail-Adresse gesendet.',
+  'account.passwordSaved': 'Passwort wurde erfolgreich geändert.',
+  'account.passwordSessionsHint':
+    'Alle anderen angemeldeten Sitzungen werden bei Passwortänderung aus Sicherheitsgründen abgemeldet.',
+  'account.passwordSubmit': 'Passwort ändern',
+  'account.deleteSuperAdminBlocked':
+    'Das Haupt-Administratorkonto kann nicht selbst gelöscht werden.',
+  'account.deleteWarningTitle': 'Achtung: Unwiderrufliche Löschung',
+  'account.deleteWarningText':
+    'Wenn du dein Konto löschst, werden dein Benutzerprofil sowie ALLE von dir erstellten Spiele, hochgeladenen Bilder/Audiodateien und Statistiken dauerhaft und unwiderruflich gelöscht.',
+  'account.deleteConfirmCheckbox':
+    'Ich verstehe, dass mein Konto und alle meine Spiele unwiderruflich gelöscht werden.',
+  'account.deleteSubmit': 'Konto endgültig löschen',
+  'account.deleting': 'Wird gelöscht…',
+  'account.errorGeneric': 'Aktion konnte nicht ausgeführt werden.',
 } as const;
 
 export type TranslationKey = keyof typeof de;
@@ -1793,6 +1820,33 @@ export const en: Record<TranslationKey, string> = {
   'admin.mail.sendTestBtn': 'Send test email',
   'admin.mail.sending': 'Sending…',
   'admin.mail.testError': 'Could not send test email.',
+
+  // My Account (profile, password, deletion)
+  'account.title': 'My Account',
+  'account.tabProfile': 'Profile',
+  'account.tabPassword': 'Password',
+  'account.tabDelete': 'Delete',
+  'account.emailChangeHint':
+    'Please confirm your email change with your current password.',
+  'account.currentPasswordLabel': 'Current password',
+  'account.currentPasswordPlaceholder': 'Enter current password…',
+  'account.profileSaved': 'Your profile has been saved.',
+  'account.profileSavedVerify':
+    'Profile saved! We sent a verification link to your new email address.',
+  'account.passwordSaved': 'Password has been updated successfully.',
+  'account.passwordSessionsHint':
+    'All other active sessions will be signed out when you change your password.',
+  'account.passwordSubmit': 'Change password',
+  'account.deleteSuperAdminBlocked':
+    'The primary administrator account cannot delete itself.',
+  'account.deleteWarningTitle': 'Warning: Permanent deletion',
+  'account.deleteWarningText':
+    'Deleting your account will permanently and irrevocably remove your profile as well as ALL games, uploaded images/audio files, and statistics you created.',
+  'account.deleteConfirmCheckbox':
+    'I understand that my account and all of my games will be permanently deleted.',
+  'account.deleteSubmit': 'Permanently delete account',
+  'account.deleting': 'Deleting…',
+  'account.errorGeneric': 'Action could not be completed.',
 };
 
 export const translations: Record<Locale, Record<TranslationKey, string>> = {

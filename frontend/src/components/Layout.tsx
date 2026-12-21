@@ -1,8 +1,9 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Compass, LogOut } from 'lucide-react';
+import { Compass, LogOut, UserCog } from 'lucide-react';
 import { useAuth } from '../auth/AuthContext';
 import { useI18n } from '../i18n/I18nContext';
+import { AccountModal } from './AccountModal';
 import { LanguageSwitcher } from './LanguageSwitcher';
 
 interface LayoutProps {
@@ -23,6 +24,7 @@ export function Layout({
   const { user, apiMode, logout } = useAuth();
   const { t } = useI18n();
   const navigate = useNavigate();
+  const [showAccount, setShowAccount] = useState(false);
 
   const handleLogout = async () => {
     await logout();
@@ -56,10 +58,17 @@ export function Layout({
             {actions}
             <LanguageSwitcher />
             {apiMode && user ? (
-              <div className="flex items-center gap-2 lg:border-l lg:border-slate-200 lg:pl-3 lg:ml-1">
-                <span className="hidden lg:inline text-xs font-medium text-slate-600 truncate max-w-[120px]">
-                  {user.name}
-                </span>
+              <div className="flex items-center gap-1.5 sm:gap-2 lg:border-l lg:border-slate-200 lg:pl-3 lg:ml-1">
+                <button
+                  type="button"
+                  onClick={() => setShowAccount(true)}
+                  title={t('account.title')}
+                  aria-label={t('account.title')}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-2 py-1.5 sm:px-2.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
+                >
+                  <UserCog className="h-3.5 w-3.5 text-slate-500" />
+                  <span className="hidden lg:inline truncate max-w-[120px]">{user.name}</span>
+                </button>
                 {user.isAdmin && (
                   <span className="hidden lg:inline-flex rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-800">
                     {t('common.admin')}
@@ -87,6 +96,9 @@ export function Layout({
         </div>
       </header>
       <main className={`flex-1 mx-auto w-full px-4 py-6 ${maxWidthClass}`}>{children}</main>
+      {showAccount && apiMode && user && (
+        <AccountModal onClose={() => setShowAccount(false)} />
+      )}
     </div>
   );
 }

@@ -202,4 +202,35 @@ class DynamicMailService
 
         self::sendPlainMail($user->email, $subject, $body);
     }
+
+    public static function sendFailedLoginAlertEmail(
+        User $user,
+        int $attempts,
+        string $ipAddress,
+        string $locale = 'de'
+    ): void {
+        $timestamp = now()->toDateTimeString();
+
+        if ($locale === 'en') {
+            $subject = 'CacheBuilder – Security Alert: Multiple Failed Sign-In Attempts';
+            $body = "Hello {$user->name},\n\n"
+                ."We detected {$attempts} consecutive failed sign-in attempts for your CacheBuilder account ({$user->email}).\n\n"
+                ."Time: {$timestamp}\n"
+                ."IP address: {$ipAddress}\n\n"
+                ."If this was you, you can ignore this message (the counter resets on your next successful sign-in).\n"
+                ."If this was NOT you, we strongly recommend changing your password immediately or using \"Forgot password?\" on https://cachebuilder.de/login.\n\n"
+                ."Best regards,\nCacheBuilder Security (cachebuilder.de)";
+        } else {
+            $subject = 'CacheBuilder – Sicherheitswarnung: Mehrere fehlgeschlagene Anmeldeversuche';
+            $body = "Hallo {$user->name},\n\n"
+                ."für dein CacheBuilder-Konto ({$user->email}) wurden {$attempts} fehlgeschlagene Anmeldeversuche in Folge festgestellt.\n\n"
+                ."Zeitpunkt: {$timestamp}\n"
+                ."IP-Adresse: {$ipAddress}\n\n"
+                ."Falls du dich selbst vertippt hast, kannst du diese Warnung ignorieren (der Zähler wird bei der nächsten erfolgreichen Anmeldung zurückgesetzt).\n"
+                ."Falls du das NICHT warst, ändere bitte umgehend dein Passwort oder nutze „Passwort vergessen?“ auf https://cachebuilder.de/login.\n\n"
+                ."Viele Grüße,\nCacheBuilder Sicherheit (cachebuilder.de)";
+        }
+
+        self::sendPlainMail($user->email, $subject, $body);
+    }
 }

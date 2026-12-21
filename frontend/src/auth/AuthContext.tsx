@@ -33,6 +33,7 @@ interface AuthContextValue {
     }
   ) => Promise<{ requiresVerification?: boolean; message?: string; email?: string }>;
   logout: () => Promise<void>;
+  setCurrentUser: (user: AuthUser | null) => void;
 }
 
 const LOCAL_USER: AuthUser = {
@@ -129,8 +130,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null);
   }, [apiMode]);
 
+  const setCurrentUser = useCallback((nextUser: AuthUser | null) => {
+    setUser(nextUser);
+  }, []);
+
   return (
-    <AuthContext.Provider value={{ user, loading, apiMode, login, register, logout }}>
+    <AuthContext.Provider
+      value={{ user, loading, apiMode, login, register, logout, setCurrentUser }}
+    >
       {children}
     </AuthContext.Provider>
   );

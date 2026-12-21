@@ -247,4 +247,41 @@ describe('authClient & ApiGameRepository', () => {
     expect(testRes.ok).toBe(true);
     expect(fetchMock.mock.calls[1][0]).toBe('/api/admin/mail-settings/test');
   });
+
+  it('calls self-service profile, password and delete account endpoints', async () => {
+    setAuthToken('tok_user');
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        mockJsonResponse(200, {
+          user: { id: 5, name: 'Neu', email: 'neu@cachebuilder.de' },
+          emailChanged: true,
+          verificationSent: false,
+        })
+      )
+      .mockResolvedValueOnce(mockJsonResponse(200, { message: 'OK' }))
+      .mockResolvedValueOnce(mockJsonResponse(204));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const prof = await authClient.updateProfile({
+      name: 'Neu',
+      email: 'neu@cachebuilder.de',
+      currentPassword: 'secret',
+    });
+    expect(prof.emailChanged).toBe(true);
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/auth/profile');
+    expect(fetchMock.mock.calls[0][1].headers.Authorization).toBe('Bearer tok_user');
+
+    await authClient.updatePassword({
+      currentPassword: 'secret',
+      password: 'newpassword1',
+      passwordConfirmation: 'newpassword1',
+    });
+    expect(fetchMock.mock.calls[1][0]).toBe('/api/auth/password');
+
+    await authClient.deleteAccount('newpassword1');
+    expect(fetchMock.mock.calls[2][0]).toBe('/api/auth/account');
+    expect(fetchMock.mock.calls[2][1].method).toBe('DELETE');
+    expect(getAuthToken()).toBeNull();
+  });
 });

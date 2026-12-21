@@ -518,4 +518,97 @@ class CacheBuilderApiTest extends TestCase
             'locale' => 'de',
         ])->assertOk();
     }
+
+    public function test_user_can_update_profile_password_delete_account_and_receives_5_failed_login_alert(): void
+    {
+        Mail::fake();
+
+        $register = $this->postJson('/api/auth/register', [
+            'name' => 'SelfUser',
+            'email' => 'self@cachebuilder.de',
+            'password' => 'initial123',
+            'password_confirmation' => 'initial123',
+        ])->assertCreated();
+        $token = $register->json('token');
+
+        // Spiel anlegen, um Kaskadenlöschung zu prüfen
+        $this->withHeader('Authorization', "Bearer {$token}")
+            ->postJson('/api/games', $this->sampleGamePayload('Eigenes Spiel', 'draft'))
+            ->assertCreated();
+
+        // Name ändern ohne Passwort OK
+        $this->app['auth']->forgetGuards();
+        $this->withHeader('Authorization', "Bearer {$token}")
+            ->putJson('/api/auth/profile', [
+                'name' => 'NeuerName',
+                'email' => 'self@cachebuilder.de',
+            ])
+            ->assertOk()
+            ->assertJsonPath('user.name', 'NeuerName')
+            ->assertJsonPath('emailChanged', false);
+
+        // E-Mail ändern ohne Passwort -> 422
+        $this->app['auth']->forgetGuards();
+        $this->withHeader('Authorization', "Bearer {$token}")
+            ->putJson('/api/auth/profile', [
+                'name' => 'NeuerName',
+                'email' => 'neu@cachebuilder.de',
+            ])
+            ->assertUnprocessable();
+
+        // E-Mail ändern mit Passwort -> 200
+        $this->app['auth']->forgetGuards();
+        $this->withHeader('Authorization', "Bearer {$token}")
+            ->putJson('/api/auth/profile', [
+                'name' => 'NeuerName',
+                'email' => 'neu@cachebuilder.de',
+                'currentPassword' => 'initial123',
+            ])
+            ->assertOk()
+            ->assertJsonPath('user.email', 'neu@cachebuilder.de')
+            ->assertJsonPath('emailChanged', true);
+
+        // Passwort ändern
+        $this->app['auth']->forgetGuards();
+        $this->withHeader('Authorization', "Bearer {$token}")
+            ->putJson('/api/auth/password', [
+                'currentPassword' => 'initial123',
+                'password' => 'changed456',
+                'password_confirmation' => 'changed456',
+            ])
+            ->assertOk();
+
+        // 5 falsche Logins in Folge -> Zähler = 5
+        $this->app['auth']->forgetGuards();
+        for ($i = 0; $i < 5; $i++) {
+            $this->postJson('/api/auth/login', [
+                'email' => 'neu@cachebuilder.de',
+                'password' => 'wrongpass',
+                'locale' => 'de',
+            ])->assertUnprocessable();
+        }
+        $user = User::where('email', 'neu@cachebuilder.de')->firstOrFail();
+        $this->assertSame(5, (int) $user->failed_login_attempts);
+
+        // Erfolgreicher Login setzt Zähler zurück
+        $this->postJson('/api/auth/login', [
+            'email' => 'neu@cachebuilder.de',
+            'password' => 'changed456',
+        ])->assertOk();
+        $this->assertSame(0, (int) $user->fresh()->failed_login_attempts);
+
+        // Falsches Passwort beim Löschen -> 422
+        $this->app['auth']->forgetGuards();
+        $this->withHeader('Authorization', "Bearer {$token}")
+            ->deleteJson('/api/auth/account', ['currentPassword' => 'falsch'])
+            ->assertUnprocessable();
+
+        // Konto inkl. Spielen löschen -> 204
+        $this->app['auth']->forgetGuards();
+        $this->withHeader('Authorization', "Bearer {$token}")
+            ->deleteJson('/api/auth/account', ['currentPassword' => 'changed456'])
+            ->assertNoContent();
+
+        $this->assertNull(User::where('email', 'neu@cachebuilder.de')->first());
+    }
 }

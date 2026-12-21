@@ -12,6 +12,8 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 
 class AuthController extends Controller
 {
@@ -114,8 +116,29 @@ class AuthController extends Controller
         );
 
         $user = User::where('email', strtolower($data['email']))->first();
+        $locale = ($request->input('locale', 'de')) === 'en' ? 'en' : 'de';
 
         if (! $user || ! Hash::check($data['password'], $user->password)) {
+            if ($user) {
+                $attempts = (int) ($user->failed_login_attempts ?? 0) + 1;
+                $user->failed_login_attempts = $attempts;
+                $user->last_failed_login_at = now();
+                $user->save();
+
+                if (! $user->is_blocked && $attempts > 0 && ($attempts % 5 === 0)) {
+                    try {
+                        DynamicMailService::sendFailedLoginAlertEmail(
+                            $user,
+                            $attempts,
+                            (string) $request->ip(),
+                            $locale
+                        );
+                    } catch (\Throwable) {
+                        // Mailfehler dürfen den Login-Flow niemals blockieren
+                    }
+                }
+            }
+
             return response()->json([
                 'message' => 'E-Mail oder Passwort ist falsch.',
             ], 422);
@@ -133,6 +156,12 @@ class AuthController extends Controller
                 'code' => 'email_not_verified',
                 'email' => $user->email,
             ], 403);
+        }
+
+        if ((int) ($user->failed_login_attempts ?? 0) > 0) {
+            $user->failed_login_attempts = 0;
+            $user->last_failed_login_at = null;
+            $user->save();
         }
 
         $token = $user->createToken('web')->plainTextToken;
@@ -308,5 +337,148 @@ class AuthController extends Controller
         return response()->json([
             'message' => 'Passwort wurde erfolgreich geändert. Du kannst dich jetzt anmelden.',
         ]);
+    }
+
+    public function updateProfile(Request $request): JsonResponse
+    {
+        $user = $request->user();
+
+        $data = $request->validate(
+            [
+                'name' => ['required', 'string', 'max:120'],
+                'email' => [
+                    'required',
+                    'email',
+                    'max:190',
+                    Rule::unique('users', 'email')->ignore($user->id),
+                ],
+                'currentPassword' => ['nullable', 'string'],
+                'locale' => ['nullable', 'string', 'in:de,en'],
+            ],
+            [
+                'name.required' => 'Bitte gib einen Benutzernamen an.',
+                'name.max' => 'Der Benutzername darf höchstens 120 Zeichen lang sein.',
+                'email.required' => 'Bitte gib eine E-Mail-Adresse an.',
+                'email.email' => 'Bitte gib eine gültige E-Mail-Adresse an.',
+                'email.unique' => 'Diese E-Mail-Adresse wird bereits verwendet.',
+            ]
+        );
+
+        $locale = ($data['locale'] ?? 'de') === 'en' ? 'en' : 'de';
+        $newEmail = strtolower($data['email']);
+        $emailChanged = $newEmail !== strtolower((string) $user->email);
+        $verificationSent = false;
+
+        if ($emailChanged) {
+            if (empty($data['currentPassword']) || ! Hash::check((string) $data['currentPassword'], $user->password)) {
+                return response()->json([
+                    'message' => 'Bitte gib zur Änderung der E-Mail-Adresse dein aktuelles Passwort korrekt ein.',
+                ], 422);
+            }
+
+            // Admin verliert bei E-Mail-Wechsel niemals seine Admin-Rechte
+            if ($user->isSuperAdmin()) {
+                $user->is_admin = true;
+            }
+
+            $user->email = $newEmail;
+
+            if (DynamicMailService::isVerificationRequired() && ! $user->isAdmin()) {
+                $user->email_verified_at = null;
+                $verificationSent = true;
+            }
+        }
+
+        $user->name = $data['name'];
+        $user->save();
+
+        if ($verificationSent) {
+            try {
+                DynamicMailService::sendVerificationEmail($user, $locale);
+            } catch (\Throwable) {
+                // Mailfehler blockieren die Änderung nicht
+            }
+        }
+
+        return response()->json([
+            'user' => $user->toFrontendArray(),
+            'emailChanged' => $emailChanged,
+            'verificationSent' => $verificationSent,
+        ]);
+    }
+
+    public function updatePassword(Request $request): JsonResponse
+    {
+        $user = $request->user();
+
+        $data = $request->validate(
+            [
+                'currentPassword' => ['required', 'string'],
+                'password' => ['required', 'string', 'min:8', 'confirmed'],
+            ],
+            [
+                'currentPassword.required' => 'Bitte gib dein aktuelles Passwort ein.',
+                'password.required' => 'Bitte gib ein neues Passwort ein.',
+                'password.min' => 'Das neue Passwort muss mindestens 8 Zeichen lang sein.',
+                'password.confirmed' => 'Die Passwort-Bestätigung stimmt nicht überein.',
+            ]
+        );
+
+        if (! Hash::check($data['currentPassword'], $user->password)) {
+            return response()->json([
+                'message' => 'Das aktuelle Passwort ist falsch.',
+            ], 422);
+        }
+
+        $user->password = $data['password'];
+        $user->failed_login_attempts = 0;
+        $user->last_failed_login_at = null;
+        $user->save();
+
+        // Alle anderen Login-Sitzungen abmelden, aktuelle behalten
+        $currentTokenId = $user->currentAccessToken()?->id;
+        $user->tokens()
+            ->when($currentTokenId, fn ($q) => $q->where('id', '!=', $currentTokenId))
+            ->delete();
+
+        return response()->json([
+            'message' => 'Passwort wurde erfolgreich geändert. Andere Sitzungen wurden abgemeldet.',
+        ]);
+    }
+
+    public function deleteAccount(Request $request): JsonResponse|Response
+    {
+        $user = $request->user();
+
+        if ($user->isSuperAdmin()) {
+            return response()->json([
+                'message' => 'Das Haupt-Administratorkonto kann nicht selbst gelöscht werden.',
+            ], 422);
+        }
+
+        $data = $request->validate(
+            [
+                'currentPassword' => ['required', 'string'],
+            ],
+            [
+                'currentPassword.required' => 'Bitte bestätige die Löschung mit deinem aktuellen Passwort.',
+            ]
+        );
+
+        if (! Hash::check($data['currentPassword'], $user->password)) {
+            return response()->json([
+                'message' => 'Das eingegebene Passwort ist falsch.',
+            ], 422);
+        }
+
+        $games = $user->games()->get();
+        foreach ($games as $game) {
+            Storage::disk('public')->deleteDirectory("games/{$game->id}");
+        }
+
+        $user->tokens()->delete();
+        $user->delete();
+
+        return response()->noContent();
     }
 }
