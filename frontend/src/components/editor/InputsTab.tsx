@@ -1,5 +1,6 @@
 import { Plus, Trash2 } from 'lucide-react';
 import { generateId, type GameDefinition, type InputDef } from '../../engine/schema';
+import { useI18n } from '../../i18n/I18nContext';
 
 interface InputsTabProps {
   game: GameDefinition;
@@ -7,15 +8,16 @@ interface InputsTabProps {
 }
 
 export function InputsTab({ game, updateGame }: InputsTabProps) {
+  const { t } = useI18n();
   const images = game.media.filter((m) => m.kind === 'image');
 
   const addInput = () => {
     const inp: InputDef = {
       id: generateId('inp'),
-      name: `Neuer Dialog ${game.inputs.length + 1}`,
-      prompt: 'Wie lautet die richtige Antwort?',
+      name: t('inputs.newName', { n: game.inputs.length + 1 }),
+      prompt: t('inputs.defaultPrompt'),
       inputType: 'choice',
-      choices: ['Antwort A', 'Antwort B'],
+      choices: [t('inputs.defaultOption', { n: 1 }), t('inputs.defaultOption', { n: 2 })],
       caseSensitive: false,
     };
     updateGame((g) => ({ ...g, inputs: [...g.inputs, inp] }));
@@ -32,23 +34,21 @@ export function InputsTab({ game, updateGame }: InputsTabProps) {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="text-base font-bold text-slate-900">Frage- &amp; Eingabe-Dialoge</h2>
-          <p className="text-xs text-slate-500">
-            Multiple-Choice oder Text-/Zahleneingaben, die über Regeln („Dialog öffnen“) gestartet werden.
-          </p>
+          <h2 className="text-base font-bold text-slate-900">{t('inputs.title')}</h2>
+          <p className="text-xs text-slate-500">{t('inputs.subtitle')}</p>
         </div>
         <button
           type="button"
           onClick={addInput}
           className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-emerald-700"
         >
-          <Plus className="h-4 w-4" /> Dialog anlegen
+          <Plus className="h-4 w-4" /> {t('inputs.add')}
         </button>
       </div>
 
       {game.inputs.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500">
-          Noch keine Eingabe-Dialoge angelegt (z. B. Zahlenschloss, Lösungswort, Quizfrage).
+          {t('inputs.empty')}
         </div>
       ) : (
         <div className="grid gap-4 lg:grid-cols-2">
@@ -79,7 +79,9 @@ export function InputsTab({ game, updateGame }: InputsTabProps) {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">Fragetext</label>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">
+                  {t('inputs.promptLabel')}
+                </label>
                 <textarea
                   rows={2}
                   value={inp.prompt}
@@ -90,7 +92,9 @@ export function InputsTab({ game, updateGame }: InputsTabProps) {
 
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">Typ</label>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">
+                    {t('inputs.typeLabel')}
+                  </label>
                   <select
                     value={inp.inputType}
                     onChange={(e) =>
@@ -99,20 +103,23 @@ export function InputsTab({ game, updateGame }: InputsTabProps) {
                         inputType: e.target.value as 'text' | 'choice',
                         choices:
                           e.target.value === 'choice' && i.choices.length === 0
-                            ? ['Option 1', 'Option 2']
+                            ? [
+                                t('inputs.defaultOption', { n: 1 }),
+                                t('inputs.defaultOption', { n: 2 }),
+                              ]
                             : i.choices,
                       }))
                     }
                     className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm"
                   >
-                    <option value="choice">Multiple-Choice (Auswahl)</option>
-                    <option value="text">Freitext / Codewort / Zahl</option>
+                    <option value="choice">{t('inputs.typeChoice')}</option>
+                    <option value="text">{t('inputs.typeText')}</option>
                   </select>
                 </div>
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-600 mb-1">
-                    Bild (optional)
+                    {t('items.imageOptional')}
                   </label>
                   <select
                     value={inp.mediaId || ''}
@@ -124,7 +131,7 @@ export function InputsTab({ game, updateGame }: InputsTabProps) {
                     }
                     className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm"
                   >
-                    <option value="">— Kein Bild —</option>
+                    <option value="">{t('common.noneImage')}</option>
                     {images.map((m) => (
                       <option key={m.id} value={m.id}>
                         {m.label}
@@ -136,7 +143,7 @@ export function InputsTab({ game, updateGame }: InputsTabProps) {
 
               <div>
                 <label className="block text-xs font-semibold text-slate-600 mb-1">
-                  Antwort automatisch in Variable speichern (optional)
+                  {t('inputs.targetVariable')}
                 </label>
                 <select
                   value={inp.targetVariableId || ''}
@@ -148,7 +155,7 @@ export function InputsTab({ game, updateGame }: InputsTabProps) {
                   }
                   className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm"
                 >
-                  <option value="">— Nicht speichern —</option>
+                  <option value="">{t('inputs.doNotStore')}</option>
                   {game.variables.map((v) => (
                     <option key={v.id} value={v.id}>
                       {v.name} ({v.type})
@@ -167,7 +174,7 @@ export function InputsTab({ game, updateGame }: InputsTabProps) {
                     }
                     className="h-4 w-4 accent-emerald-600"
                   />
-                  Groß-/Kleinschreibung beachten
+                  {t('inputs.caseSensitive')}
                 </label>
               )}
 
@@ -175,19 +182,22 @@ export function InputsTab({ game, updateGame }: InputsTabProps) {
                 <div className="rounded-xl bg-slate-50 border border-slate-200 p-3 space-y-2">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-bold uppercase tracking-wide text-slate-600">
-                      Antwort-Optionen ({inp.choices.length})
+                      {t('inputs.choices', { count: inp.choices.length })}
                     </span>
                     <button
                       type="button"
                       onClick={() =>
                         patchInput(inp.id, (i) => ({
                           ...i,
-                          choices: [...i.choices, `Option ${i.choices.length + 1}`],
+                          choices: [
+                            ...i.choices,
+                            t('inputs.defaultOption', { n: i.choices.length + 1 }),
+                          ],
                         }))
                       }
                       className="text-xs font-semibold text-emerald-700 hover:underline"
                     >
-                      + Option
+                      {t('inputs.addChoice')}
                     </button>
                   </div>
                   {inp.choices.map((choice, idx) => (

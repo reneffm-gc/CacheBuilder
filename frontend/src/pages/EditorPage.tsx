@@ -53,6 +53,7 @@ import {
   type VariableValue,
   type Zone,
 } from '../engine/schema';
+import { useI18n } from '../i18n/I18nContext';
 import { gameRepository } from '../storage/repository';
 
 type EditorTab =
@@ -71,15 +72,9 @@ type EditorTab =
 
 const ZONE_COLORS = ['#059669', '#2563eb', '#d97706', '#dc2626', '#7c3aed', '#0891b2'];
 
-const TASK_STATUS_LABELS: Record<TaskStatus, string> = {
-  inactive: 'Inaktiv',
-  active: 'Aktiv',
-  completed: 'Erledigt',
-  failed: 'Fehlgeschlagen',
-};
-
 export function EditorPage() {
   const { id } = useParams<{ id: string }>();
+  const { locale, t } = useI18n();
   const [game, setGame] = useState<GameDefinition | null>(null);
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState<EditorTab>('overview');
@@ -87,10 +82,16 @@ export function EditorPage() {
   const [saveNotice, setSaveNotice] = useState<string | null>(null);
   const [showShareModal, setShowShareModal] = useState(false);
 
-  // Zonen-Editor Zustand
   const [selectedZoneId, setSelectedZoneId] = useState<string | null>(null);
   const [zoneDrawMode, setZoneDrawMode] = useState<'none' | 'circle' | 'polygon'>('none');
   const [draftPolygonPoints, setDraftPolygonPoints] = useState<LatLng[]>([]);
+
+  const taskStatusLabels: Record<TaskStatus, string> = {
+    inactive: t('taskStatus.inactive'),
+    active: t('taskStatus.active'),
+    completed: t('taskStatus.completed'),
+    failed: t('taskStatus.failed'),
+  };
 
   useEffect(() => {
     if (!id) return;
@@ -118,7 +119,7 @@ export function EditorPage() {
     const saved = await gameRepository.saveGame(game);
     setGame(normalizeGameDefinition(saved));
     setDirty(false);
-    setSaveNotice('Gespeichert');
+    setSaveNotice(t('common.saved'));
     window.setTimeout(() => setSaveNotice(null), 2200);
   };
 
@@ -145,7 +146,7 @@ export function EditorPage() {
     if (zoneDrawMode === 'circle') {
       const newZone: Zone = {
         id: generateId('zone'),
-        name: `Zone ${game.zones.length + 1}`,
+        name: `${t('common.zone')} ${game.zones.length + 1}`,
         description: '',
         shape: { type: 'circle', center: pos, radiusMeters: 30 },
         active: true,
@@ -167,7 +168,7 @@ export function EditorPage() {
     if (!game || draftPolygonPoints.length < 3) return;
     const newZone: Zone = {
       id: generateId('zone'),
-      name: `Polygon-Zone ${game.zones.length + 1}`,
+      name: `Polygon ${game.zones.length + 1}`,
       description: '',
       shape: { type: 'polygon', points: draftPolygonPoints },
       active: true,
@@ -192,6 +193,7 @@ export function EditorPage() {
     const win = window.open('', '_blank', 'width=820,height=900');
     if (!win) return;
     const safeTitle = game.meta.title.replace(/</g, '&lt;');
+    const sheetTitle = t('editor.qr.printSheetTitle');
     const cardsHtml = entries
       .map(
         ({ qr, dataUrl }) => `
@@ -205,7 +207,7 @@ export function EditorPage() {
       )
       .join('');
     win.document.write(`<!doctype html>
-<html lang="de"><head><meta charset="utf-8" /><title>QR-Druckbogen – ${safeTitle}</title>
+<html lang="${locale}"><head><meta charset="utf-8" /><title>${sheetTitle} – ${safeTitle}</title>
 <style>
   body { font-family: system-ui, sans-serif; padding: 20px; color: #0f172a; }
   h1 { font-size: 20px; margin-bottom: 16px; }
@@ -218,7 +220,7 @@ export function EditorPage() {
   p { font-size: 12px; color: #334155; margin: 8px 0 0; }
 </style></head>
 <body>
-  <h1>QR-Druckbogen: ${safeTitle}</h1>
+  <h1>${sheetTitle}: ${safeTitle}</h1>
   <div class="grid">${cardsHtml}</div>
   <script>window.onload = function() { window.print(); };</script>
 </body></html>`);
@@ -227,22 +229,22 @@ export function EditorPage() {
 
   if (loading) {
     return (
-      <Layout title="Editor">
-        <div className="py-12 text-center text-sm text-slate-500">Spiel wird geladen…</div>
+      <Layout title={t('editor.title')}>
+        <div className="py-12 text-center text-sm text-slate-500">{t('common.gameLoading')}</div>
       </Layout>
     );
   }
 
   if (!game) {
     return (
-      <Layout title="Spiel nicht gefunden">
+      <Layout title={t('common.gameNotFound')}>
         <div className="rounded-xl border border-slate-200 bg-white p-8 text-center">
-          <p className="text-sm text-slate-600">Dieses Spiel konnte nicht geladen werden.</p>
+          <p className="text-sm text-slate-600">{t('common.gameLoadError')}</p>
           <Link
             to="/"
             className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white"
           >
-            <ArrowLeft className="h-4 w-4" /> Zur Übersicht
+            <ArrowLeft className="h-4 w-4" /> {t('common.backToOverview')}
           </Link>
         </div>
       </Layout>
@@ -250,18 +252,28 @@ export function EditorPage() {
   }
 
   const tabs: Array<{ id: EditorTab; label: string; icon: typeof MapPin; count?: number }> = [
-    { id: 'overview', label: 'Übersicht', icon: Settings2 },
-    { id: 'zones', label: 'Zonen', icon: MapPin, count: game.zones.length },
-    { id: 'items', label: 'Items', icon: Backpack, count: game.items.length },
-    { id: 'characters', label: 'Charaktere', icon: Users, count: game.characters.length },
-    { id: 'tasks', label: 'Aufgaben', icon: CheckSquare, count: game.tasks.length },
-    { id: 'inputs', label: 'Dialoge', icon: MessageSquare, count: game.inputs.length },
-    { id: 'qrcodes', label: 'QR-Codes', icon: QrCode, count: game.qrCodes.length },
-    { id: 'timers', label: 'Timer', icon: Clock, count: game.timers.length },
-    { id: 'variables', label: 'Variablen', icon: Variable, count: game.variables.length },
-    { id: 'media', label: 'Medien', icon: ImageIcon, count: game.media.length },
-    { id: 'rules', label: 'Regeln', icon: Workflow, count: game.rules.length },
-    { id: 'simulator', label: 'Simulator', icon: Play },
+    { id: 'overview', label: t('editor.tab.overview'), icon: Settings2 },
+    { id: 'zones', label: t('editor.tab.zones'), icon: MapPin, count: game.zones.length },
+    { id: 'items', label: t('editor.tab.items'), icon: Backpack, count: game.items.length },
+    {
+      id: 'characters',
+      label: t('editor.tab.characters'),
+      icon: Users,
+      count: game.characters.length,
+    },
+    { id: 'tasks', label: t('editor.tab.tasks'), icon: CheckSquare, count: game.tasks.length },
+    { id: 'inputs', label: t('editor.tab.inputs'), icon: MessageSquare, count: game.inputs.length },
+    { id: 'qrcodes', label: t('editor.tab.qrcodes'), icon: QrCode, count: game.qrCodes.length },
+    { id: 'timers', label: t('editor.tab.timers'), icon: Clock, count: game.timers.length },
+    {
+      id: 'variables',
+      label: t('editor.tab.variables'),
+      icon: Variable,
+      count: game.variables.length,
+    },
+    { id: 'media', label: t('editor.tab.media'), icon: ImageIcon, count: game.media.length },
+    { id: 'rules', label: t('editor.tab.rules'), icon: Workflow, count: game.rules.length },
+    { id: 'simulator', label: t('editor.tab.simulator'), icon: Play },
   ];
 
   const handleToggleStatus = async () => {
@@ -272,26 +284,26 @@ export function EditorPage() {
     const saved = await gameRepository.saveGame(nextGame);
     setGame(normalizeGameDefinition(saved));
     setDirty(false);
-    setSaveNotice(nextStatus === 'published' ? 'Veröffentlicht' : 'Als Entwurf gespeichert');
+    setSaveNotice(nextStatus === 'published' ? t('common.published') : t('editor.savedAsDraft'));
     window.setTimeout(() => setSaveNotice(null), 2400);
   };
 
   return (
     <Layout
       title={game.meta.title}
-      subtitle={dirty ? 'Ungespeicherte Änderungen' : saveNotice || 'Gespeichert'}
+      subtitle={dirty ? t('editor.unsaved') : saveNotice || t('common.saved')}
       actions={
         <>
           <Link
             to="/"
             className="hidden md:inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
           >
-            <ArrowLeft className="h-4 w-4" /> Übersicht
+            <ArrowLeft className="h-4 w-4" /> {t('common.overview')}
           </Link>
           <button
             type="button"
             onClick={() => void handleToggleStatus()}
-            title="Veröffentlichungsstatus umschalten"
+            title={t('editor.toggleStatusTooltip')}
             className={`hidden sm:inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold border transition-colors ${
               (game.status ?? 'draft') === 'published'
                 ? 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
@@ -299,25 +311,25 @@ export function EditorPage() {
             }`}
           >
             <Globe className="h-3.5 w-3.5" />
-            {(game.status ?? 'draft') === 'published' ? 'Veröffentlicht' : 'Entwurf'}
+            {(game.status ?? 'draft') === 'published' ? t('common.published') : t('common.draft')}
           </button>
           <button
             type="button"
             onClick={() => setShowShareModal(true)}
-            title="Spiel-Link & Start-QR teilen"
+            title={t('editor.shareTooltip')}
             className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
           >
             <Share2 className="h-4 w-4" />
-            <span className="hidden sm:inline">Teilen</span>
+            <span className="hidden sm:inline">{t('editor.share')}</span>
           </button>
           <button
             type="button"
             onClick={handleExport}
-            title="JSON exportieren"
+            title={t('common.exportJson')}
             className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
           >
             <Download className="h-4 w-4" />
-            <span className="hidden md:inline">Export</span>
+            <span className="hidden md:inline">{t('common.export')}</span>
           </button>
           <Link
             to={`/play/${game.id}`}
@@ -327,7 +339,7 @@ export function EditorPage() {
             className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-sm font-medium text-emerald-700 hover:bg-emerald-100"
           >
             <Play className="h-4 w-4" />
-            <span className="hidden sm:inline">Player</span>
+            <span className="hidden sm:inline">{t('editor.player')}</span>
           </Link>
           <button
             type="button"
@@ -337,37 +349,37 @@ export function EditorPage() {
             }`}
           >
             {saveNotice ? <CheckCircle2 className="h-4 w-4" /> : <Save className="h-4 w-4" />}
-            <span>{saveNotice || 'Speichern'}</span>
+            <span>{saveNotice || t('common.save')}</span>
           </button>
         </>
       }
     >
       <nav className="mb-6 flex gap-1.5 overflow-x-auto pb-1">
-        {tabs.map((t) => {
-          const Icon = t.icon;
-          const active = tab === t.id;
+        {tabs.map((item) => {
+          const Icon = item.icon;
+          const active = tab === item.id;
           return (
             <button
-              key={t.id}
+              key={item.id}
               type="button"
-              onClick={() => setTab(t.id)}
+              onClick={() => setTab(item.id)}
               className={`shrink-0 inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs sm:text-sm font-medium transition-colors ${
                 active
-                  ? t.id === 'simulator'
+                  ? item.id === 'simulator'
                     ? 'bg-blue-600 text-white shadow-sm'
                     : 'bg-slate-900 text-white shadow-sm'
                   : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-100'
               }`}
             >
               <Icon className="h-4 w-4" />
-              {t.label}
-              {t.count !== undefined && (
+              {item.label}
+              {item.count !== undefined && (
                 <span
                   className={`ml-0.5 rounded-full px-1.5 py-0.5 text-[11px] font-semibold ${
                     active ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'
                   }`}
                 >
-                  {t.count}
+                  {item.count}
                 </span>
               )}
             </button>
@@ -375,13 +387,14 @@ export function EditorPage() {
         })}
       </nav>
 
-      {/* TAB: ÜBERSICHT */}
       {tab === 'overview' && (
         <div className="grid gap-6 lg:grid-cols-2">
           <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <h2 className="text-base font-bold text-slate-900">Grunddaten</h2>
+            <h2 className="text-base font-bold text-slate-900">{t('editor.overview.basicData')}</h2>
             <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Spieltitel</label>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">
+                {t('editor.overview.gameTitle')}
+              </label>
               <input
                 type="text"
                 value={game.meta.title}
@@ -397,7 +410,9 @@ export function EditorPage() {
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Beschreibung</label>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">
+                {t('common.description')}
+              </label>
               <textarea
                 rows={4}
                 value={game.meta.description}
@@ -409,7 +424,9 @@ export function EditorPage() {
             </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">Autor</label>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">
+                  {t('editor.overview.author')}
+                </label>
                 <input
                   type="text"
                   value={game.meta.author}
@@ -421,7 +438,7 @@ export function EditorPage() {
               </div>
               <div>
                 <label className="block text-xs font-semibold text-slate-600 mb-1">
-                  Schwierigkeit (1–5)
+                  {t('editor.overview.difficulty')}
                 </label>
                 <input
                   type="number"
@@ -440,7 +457,7 @@ export function EditorPage() {
               </div>
               <div>
                 <label className="block text-xs font-semibold text-slate-600 mb-1">
-                  Gelände / Terrain (1–5)
+                  {t('editor.overview.terrain')}
                 </label>
                 <input
                   type="number"
@@ -461,7 +478,7 @@ export function EditorPage() {
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
                 <label className="block text-xs font-semibold text-slate-600 mb-1">
-                  Öffentlicher URL-Slug (/play/…)
+                  {t('editor.overview.slug')}
                 </label>
                 <input
                   type="text"
@@ -473,7 +490,9 @@ export function EditorPage() {
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">Status</label>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">
+                  {t('common.status')}
+                </label>
                 <select
                   value={game.status ?? 'draft'}
                   onChange={(e) =>
@@ -484,18 +503,18 @@ export function EditorPage() {
                   }
                   className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                 >
-                  <option value="draft">Entwurf (nur für dich sichtbar)</option>
-                  <option value="published">Veröffentlicht (öffentlich spielbar)</option>
+                  <option value="draft">{t('editor.overview.statusDraft')}</option>
+                  <option value="published">{t('editor.overview.statusPublished')}</option>
                 </select>
               </div>
             </div>
             <div>
               <label className="block text-xs font-semibold text-slate-600 mb-1">
-                Standard-Final-Koordinaten
+                {t('editor.overview.finalCoords')}
               </label>
               <input
                 type="text"
-                placeholder="z. B. N 51° 18.842 E 009° 29.415"
+                placeholder={t('editor.overview.finalCoordsPlaceholder')}
                 value={game.meta.defaultFinalCoordinates || ''}
                 onChange={(e) =>
                   updateGame((g) => ({
@@ -508,7 +527,7 @@ export function EditorPage() {
             </div>
             <div>
               <label className="block text-xs font-semibold text-slate-600 mb-1">
-                Standard-Abschlussnachricht
+                {t('editor.overview.finishMessage')}
               </label>
               <textarea
                 rows={2}
@@ -535,22 +554,23 @@ export function EditorPage() {
                 className="h-4 w-4 accent-emerald-600"
               />
               <span>
-                <strong>Play-Anywhere</strong> (für Stufe 3 vorbereitet – Zonen relativ zum Startpunkt)
+                <strong>{t('editor.overview.playAnywhere')}</strong>{' '}
+                {t('editor.overview.playAnywhereHint')}
               </span>
             </label>
           </section>
 
           <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
             <div>
-              <h2 className="text-base font-bold text-slate-900">Startpunkt</h2>
-              <p className="text-xs text-slate-500">
-                Klicke auf die Karte, um die Startkoordinaten festzulegen.
-              </p>
+              <h2 className="text-base font-bold text-slate-900">
+                {t('editor.overview.startPoint')}
+              </h2>
+              <p className="text-xs text-slate-500">{t('editor.overview.startPointHint')}</p>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-semibold text-slate-600 mb-1">
-                  Breitengrad (Lat)
+                  {t('editor.overview.lat')}
                 </label>
                 <input
                   type="number"
@@ -573,7 +593,7 @@ export function EditorPage() {
               </div>
               <div>
                 <label className="block text-xs font-semibold text-slate-600 mb-1">
-                  Längengrad (Lng)
+                  {t('editor.overview.lng')}
                 </label>
                 <input
                   type="number"
@@ -613,13 +633,14 @@ export function EditorPage() {
         </div>
       )}
 
-      {/* TAB: KARTE & ZONEN */}
       {tab === 'zones' && (
         <div className="grid gap-6 lg:grid-cols-12">
           <div className="space-y-4 lg:col-span-5">
             <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
               <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-                <h2 className="text-base font-bold text-slate-900">Zonen ({game.zones.length})</h2>
+                <h2 className="text-base font-bold text-slate-900">
+                  {t('editor.zones.title')} ({game.zones.length})
+                </h2>
                 <div className="flex gap-1.5">
                   <button
                     type="button"
@@ -633,7 +654,7 @@ export function EditorPage() {
                         : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
                     }`}
                   >
-                    + Kreis-Zone
+                    {t('editor.zones.addCircle')}
                   </button>
                   <button
                     type="button"
@@ -647,22 +668,21 @@ export function EditorPage() {
                         : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
                     }`}
                   >
-                    + Polygon
+                    {t('editor.zones.addPolygon')}
                   </button>
                 </div>
               </div>
 
               {zoneDrawMode === 'circle' && (
                 <div className="mb-3 rounded-lg bg-emerald-50 border border-emerald-200 px-3 py-2 text-xs text-emerald-800">
-                  Klicke auf die Karte, um den Mittelpunkt der neuen Kreis-Zone zu setzen.
+                  {t('editor.zones.circleHint')}
                 </div>
               )}
 
               {zoneDrawMode === 'polygon' && (
                 <div className="mb-3 space-y-2 rounded-lg bg-amber-50 border border-amber-200 px-3 py-2.5 text-xs text-amber-900">
                   <p>
-                    Klicke mindestens 3 Eckpunkte auf der Karte an (aktuell:{' '}
-                    <strong>{draftPolygonPoints.length}</strong>).
+                    {t('editor.zones.polygonHint')} <strong>{draftPolygonPoints.length}</strong>).
                   </p>
                   <div className="flex gap-2">
                     <button
@@ -671,7 +691,7 @@ export function EditorPage() {
                       onClick={finalizePolygon}
                       className="rounded-md bg-amber-600 px-2.5 py-1 font-semibold text-white disabled:opacity-40"
                     >
-                      Polygon abschließen
+                      {t('editor.zones.polygonFinish')}
                     </button>
                     <button
                       type="button"
@@ -679,7 +699,7 @@ export function EditorPage() {
                       onClick={() => setDraftPolygonPoints((pts) => pts.slice(0, -1))}
                       className="inline-flex items-center gap-1 rounded-md border border-amber-300 bg-white px-2.5 py-1 text-amber-900 disabled:opacity-40"
                     >
-                      <Undo2 className="h-3 w-3" /> Zurück
+                      <Undo2 className="h-3 w-3" /> {t('common.back')}
                     </button>
                     <button
                       type="button"
@@ -689,7 +709,7 @@ export function EditorPage() {
                       }}
                       className="rounded-md px-2 py-1 text-amber-800 hover:underline"
                     >
-                      Abbrechen
+                      {t('common.cancel')}
                     </button>
                   </div>
                 </div>
@@ -698,7 +718,7 @@ export function EditorPage() {
               <div className="space-y-1.5 max-h-56 overflow-y-auto">
                 {game.zones.length === 0 ? (
                   <p className="py-4 text-center text-xs text-slate-500">
-                    Noch keine Zonen. Wähle oben „+ Kreis-Zone“ oder „+ Polygon“.
+                    {t('editor.zones.empty')}
                   </p>
                 ) : (
                   game.zones.map((zone) => (
@@ -721,8 +741,8 @@ export function EditorPage() {
                       </span>
                       <span className="shrink-0 text-[11px] text-slate-500">
                         {zone.shape.type === 'circle'
-                          ? `Kreis ${zone.shape.radiusMeters} m`
-                          : `Polygon (${zone.shape.points.length})`}
+                          ? t('editor.zones.circleLabel', { radius: zone.shape.radiusMeters })
+                          : t('editor.zones.polygonLabel', { count: zone.shape.points.length })}
                       </span>
                     </button>
                   ))
@@ -733,7 +753,9 @@ export function EditorPage() {
             {selectedZone && (
               <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
                 <div className="flex items-center justify-between">
-                  <h3 className="text-sm font-bold text-slate-900">Zone bearbeiten</h3>
+                  <h3 className="text-sm font-bold text-slate-900">
+                    {t('editor.zones.editTitle')}
+                  </h3>
                   <button
                     type="button"
                     onClick={() => {
@@ -745,12 +767,14 @@ export function EditorPage() {
                     }}
                     className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-red-600 hover:bg-red-50"
                   >
-                    <Trash2 className="h-3.5 w-3.5" /> Löschen
+                    <Trash2 className="h-3.5 w-3.5" /> {t('common.delete')}
                   </button>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">Name</label>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">
+                    {t('common.name')}
+                  </label>
                   <input
                     type="text"
                     value={selectedZone.name}
@@ -768,7 +792,7 @@ export function EditorPage() {
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-600 mb-1">
-                    Beschreibung
+                    {t('common.description')}
                   </label>
                   <textarea
                     rows={2}
@@ -788,7 +812,7 @@ export function EditorPage() {
                 {selectedZone.shape.type === 'circle' && (
                   <div>
                     <label className="block text-xs font-semibold text-slate-600 mb-1">
-                      Radius: <strong>{selectedZone.shape.radiusMeters} m</strong>
+                      {t('editor.zones.radius')} <strong>{selectedZone.shape.radiusMeters} m</strong>
                     </label>
                     <input
                       type="range"
@@ -813,7 +837,9 @@ export function EditorPage() {
                 )}
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1.5">Farbe</label>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1.5">
+                    {t('editor.zones.color')}
+                  </label>
                   <div className="flex gap-2">
                     {ZONE_COLORS.map((color) => (
                       <button
@@ -851,7 +877,7 @@ export function EditorPage() {
                       }
                       className="h-4 w-4 accent-emerald-600"
                     />
-                    Initial aktiv (löst Ereignisse aus)
+                    {t('editor.zones.initialActive')}
                   </label>
                   <label className="flex items-center gap-2 cursor-pointer">
                     <input
@@ -867,7 +893,7 @@ export function EditorPage() {
                       }
                       className="h-4 w-4 accent-emerald-600"
                     />
-                    Initial sichtbar für Spieler
+                    {t('editor.zones.initialVisible')}
                   </label>
                   <label className="flex items-center gap-2 cursor-pointer">
                     <input
@@ -883,7 +909,7 @@ export function EditorPage() {
                       }
                       className="h-4 w-4 accent-emerald-600"
                     />
-                    Auf Karte anzeigen
+                    {t('editor.zones.showOnMap')}
                   </label>
                 </div>
               </div>
@@ -921,17 +947,16 @@ export function EditorPage() {
       {tab === 'rules' && <RulesTab game={game} updateGame={updateGame} />}
       {tab === 'simulator' && <SimulatorTab game={game} />}
 
-      {/* TAB: AUFGABEN */}
       {tab === 'tasks' && (
         <div className="space-y-4">
           <div className="flex items-center justify-between">
-            <h2 className="text-base font-bold text-slate-900">Aufgaben (Tasks)</h2>
+            <h2 className="text-base font-bold text-slate-900">{t('editor.tasks.title')}</h2>
             <button
               type="button"
               onClick={() => {
                 const task: GameTask = {
                   id: generateId('task'),
-                  title: `Neue Aufgabe ${game.tasks.length + 1}`,
+                  title: t('editor.tasks.newName', { n: game.tasks.length + 1 }),
                   description: '',
                   status: 'active',
                 };
@@ -939,12 +964,12 @@ export function EditorPage() {
               }}
               className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-emerald-700"
             >
-              <Plus className="h-4 w-4" /> Aufgabe hinzufügen
+              <Plus className="h-4 w-4" /> {t('editor.tasks.add')}
             </button>
           </div>
           {game.tasks.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500">
-              Noch keine Aufgaben definiert.
+              {t('editor.tasks.empty')}
             </div>
           ) : (
             <div className="grid gap-4 md:grid-cols-2">
@@ -960,8 +985,8 @@ export function EditorPage() {
                       onChange={(e) =>
                         updateGame((g) => ({
                           ...g,
-                          tasks: g.tasks.map((t) =>
-                            t.id === task.id ? { ...t, title: e.target.value } : t
+                          tasks: g.tasks.map((tk) =>
+                            tk.id === task.id ? { ...tk, title: e.target.value } : tk
                           ),
                         }))
                       }
@@ -972,7 +997,7 @@ export function EditorPage() {
                       onClick={() =>
                         updateGame((g) => ({
                           ...g,
-                          tasks: g.tasks.filter((t) => t.id !== task.id),
+                          tasks: g.tasks.filter((tk) => tk.id !== task.id),
                         }))
                       }
                       className="rounded-lg p-1.5 text-slate-500 hover:bg-red-50 hover:text-red-600"
@@ -982,13 +1007,13 @@ export function EditorPage() {
                   </div>
                   <textarea
                     rows={2}
-                    placeholder="Beschreibung für die Spieler…"
+                    placeholder={t('editor.tasks.descPlaceholder')}
                     value={task.description}
                     onChange={(e) =>
                       updateGame((g) => ({
                         ...g,
-                        tasks: g.tasks.map((t) =>
-                          t.id === task.id ? { ...t, description: e.target.value } : t
+                        tasks: g.tasks.map((tk) =>
+                          tk.id === task.id ? { ...tk, description: e.target.value } : tk
                         ),
                       }))
                     }
@@ -997,46 +1022,48 @@ export function EditorPage() {
                   <div className="grid grid-cols-2 gap-3">
                     <div>
                       <label className="block text-xs font-semibold text-slate-600 mb-1">
-                        Anfangsstatus
+                        {t('editor.tasks.initialStatus')}
                       </label>
                       <select
                         value={task.status}
                         onChange={(e) =>
                           updateGame((g) => ({
                             ...g,
-                            tasks: g.tasks.map((t) =>
-                              t.id === task.id ? { ...t, status: e.target.value as TaskStatus } : t
+                            tasks: g.tasks.map((tk) =>
+                              tk.id === task.id
+                                ? { ...tk, status: e.target.value as TaskStatus }
+                                : tk
                             ),
                           }))
                         }
                         className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm"
                       >
-                        {(Object.keys(TASK_STATUS_LABELS) as TaskStatus[]).map((s) => (
+                        {(Object.keys(taskStatusLabels) as TaskStatus[]).map((s) => (
                           <option key={s} value={s}>
-                            {TASK_STATUS_LABELS[s]}
+                            {taskStatusLabels[s]}
                           </option>
                         ))}
                       </select>
                     </div>
                     <div>
                       <label className="block text-xs font-semibold text-slate-600 mb-1">
-                        Ziel-Zone (optional)
+                        {t('editor.tasks.targetZone')}
                       </label>
                       <select
                         value={task.targetZoneId || ''}
                         onChange={(e) =>
                           updateGame((g) => ({
                             ...g,
-                            tasks: g.tasks.map((t) =>
-                              t.id === task.id
-                                ? { ...t, targetZoneId: e.target.value || undefined }
-                                : t
+                            tasks: g.tasks.map((tk) =>
+                              tk.id === task.id
+                                ? { ...tk, targetZoneId: e.target.value || undefined }
+                                : tk
                             ),
                           }))
                         }
                         className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm"
                       >
-                        <option value="">— Keine —</option>
+                        <option value="">{t('common.none')}</option>
                         {game.zones.map((z) => (
                           <option key={z.id} value={z.id}>
                             {z.name}
@@ -1052,11 +1079,10 @@ export function EditorPage() {
         </div>
       )}
 
-      {/* TAB: QR-CODES */}
       {tab === 'qrcodes' && (
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-base font-bold text-slate-900">QR-Codes</h2>
+            <h2 className="text-base font-bold text-slate-900">{t('editor.qr.title')}</h2>
             <div className="flex gap-2">
               {game.qrCodes.length > 0 && (
                 <button
@@ -1064,7 +1090,7 @@ export function EditorPage() {
                   onClick={handlePrintAllQrCodes}
                   className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
                 >
-                  <Printer className="h-4 w-4" /> Alle drucken
+                  <Printer className="h-4 w-4" /> {t('editor.qr.printAll')}
                 </button>
               )}
               <button
@@ -1072,7 +1098,7 @@ export function EditorPage() {
                 onClick={() => {
                   const qr: QrCodeDef = {
                     id: generateId('qr'),
-                    label: `QR-Station ${game.qrCodes.length + 1}`,
+                    label: t('editor.qr.newLabel', { n: game.qrCodes.length + 1 }),
                     code: generateQrCodeValue('CB'),
                     description: '',
                   };
@@ -1080,14 +1106,14 @@ export function EditorPage() {
                 }}
                 className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-emerald-700"
               >
-                <Plus className="h-4 w-4" /> Neuer QR-Code
+                <Plus className="h-4 w-4" /> {t('editor.qr.add')}
               </button>
             </div>
           </div>
 
           {game.qrCodes.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500">
-              Noch keine QR-Codes angelegt.
+              {t('editor.qr.empty')}
             </div>
           ) : (
             <div className="grid gap-4 md:grid-cols-2">
@@ -1099,7 +1125,7 @@ export function EditorPage() {
                   <div className="space-y-3">
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                        Station
+                        {t('editor.qr.station')}
                       </span>
                       <button
                         type="button"
@@ -1116,7 +1142,7 @@ export function EditorPage() {
                     </div>
                     <div>
                       <label className="block text-xs font-semibold text-slate-600 mb-1">
-                        Bezeichnung
+                        {t('common.label')}
                       </label>
                       <input
                         type="text"
@@ -1134,7 +1160,7 @@ export function EditorPage() {
                     </div>
                     <div>
                       <label className="block text-xs font-semibold text-slate-600 mb-1">
-                        Code-Wert
+                        {t('editor.qr.codeValue')}
                       </label>
                       <div className="flex gap-1.5">
                         <input
@@ -1152,7 +1178,7 @@ export function EditorPage() {
                         />
                         <button
                           type="button"
-                          title="Zufallscode erzeugen"
+                          title={t('editor.qr.generateRandom')}
                           onClick={() =>
                             updateGame((g) => ({
                               ...g,
@@ -1169,7 +1195,7 @@ export function EditorPage() {
                     </div>
                     <div>
                       <label className="block text-xs font-semibold text-slate-600 mb-1">
-                        Notiz / Versteck-Hinweis
+                        {t('editor.qr.note')}
                       </label>
                       <textarea
                         rows={2}
@@ -1194,11 +1220,10 @@ export function EditorPage() {
         </div>
       )}
 
-      {/* TAB: VARIABLEN */}
       {tab === 'variables' && (
         <div className="space-y-4">
           <div className="flex items-center justify-between">
-            <h2 className="text-base font-bold text-slate-900">Variablen (Flags &amp; Zähler)</h2>
+            <h2 className="text-base font-bold text-slate-900">{t('editor.vars.title')}</h2>
             <button
               type="button"
               onClick={() => {
@@ -1212,13 +1237,12 @@ export function EditorPage() {
               }}
               className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-emerald-700"
             >
-              <Plus className="h-4 w-4" /> Variable anlegen
+              <Plus className="h-4 w-4" /> {t('editor.vars.add')}
             </button>
           </div>
           {game.variables.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500">
-              Noch keine Variablen vorhanden. Variablen speichern z. B. gefundene Hinweise oder
-              Punktestände.
+              {t('editor.vars.empty')}
             </div>
           ) : (
             <div className="space-y-2.5">
@@ -1255,12 +1279,12 @@ export function EditorPage() {
                     }}
                     className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm"
                   >
-                    <option value="boolean">Ja/Nein (Boolean)</option>
-                    <option value="number">Zahl (Number)</option>
-                    <option value="string">Text (String)</option>
+                    <option value="boolean">{t('editor.vars.typeBoolean')}</option>
+                    <option value="number">{t('editor.vars.typeNumber')}</option>
+                    <option value="string">{t('editor.vars.typeString')}</option>
                   </select>
                   <div className="flex items-center gap-2 text-sm">
-                    <span className="text-xs text-slate-500">Startwert:</span>
+                    <span className="text-xs text-slate-500">{t('editor.vars.initialValue')}</span>
                     {v.type === 'boolean' ? (
                       <select
                         value={String(v.initialValue)}
@@ -1276,8 +1300,8 @@ export function EditorPage() {
                         }
                         className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm"
                       >
-                        <option value="false">false (Nein)</option>
-                        <option value="true">true (Ja)</option>
+                        <option value="false">{t('editor.vars.false')}</option>
+                        <option value="true">{t('editor.vars.true')}</option>
                       </select>
                     ) : v.type === 'number' ? (
                       <input
@@ -1329,6 +1353,7 @@ export function EditorPage() {
           )}
         </div>
       )}
+
       {showShareModal && (
         <ShareGameModal
           game={game}

@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import L from 'leaflet';
 import type { LatLng, Zone } from '../engine/schema';
 import type { RuntimeZoneState } from '../engine/runtime';
+import { useI18n } from '../i18n/I18nContext';
 
 interface MapCanvasProps {
   center: LatLng;
@@ -53,6 +54,7 @@ export function MapCanvas({
   onZoneClick,
   className = 'h-[420px] w-full rounded-xl border border-slate-200',
 }: MapCanvasProps) {
+  const { t } = useI18n();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
   const layerGroupRef = useRef<L.LayerGroup | null>(null);
@@ -150,7 +152,11 @@ export function MapCanvas({
       };
 
       const labelHtml = `<strong>${escapeHtml(zone.name)}</strong>${
-        !isActive ? '<br/><small>(inaktiv)</small>' : !isVisible ? '<br/><small>(unsichtbar)</small>' : ''
+        !isActive
+          ? `<br/><small>${escapeHtml(t('map.inactive'))}</small>`
+          : !isVisible
+          ? `<br/><small>${escapeHtml(t('map.hidden'))}</small>`
+          : ''
       }`;
 
       if (zone.shape.type === 'circle') {
@@ -217,7 +223,7 @@ export function MapCanvas({
         icon: startIcon,
         interactive: false,
       })
-        .bindTooltip('Startpunkt')
+        .bindTooltip(t('map.startPoint'))
         .addTo(group);
     }
 
@@ -227,7 +233,7 @@ export function MapCanvas({
         interactive: false,
         zIndexOffset: 1000,
       })
-        .bindTooltip('Deine Position')
+        .bindTooltip(t('map.yourPosition'))
         .addTo(group);
     }
   }, [
@@ -238,6 +244,7 @@ export function MapCanvas({
     selectedZoneId,
     draftPolygonPoints,
     showHiddenZones,
+    t,
   ]);
 
   const isCrosshair = className.includes('cursor-crosshair');

@@ -12,41 +12,49 @@ import {
   type VariableDef,
   type VariableValue,
 } from '../../engine/schema';
+import { useI18n } from '../../i18n/I18nContext';
 
 interface RulesTabProps {
   game: GameDefinition;
   updateGame: (updater: (prev: GameDefinition) => GameDefinition) => void;
 }
 
-const TASK_STATUS_LABELS: Record<TaskStatus, string> = {
-  inactive: 'Inaktiv',
-  active: 'Aktiv',
-  completed: 'Erledigt',
-  failed: 'Fehlgeschlagen',
-};
-
 export function RulesTab({ game, updateGame }: RulesTabProps) {
+  const { t } = useI18n();
   const images = game.media.filter((m) => m.kind === 'image');
   const audios = game.media.filter((m) => m.kind === 'audio');
   const entities = [
     ...game.items.map((i) => ({ id: i.id, label: `[Item] ${i.name}`, commands: i.commands })),
     ...game.characters.map((c) => ({
       id: c.id,
-      label: `[Charakter] ${c.name}`,
+      label: `[${t('common.character')}] ${c.name}`,
       commands: c.commands,
     })),
   ];
 
+  const taskStatusLabels: Record<TaskStatus, string> = {
+    inactive: t('taskStatus.inactive'),
+    active: t('taskStatus.active'),
+    completed: t('taskStatus.completed'),
+    failed: t('taskStatus.failed'),
+  };
+
   const addRule = () => {
     const newRule: GameRule = {
       id: generateId('rule'),
-      name: `Neue Regel ${game.rules.length + 1}`,
+      name: t('rules.newName', { n: game.rules.length + 1 }),
       enabled: true,
       once: true,
       trigger: { type: 'onGameStart' },
       conditionMode: 'all',
       conditions: [],
-      actions: [{ type: 'showMessage', title: 'Hinweis', text: 'Hier steht deine Nachricht.' }],
+      actions: [
+        {
+          type: 'showMessage',
+          title: t('rules.defaultMsgTitle'),
+          text: t('rules.defaultMsgText'),
+        },
+      ],
     };
     updateGame((g) => ({ ...g, rules: [...g.rules, newRule] }));
   };
@@ -113,7 +121,10 @@ export function RulesTab({ game, updateGame }: RulesTabProps) {
   const addAction = (ruleId: string) => {
     patchRule(ruleId, (r) => ({
       ...r,
-      actions: [...r.actions, { type: 'showMessage', title: 'Nachricht', text: '' }],
+      actions: [
+        ...r.actions,
+        { type: 'showMessage', title: t('player.messageLabel'), text: '' },
+      ],
     }));
   };
 
@@ -121,23 +132,21 @@ export function RulesTab({ game, updateGame }: RulesTabProps) {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="text-base font-bold text-slate-900">Regeln (Wenn-Falls-Dann)</h2>
-          <p className="text-xs text-slate-500">
-            Verknüpfe Zonen, Befehle, Gegenstände, Charaktere, QR-Codes, Dialoge, Timer und Medien.
-          </p>
+          <h2 className="text-base font-bold text-slate-900">{t('rules.title')}</h2>
+          <p className="text-xs text-slate-500">{t('rules.subtitle')}</p>
         </div>
         <button
           type="button"
           onClick={addRule}
           className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-emerald-700"
         >
-          <Plus className="h-4 w-4" /> Neue Regel
+          <Plus className="h-4 w-4" /> {t('rules.add')}
         </button>
       </div>
 
       {game.rules.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500">
-          Noch keine Regeln angelegt.
+          {t('rules.empty')}
         </div>
       ) : (
         <div className="space-y-4">
@@ -166,7 +175,6 @@ export function RulesTab({ game, updateGame }: RulesTabProps) {
                   rule.enabled ? 'border-slate-200' : 'border-slate-200 opacity-65'
                 }`}
               >
-                {/* Kopf */}
                 <div className="flex flex-wrap items-center gap-3">
                   <input
                     type="text"
@@ -183,7 +191,7 @@ export function RulesTab({ game, updateGame }: RulesTabProps) {
                       }
                       className="h-4 w-4 accent-emerald-600"
                     />
-                    Nur einmal
+                    {t('rules.once')}
                   </label>
                   <label className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 cursor-pointer">
                     <input
@@ -194,7 +202,7 @@ export function RulesTab({ game, updateGame }: RulesTabProps) {
                       }
                       className="h-4 w-4 accent-emerald-600"
                     />
-                    Aktiv
+                    {t('rules.active')}
                   </label>
                   <button
                     type="button"
@@ -210,11 +218,11 @@ export function RulesTab({ game, updateGame }: RulesTabProps) {
                   </button>
                 </div>
 
-                {/* WENN */}
+                {/* WHEN */}
                 <div className="rounded-xl bg-blue-50/70 border border-blue-100 p-3">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="rounded bg-blue-600 px-2 py-0.5 text-[11px] font-bold uppercase text-white">
-                      Wenn
+                      {t('rules.when')}
                     </span>
                     <select
                       value={rule.trigger.type}
@@ -223,13 +231,13 @@ export function RulesTab({ game, updateGame }: RulesTabProps) {
                       }
                       className="rounded-lg border border-blue-200 bg-white px-2.5 py-1.5 text-sm"
                     >
-                      <option value="onGameStart">Spiel startet</option>
-                      <option value="onZoneEnter">Zone betreten</option>
-                      <option value="onZoneExit">Zone verlassen</option>
-                      <option value="onQrScan">QR-Code gescannt</option>
-                      <option value="onCommand">Befehl ausgeführt</option>
-                      <option value="onInputAnswer">Dialog beantwortet</option>
-                      <option value="onTimerExpire">Timer abgelaufen</option>
+                      <option value="onGameStart">{t('rules.trigStart')}</option>
+                      <option value="onZoneEnter">{t('rules.trigZoneEnter')}</option>
+                      <option value="onZoneExit">{t('rules.trigZoneExit')}</option>
+                      <option value="onQrScan">{t('rules.trigQrScan')}</option>
+                      <option value="onCommand">{t('rules.trigCommand')}</option>
+                      <option value="onInputAnswer">{t('rules.trigInputAnswer')}</option>
+                      <option value="onTimerExpire">{t('rules.trigTimerExpire')}</option>
                     </select>
 
                     {(rule.trigger.type === 'onZoneEnter' ||
@@ -248,7 +256,7 @@ export function RulesTab({ game, updateGame }: RulesTabProps) {
                         }}
                         className="rounded-lg border border-blue-200 bg-white px-2.5 py-1.5 text-sm"
                       >
-                        <option value="">— Zone wählen —</option>
+                        <option value="">{t('rules.selectZone')}</option>
                         {game.zones.map((z) => (
                           <option key={z.id} value={z.id}>
                             {z.name}
@@ -268,7 +276,7 @@ export function RulesTab({ game, updateGame }: RulesTabProps) {
                         }
                         className="rounded-lg border border-blue-200 bg-white px-2.5 py-1.5 text-sm"
                       >
-                        <option value="">— QR-Code wählen —</option>
+                        <option value="">{t('rules.selectQr')}</option>
                         {game.qrCodes.map((q) => (
                           <option key={q.id} value={q.id}>
                             {q.label} ({q.code})
@@ -294,7 +302,7 @@ export function RulesTab({ game, updateGame }: RulesTabProps) {
                           }}
                           className="rounded-lg border border-blue-200 bg-white px-2.5 py-1.5 text-sm"
                         >
-                          <option value="">— Objekt wählen —</option>
+                          <option value="">{t('rules.selectEntity')}</option>
                           {entities.map((ent) => (
                             <option key={ent.id} value={ent.id}>
                               {ent.label}
@@ -308,13 +316,17 @@ export function RulesTab({ game, updateGame }: RulesTabProps) {
                               ...r,
                               trigger:
                                 r.trigger.type === 'onCommand'
-                                  ? { ...r.trigger, commandId: e.target.value, targetItemId: undefined }
+                                  ? {
+                                      ...r.trigger,
+                                      commandId: e.target.value,
+                                      targetItemId: undefined,
+                                    }
                                   : r.trigger,
                             }))
                           }
                           className="rounded-lg border border-blue-200 bg-white px-2.5 py-1.5 text-sm"
                         >
-                          <option value="">— Befehl —</option>
+                          <option value="">{t('rules.selectCommand')}</option>
                           {(cmdEntity?.commands ?? []).map((c) => (
                             <option key={c.id} value={c.id}>
                               {c.label}
@@ -335,10 +347,10 @@ export function RulesTab({ game, updateGame }: RulesTabProps) {
                             }
                             className="rounded-lg border border-blue-200 bg-white px-2.5 py-1.5 text-sm"
                           >
-                            <option value="">— Ziel-Gegenstand —</option>
+                            <option value="">{t('rules.selectTargetItem')}</option>
                             {game.items.map((it) => (
                               <option key={it.id} value={it.id}>
-                                mit: {it.name}
+                                {t('rules.withItem', { name: it.name })}
                               </option>
                             ))}
                           </select>
@@ -366,7 +378,7 @@ export function RulesTab({ game, updateGame }: RulesTabProps) {
                           }}
                           className="rounded-lg border border-blue-200 bg-white px-2.5 py-1.5 text-sm"
                         >
-                          <option value="">— Dialog wählen —</option>
+                          <option value="">{t('rules.selectDialog')}</option>
                           {game.inputs.map((inp) => (
                             <option key={inp.id} value={inp.id}>
                               {inp.name}
@@ -389,9 +401,9 @@ export function RulesTab({ game, updateGame }: RulesTabProps) {
                           }
                           className="rounded-lg border border-blue-200 bg-white px-2.5 py-1.5 text-sm"
                         >
-                          <option value="any">beliebige Antwort</option>
-                          <option value="equals">Antwort ist gleich</option>
-                          <option value="notEquals">Antwort ist ungleich</option>
+                          <option value="any">{t('rules.matchAny')}</option>
+                          <option value="equals">{t('rules.matchEquals')}</option>
+                          <option value="notEquals">{t('rules.matchNotEquals')}</option>
                         </select>
                         {rule.trigger.matchMode !== 'any' &&
                           (inputDef?.inputType === 'choice' && inputDef.choices.length > 0 ? (
@@ -408,7 +420,7 @@ export function RulesTab({ game, updateGame }: RulesTabProps) {
                               }
                               className="rounded-lg border border-blue-200 bg-white px-2.5 py-1.5 text-sm"
                             >
-                              <option value="">— Option —</option>
+                              <option value="">{t('rules.selectOption')}</option>
                               {inputDef.choices.map((ch, idx) => (
                                 <option key={idx} value={ch}>
                                   {ch}
@@ -418,7 +430,7 @@ export function RulesTab({ game, updateGame }: RulesTabProps) {
                           ) : (
                             <input
                               type="text"
-                              placeholder="Erwartete Antwort…"
+                              placeholder={t('rules.expectedPlaceholder')}
                               value={rule.trigger.expectedAnswer || ''}
                               onChange={(e) =>
                                 patchRule(rule.id, (r) => ({
@@ -446,10 +458,10 @@ export function RulesTab({ game, updateGame }: RulesTabProps) {
                         }
                         className="rounded-lg border border-blue-200 bg-white px-2.5 py-1.5 text-sm"
                       >
-                        <option value="">— Timer wählen —</option>
-                        {game.timers.map((t) => (
-                          <option key={t.id} value={t.id}>
-                            {t.name}
+                        <option value="">{t('rules.selectTimer')}</option>
+                        {game.timers.map((tm) => (
+                          <option key={tm.id} value={tm.id}>
+                            {tm.name}
                           </option>
                         ))}
                       </select>
@@ -457,12 +469,12 @@ export function RulesTab({ game, updateGame }: RulesTabProps) {
                   </div>
                 </div>
 
-                {/* FALLS */}
+                {/* IF */}
                 <div className="rounded-xl bg-amber-50/70 border border-amber-100 p-3 space-y-2">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
                       <span className="rounded bg-amber-500 px-2 py-0.5 text-[11px] font-bold uppercase text-white">
-                        Falls
+                        {t('rules.if')}
                       </span>
                       <select
                         value={rule.conditionMode}
@@ -474,8 +486,8 @@ export function RulesTab({ game, updateGame }: RulesTabProps) {
                         }
                         className="rounded-lg border border-amber-200 bg-white px-2 py-1 text-xs"
                       >
-                        <option value="all">alle Bedingungen erfüllt</option>
-                        <option value="any">mindestens eine erfüllt</option>
+                        <option value="all">{t('rules.condAll')}</option>
+                        <option value="any">{t('rules.condAny')}</option>
                       </select>
                     </div>
                     <button
@@ -483,7 +495,7 @@ export function RulesTab({ game, updateGame }: RulesTabProps) {
                       onClick={() => addCondition(rule.id)}
                       className="text-xs font-semibold text-amber-800 hover:underline"
                     >
-                      + Bedingung
+                      {t('rules.addCondition')}
                     </button>
                   </div>
 
@@ -537,12 +549,12 @@ export function RulesTab({ game, updateGame }: RulesTabProps) {
                         }}
                         className="rounded-lg border border-amber-200 bg-white px-2 py-1 text-xs"
                       >
-                        <option value="variableCompare">Variable vergleichen</option>
-                        <option value="inZone">Spieler in Zone</option>
-                        <option value="hasItem">Gegenstand im Inventar</option>
-                        <option value="taskStatus">Aufgabenstatus</option>
-                        <option value="timerRunning">Timer-Status</option>
-                        <option value="characterInZone">Charakter in Zone</option>
+                        <option value="variableCompare">{t('rules.condVar')}</option>
+                        <option value="inZone">{t('rules.condInZone')}</option>
+                        <option value="hasItem">{t('rules.condHasItem')}</option>
+                        <option value="taskStatus">{t('rules.condTaskStatus')}</option>
+                        <option value="timerRunning">{t('rules.condTimerRunning')}</option>
+                        <option value="characterInZone">{t('rules.condCharInZone')}</option>
                       </select>
 
                       {cond.type === 'variableCompare' && (
@@ -561,7 +573,7 @@ export function RulesTab({ game, updateGame }: RulesTabProps) {
                             }
                             className="rounded-lg border border-amber-200 bg-white px-2 py-1 text-xs"
                           >
-                            <option value="">— Variable —</option>
+                            <option value="">— {t('common.variable')} —</option>
                             {game.variables.map((v) => (
                               <option key={v.id} value={v.id}>
                                 {v.name}
@@ -624,7 +636,7 @@ export function RulesTab({ game, updateGame }: RulesTabProps) {
                                 }))
                               }
                             />
-                            NICHT
+                            {t('common.not')}
                           </label>
                           <select
                             value={cond.zoneId}
@@ -640,7 +652,7 @@ export function RulesTab({ game, updateGame }: RulesTabProps) {
                             }
                             className="rounded-lg border border-amber-200 bg-white px-2 py-1 text-xs"
                           >
-                            <option value="">— Zone —</option>
+                            <option value="">— {t('common.zone')} —</option>
                             {game.zones.map((z) => (
                               <option key={z.id} value={z.id}>
                                 {z.name}
@@ -667,7 +679,7 @@ export function RulesTab({ game, updateGame }: RulesTabProps) {
                                 }))
                               }
                             />
-                            NICHT
+                            {t('common.not')}
                           </label>
                           <select
                             value={cond.itemId}
@@ -683,7 +695,7 @@ export function RulesTab({ game, updateGame }: RulesTabProps) {
                             }
                             className="rounded-lg border border-amber-200 bg-white px-2 py-1 text-xs"
                           >
-                            <option value="">— Gegenstand —</option>
+                            <option value="">— {t('common.item')} —</option>
                             {game.items.map((it) => (
                               <option key={it.id} value={it.id}>
                                 {it.name}
@@ -709,10 +721,10 @@ export function RulesTab({ game, updateGame }: RulesTabProps) {
                             }
                             className="rounded-lg border border-amber-200 bg-white px-2 py-1 text-xs"
                           >
-                            <option value="">— Aufgabe —</option>
-                            {game.tasks.map((t) => (
-                              <option key={t.id} value={t.id}>
-                                {t.title}
+                            <option value="">— {t('common.task')} —</option>
+                            {game.tasks.map((tk) => (
+                              <option key={tk.id} value={tk.id}>
+                                {tk.title}
                               </option>
                             ))}
                           </select>
@@ -730,9 +742,9 @@ export function RulesTab({ game, updateGame }: RulesTabProps) {
                             }
                             className="rounded-lg border border-amber-200 bg-white px-2 py-1 text-xs"
                           >
-                            {(Object.keys(TASK_STATUS_LABELS) as TaskStatus[]).map((s) => (
+                            {(Object.keys(taskStatusLabels) as TaskStatus[]).map((s) => (
                               <option key={s} value={s}>
-                                {TASK_STATUS_LABELS[s]}
+                                {taskStatusLabels[s]}
                               </option>
                             ))}
                           </select>
@@ -755,10 +767,10 @@ export function RulesTab({ game, updateGame }: RulesTabProps) {
                             }
                             className="rounded-lg border border-amber-200 bg-white px-2 py-1 text-xs"
                           >
-                            <option value="">— Timer —</option>
-                            {game.timers.map((t) => (
-                              <option key={t.id} value={t.id}>
-                                {t.name}
+                            <option value="">— {t('common.timer')} —</option>
+                            {game.timers.map((tm) => (
+                              <option key={tm.id} value={tm.id}>
+                                {tm.name}
                               </option>
                             ))}
                           </select>
@@ -776,8 +788,8 @@ export function RulesTab({ game, updateGame }: RulesTabProps) {
                             }
                             className="rounded-lg border border-amber-200 bg-white px-2 py-1 text-xs"
                           >
-                            <option value="true">läuft</option>
-                            <option value="false">gestoppt</option>
+                            <option value="true">{t('rules.timerRunning')}</option>
+                            <option value="false">{t('rules.timerStopped')}</option>
                           </select>
                         </>
                       )}
@@ -798,14 +810,14 @@ export function RulesTab({ game, updateGame }: RulesTabProps) {
                             }
                             className="rounded-lg border border-amber-200 bg-white px-2 py-1 text-xs"
                           >
-                            <option value="">— Charakter —</option>
+                            <option value="">— {t('common.character')} —</option>
                             {game.characters.map((ch) => (
                               <option key={ch.id} value={ch.id}>
                                 {ch.name}
                               </option>
                             ))}
                           </select>
-                          <span className="text-xs text-slate-500">in</span>
+                          <span className="text-xs text-slate-500">{t('rules.in')}</span>
                           <select
                             value={cond.zoneId}
                             onChange={(e) =>
@@ -820,7 +832,7 @@ export function RulesTab({ game, updateGame }: RulesTabProps) {
                             }
                             className="rounded-lg border border-amber-200 bg-white px-2 py-1 text-xs"
                           >
-                            <option value="">— Zone —</option>
+                            <option value="">— {t('common.zone')} —</option>
                             {game.zones.map((z) => (
                               <option key={z.id} value={z.id}>
                                 {z.name}
@@ -846,18 +858,18 @@ export function RulesTab({ game, updateGame }: RulesTabProps) {
                   ))}
                 </div>
 
-                {/* DANN */}
+                {/* THEN */}
                 <div className="rounded-xl bg-emerald-50/70 border border-emerald-100 p-3 space-y-2.5">
                   <div className="flex items-center justify-between">
                     <span className="rounded bg-emerald-600 px-2 py-0.5 text-[11px] font-bold uppercase text-white">
-                      Dann
+                      {t('rules.then')}
                     </span>
                     <button
                       type="button"
                       onClick={() => addAction(rule.id)}
                       className="text-xs font-semibold text-emerald-800 hover:underline"
                     >
-                      + Aktion
+                      {t('rules.addAction')}
                     </button>
                   </div>
 
@@ -873,7 +885,11 @@ export function RulesTab({ game, updateGame }: RulesTabProps) {
                           let nextAction: ActionDef;
                           switch (nextType) {
                             case 'showMessage':
-                              nextAction = { type: 'showMessage', title: 'Nachricht', text: '' };
+                              nextAction = {
+                                type: 'showMessage',
+                                title: t('player.messageLabel'),
+                                text: '',
+                              };
                               break;
                             case 'showInput':
                               nextAction = {
@@ -936,7 +952,7 @@ export function RulesTab({ game, updateGame }: RulesTabProps) {
                             default:
                               nextAction = {
                                 type: 'finishGame',
-                                title: 'Geschafft!',
+                                title: t('rules.defaultFinishTitle'),
                                 message: game.meta.defaultFinishMessage || '',
                                 finalCoordinates: game.meta.defaultFinalCoordinates || '',
                               };
@@ -948,16 +964,16 @@ export function RulesTab({ game, updateGame }: RulesTabProps) {
                         }}
                         className="rounded-lg border border-slate-300 px-2 py-1 text-xs font-medium"
                       >
-                        <option value="showMessage">Nachricht anzeigen</option>
-                        <option value="showInput">Dialog öffnen (Frage/Code)</option>
-                        <option value="moveItem">Gegenstand verschieben</option>
-                        <option value="moveCharacter">Charakter verschieben</option>
-                        <option value="setZoneState">Zone ändern</option>
-                        <option value="setTaskStatus">Aufgabenstatus setzen</option>
-                        <option value="setVariable">Variable ändern</option>
-                        <option value="controlTimer">Timer steuern</option>
-                        <option value="playAudio">Audio abspielen</option>
-                        <option value="finishGame">Spiel beenden (Final)</option>
+                        <option value="showMessage">{t('rules.actShowMessage')}</option>
+                        <option value="showInput">{t('rules.actShowInput')}</option>
+                        <option value="moveItem">{t('rules.actMoveItem')}</option>
+                        <option value="moveCharacter">{t('rules.actMoveChar')}</option>
+                        <option value="setZoneState">{t('rules.actSetZone')}</option>
+                        <option value="setTaskStatus">{t('rules.actSetTask')}</option>
+                        <option value="setVariable">{t('rules.actSetVar')}</option>
+                        <option value="controlTimer">{t('rules.actControlTimer')}</option>
+                        <option value="playAudio">{t('rules.actPlayAudio')}</option>
+                        <option value="finishGame">{t('rules.actFinishGame')}</option>
                       </select>
 
                       <div className="flex-1 min-w-[220px] flex flex-wrap gap-2 items-center">
@@ -965,7 +981,7 @@ export function RulesTab({ game, updateGame }: RulesTabProps) {
                           <>
                             <input
                               type="text"
-                              placeholder="Titel"
+                              placeholder={t('common.title')}
                               value={action.title}
                               onChange={(e) =>
                                 patchRule(rule.id, (r) => ({
@@ -981,7 +997,7 @@ export function RulesTab({ game, updateGame }: RulesTabProps) {
                             />
                             <input
                               type="text"
-                              placeholder="Nachrichtentext…"
+                              placeholder={t('rules.msgTextPlaceholder')}
                               value={action.text}
                               onChange={(e) =>
                                 patchRule(rule.id, (r) => ({
@@ -1010,10 +1026,10 @@ export function RulesTab({ game, updateGame }: RulesTabProps) {
                                 }
                                 className="rounded-lg border border-slate-300 px-2 py-1 text-xs"
                               >
-                                <option value="">Ohne Bild</option>
+                                <option value="">{t('rules.noImage')}</option>
                                 {images.map((m) => (
                                   <option key={m.id} value={m.id}>
-                                    Bild: {m.label}
+                                    {t('rules.imagePrefix', { label: m.label })}
                                   </option>
                                 ))}
                               </select>
@@ -1036,7 +1052,7 @@ export function RulesTab({ game, updateGame }: RulesTabProps) {
                             }
                             className="rounded-lg border border-slate-300 px-2 py-1 text-xs"
                           >
-                            <option value="">— Dialog wählen —</option>
+                            <option value="">{t('rules.selectDialog')}</option>
                             {game.inputs.map((inp) => (
                               <option key={inp.id} value={inp.id}>
                                 {inp.name}
@@ -1045,78 +1061,15 @@ export function RulesTab({ game, updateGame }: RulesTabProps) {
                           </select>
                         )}
 
-                        {(action.type === 'moveItem' || action.type === 'giveItem') && (() => {
-                          const loc: ItemLocation =
-                            action.type === 'giveItem' ? { type: 'inventory' } : action.location;
-                          const vis = action.type === 'giveItem' ? true : action.visible ?? true;
-                          return (
-                            <>
-                              <select
-                                value={action.itemId}
-                                onChange={(e) =>
-                                  patchRule(rule.id, (r) => ({
-                                    ...r,
-                                    actions: r.actions.map((a, i) =>
-                                      i === idx
-                                        ? {
-                                            type: 'moveItem',
-                                            itemId: e.target.value,
-                                            location: loc,
-                                            visible: vis,
-                                          }
-                                        : a
-                                    ),
-                                  }))
-                                }
-                                className="rounded-lg border border-slate-300 px-2 py-1 text-xs"
-                              >
-                                <option value="">— Gegenstand —</option>
-                                {game.items.map((it) => (
-                                  <option key={it.id} value={it.id}>
-                                    {it.name}
-                                  </option>
-                                ))}
-                              </select>
-                              <span className="text-xs text-slate-500">→</span>
-                              <select
-                                value={loc.type}
-                                onChange={(e) => {
-                                  const t = e.target.value as ItemLocation['type'];
-                                  const nextLoc: ItemLocation =
-                                    t === 'inventory'
-                                      ? { type: 'inventory' }
-                                      : t === 'zone'
-                                      ? { type: 'zone', zoneId: game.zones[0]?.id ?? '' }
-                                      : t === 'character'
-                                      ? {
-                                          type: 'character',
-                                          characterId: game.characters[0]?.id ?? '',
-                                        }
-                                      : { type: 'hidden' };
-                                  patchRule(rule.id, (r) => ({
-                                    ...r,
-                                    actions: r.actions.map((a, i) =>
-                                      i === idx
-                                        ? {
-                                            type: 'moveItem',
-                                            itemId: action.itemId,
-                                            location: nextLoc,
-                                            visible: vis,
-                                          }
-                                        : a
-                                    ),
-                                  }));
-                                }}
-                                className="rounded-lg border border-slate-300 px-2 py-1 text-xs"
-                              >
-                                <option value="inventory">Inventar</option>
-                                <option value="zone">Zone</option>
-                                <option value="character">Charakter</option>
-                                <option value="hidden">Versteckt</option>
-                              </select>
-                              {loc.type === 'zone' && (
+                        {(action.type === 'moveItem' || action.type === 'giveItem') &&
+                          (() => {
+                            const loc: ItemLocation =
+                              action.type === 'giveItem' ? { type: 'inventory' } : action.location;
+                            const vis = action.type === 'giveItem' ? true : action.visible ?? true;
+                            return (
+                              <>
                                 <select
-                                  value={loc.zoneId}
+                                  value={action.itemId}
                                   onChange={(e) =>
                                     patchRule(rule.id, (r) => ({
                                       ...r,
@@ -1124,80 +1077,144 @@ export function RulesTab({ game, updateGame }: RulesTabProps) {
                                         i === idx
                                           ? {
                                               type: 'moveItem',
-                                              itemId: action.itemId,
-                                              location: { type: 'zone', zoneId: e.target.value },
-                                              visible: vis,
-                                            }
-                                          : a
-                                      ),
-                                    }))
-                                  }
-                                  className="rounded-lg border border-slate-300 px-2 py-1 text-xs"
-                                >
-                                  <option value="">— Zone —</option>
-                                  {game.zones.map((z) => (
-                                    <option key={z.id} value={z.id}>
-                                      {z.name}
-                                    </option>
-                                  ))}
-                                </select>
-                              )}
-                              {loc.type === 'character' && (
-                                <select
-                                  value={loc.characterId}
-                                  onChange={(e) =>
-                                    patchRule(rule.id, (r) => ({
-                                      ...r,
-                                      actions: r.actions.map((a, i) =>
-                                        i === idx
-                                          ? {
-                                              type: 'moveItem',
-                                              itemId: action.itemId,
-                                              location: {
-                                                type: 'character',
-                                                characterId: e.target.value,
-                                              },
-                                              visible: vis,
-                                            }
-                                          : a
-                                      ),
-                                    }))
-                                  }
-                                  className="rounded-lg border border-slate-300 px-2 py-1 text-xs"
-                                >
-                                  <option value="">— Charakter —</option>
-                                  {game.characters.map((ch) => (
-                                    <option key={ch.id} value={ch.id}>
-                                      {ch.name}
-                                    </option>
-                                  ))}
-                                </select>
-                              )}
-                              <label className="inline-flex items-center gap-1 text-xs">
-                                <input
-                                  type="checkbox"
-                                  checked={vis}
-                                  onChange={(e) =>
-                                    patchRule(rule.id, (r) => ({
-                                      ...r,
-                                      actions: r.actions.map((a, i) =>
-                                        i === idx
-                                          ? {
-                                              type: 'moveItem',
-                                              itemId: action.itemId,
+                                              itemId: e.target.value,
                                               location: loc,
-                                              visible: e.target.checked,
+                                              visible: vis,
                                             }
                                           : a
                                       ),
                                     }))
                                   }
-                                />
-                                sichtbar
-                              </label>
-                            </>
-                          );
-                        })()}
+                                  className="rounded-lg border border-slate-300 px-2 py-1 text-xs"
+                                >
+                                  <option value="">— {t('common.item')} —</option>
+                                  {game.items.map((it) => (
+                                    <option key={it.id} value={it.id}>
+                                      {it.name}
+                                    </option>
+                                  ))}
+                                </select>
+                                <span className="text-xs text-slate-500">→</span>
+                                <select
+                                  value={loc.type}
+                                  onChange={(e) => {
+                                    const typ = e.target.value as ItemLocation['type'];
+                                    const nextLoc: ItemLocation =
+                                      typ === 'inventory'
+                                        ? { type: 'inventory' }
+                                        : typ === 'zone'
+                                        ? { type: 'zone', zoneId: game.zones[0]?.id ?? '' }
+                                        : typ === 'character'
+                                        ? {
+                                            type: 'character',
+                                            characterId: game.characters[0]?.id ?? '',
+                                          }
+                                        : { type: 'hidden' };
+                                    patchRule(rule.id, (r) => ({
+                                      ...r,
+                                      actions: r.actions.map((a, i) =>
+                                        i === idx
+                                          ? {
+                                              type: 'moveItem',
+                                              itemId: action.itemId,
+                                              location: nextLoc,
+                                              visible: vis,
+                                            }
+                                          : a
+                                      ),
+                                    }))
+                                  }}
+                                  className="rounded-lg border border-slate-300 px-2 py-1 text-xs"
+                                >
+                                  <option value="inventory">{t('rules.locInventory')}</option>
+                                  <option value="zone">{t('rules.locZone')}</option>
+                                  <option value="character">{t('rules.locCharacter')}</option>
+                                  <option value="hidden">{t('rules.locHidden')}</option>
+                                </select>
+                                {loc.type === 'zone' && (
+                                  <select
+                                    value={loc.zoneId}
+                                    onChange={(e) =>
+                                      patchRule(rule.id, (r) => ({
+                                        ...r,
+                                        actions: r.actions.map((a, i) =>
+                                          i === idx
+                                            ? {
+                                                type: 'moveItem',
+                                                itemId: action.itemId,
+                                                location: { type: 'zone', zoneId: e.target.value },
+                                                visible: vis,
+                                              }
+                                            : a
+                                        ),
+                                      }))
+                                    }
+                                    className="rounded-lg border border-slate-300 px-2 py-1 text-xs"
+                                  >
+                                    <option value="">— {t('common.zone')} —</option>
+                                    {game.zones.map((z) => (
+                                      <option key={z.id} value={z.id}>
+                                        {z.name}
+                                      </option>
+                                    ))}
+                                  </select>
+                                )}
+                                {loc.type === 'character' && (
+                                  <select
+                                    value={loc.characterId}
+                                    onChange={(e) =>
+                                      patchRule(rule.id, (r) => ({
+                                        ...r,
+                                        actions: r.actions.map((a, i) =>
+                                          i === idx
+                                            ? {
+                                                type: 'moveItem',
+                                                itemId: action.itemId,
+                                                location: {
+                                                  type: 'character',
+                                                  characterId: e.target.value,
+                                                },
+                                                visible: vis,
+                                              }
+                                            : a
+                                        ),
+                                      }))
+                                    }
+                                    className="rounded-lg border border-slate-300 px-2 py-1 text-xs"
+                                  >
+                                    <option value="">— {t('common.character')} —</option>
+                                    {game.characters.map((ch) => (
+                                      <option key={ch.id} value={ch.id}>
+                                        {ch.name}
+                                      </option>
+                                    ))}
+                                  </select>
+                                )}
+                                <label className="inline-flex items-center gap-1 text-xs">
+                                  <input
+                                    type="checkbox"
+                                    checked={vis}
+                                    onChange={(e) =>
+                                      patchRule(rule.id, (r) => ({
+                                        ...r,
+                                        actions: r.actions.map((a, i) =>
+                                          i === idx
+                                            ? {
+                                                type: 'moveItem',
+                                                itemId: action.itemId,
+                                                location: loc,
+                                                visible: e.target.checked,
+                                              }
+                                            : a
+                                        ),
+                                      }))
+                                    }
+                                  />
+                                  {t('common.visible')}
+                                </label>
+                              </>
+                            );
+                          })()}
 
                         {action.type === 'moveCharacter' && (
                           <>
@@ -1215,7 +1232,7 @@ export function RulesTab({ game, updateGame }: RulesTabProps) {
                               }
                               className="rounded-lg border border-slate-300 px-2 py-1 text-xs"
                             >
-                              <option value="">— Charakter —</option>
+                              <option value="">— {t('common.character')} —</option>
                               {game.characters.map((ch) => (
                                 <option key={ch.id} value={ch.id}>
                                   {ch.name}
@@ -1237,7 +1254,7 @@ export function RulesTab({ game, updateGame }: RulesTabProps) {
                               }
                               className="rounded-lg border border-slate-300 px-2 py-1 text-xs"
                             >
-                              <option value="">Nirgends</option>
+                              <option value="">{t('rules.nowhere')}</option>
                               {game.zones.map((z) => (
                                 <option key={z.id} value={z.id}>
                                   {z.name}
@@ -1259,7 +1276,7 @@ export function RulesTab({ game, updateGame }: RulesTabProps) {
                                   }))
                                 }
                               />
-                              sichtbar
+                              {t('common.visible')}
                             </label>
                           </>
                         )}
@@ -1280,10 +1297,10 @@ export function RulesTab({ game, updateGame }: RulesTabProps) {
                               }
                               className="rounded-lg border border-slate-300 px-2 py-1 text-xs"
                             >
-                              <option value="">— Timer —</option>
-                              {game.timers.map((t) => (
-                                <option key={t.id} value={t.id}>
-                                  {t.name}
+                              <option value="">— {t('common.timer')} —</option>
+                              {game.timers.map((tm) => (
+                                <option key={tm.id} value={tm.id}>
+                                  {tm.name}
                                 </option>
                               ))}
                             </select>
@@ -1304,9 +1321,9 @@ export function RulesTab({ game, updateGame }: RulesTabProps) {
                               }
                               className="rounded-lg border border-slate-300 px-2 py-1 text-xs"
                             >
-                              <option value="start">starten</option>
-                              <option value="stop">stoppen</option>
-                              <option value="reset">zurücksetzen</option>
+                              <option value="start">{t('rules.timerStart')}</option>
+                              <option value="stop">{t('rules.timerStop')}</option>
+                              <option value="reset">{t('rules.timerReset')}</option>
                             </select>
                           </>
                         )}
@@ -1326,7 +1343,7 @@ export function RulesTab({ game, updateGame }: RulesTabProps) {
                             }
                             className="rounded-lg border border-slate-300 px-2 py-1 text-xs"
                           >
-                            <option value="">— Audio wählen —</option>
+                            <option value="">{t('rules.selectAudio')}</option>
                             {audios.map((m) => (
                               <option key={m.id} value={m.id}>
                                 {m.label}
@@ -1351,7 +1368,7 @@ export function RulesTab({ game, updateGame }: RulesTabProps) {
                               }
                               className="rounded-lg border border-slate-300 px-2 py-1 text-xs"
                             >
-                              <option value="">— Zone —</option>
+                              <option value="">— {t('common.zone')} —</option>
                               {game.zones.map((z) => (
                                 <option key={z.id} value={z.id}>
                                   {z.name}
@@ -1373,7 +1390,7 @@ export function RulesTab({ game, updateGame }: RulesTabProps) {
                                   }))
                                 }
                               />
-                              aktiv
+                              {t('common.active')}
                             </label>
                             <label className="inline-flex items-center gap-1 text-xs">
                               <input
@@ -1390,7 +1407,7 @@ export function RulesTab({ game, updateGame }: RulesTabProps) {
                                   }))
                                 }
                               />
-                              sichtbar
+                              {t('common.visible')}
                             </label>
                           </>
                         )}
@@ -1411,10 +1428,10 @@ export function RulesTab({ game, updateGame }: RulesTabProps) {
                               }
                               className="rounded-lg border border-slate-300 px-2 py-1 text-xs"
                             >
-                              <option value="">— Aufgabe —</option>
-                              {game.tasks.map((t) => (
-                                <option key={t.id} value={t.id}>
-                                  {t.title}
+                              <option value="">— {t('common.task')} —</option>
+                              {game.tasks.map((tk) => (
+                                <option key={tk.id} value={tk.id}>
+                                  {tk.title}
                                 </option>
                               ))}
                             </select>
@@ -1432,9 +1449,9 @@ export function RulesTab({ game, updateGame }: RulesTabProps) {
                               }
                               className="rounded-lg border border-slate-300 px-2 py-1 text-xs"
                             >
-                              {(Object.keys(TASK_STATUS_LABELS) as TaskStatus[]).map((s) => (
+                              {(Object.keys(taskStatusLabels) as TaskStatus[]).map((s) => (
                                 <option key={s} value={s}>
-                                  {TASK_STATUS_LABELS[s]}
+                                  {taskStatusLabels[s]}
                                 </option>
                               ))}
                             </select>
@@ -1457,7 +1474,7 @@ export function RulesTab({ game, updateGame }: RulesTabProps) {
                               }
                               className="rounded-lg border border-slate-300 px-2 py-1 text-xs"
                             >
-                              <option value="">— Variable —</option>
+                              <option value="">— {t('common.variable')} —</option>
                               {game.variables.map((v) => (
                                 <option key={v.id} value={v.id}>
                                   {v.name}
@@ -1485,10 +1502,10 @@ export function RulesTab({ game, updateGame }: RulesTabProps) {
                               }
                               className="rounded-lg border border-slate-300 px-2 py-1 text-xs"
                             >
-                              <option value="set">setzen auf</option>
-                              <option value="increment">erhöhen um</option>
-                              <option value="decrement">verringern um</option>
-                              <option value="random">Zufallszahl (Min–Max)</option>
+                              <option value="set">{t('rules.varSet')}</option>
+                              <option value="increment">{t('rules.varInc')}</option>
+                              <option value="decrement">{t('rules.varDec')}</option>
+                              <option value="random">{t('rules.varRandom')}</option>
                             </select>
                             {action.operation === 'random' ? (
                               <>
@@ -1508,7 +1525,7 @@ export function RulesTab({ game, updateGame }: RulesTabProps) {
                                   className="w-20 rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs"
                                   placeholder="Min"
                                 />
-                                <span className="text-xs text-slate-500">bis</span>
+                                <span className="text-xs text-slate-500">{t('rules.to')}</span>
                                 <input
                                   type="number"
                                   value={Number(action.maxValue ?? 100)}
@@ -1549,7 +1566,7 @@ export function RulesTab({ game, updateGame }: RulesTabProps) {
                           <>
                             <input
                               type="text"
-                              placeholder="Titel"
+                              placeholder={t('common.title')}
                               value={action.title}
                               onChange={(e) =>
                                 patchRule(rule.id, (r) => ({
@@ -1565,7 +1582,7 @@ export function RulesTab({ game, updateGame }: RulesTabProps) {
                             />
                             <input
                               type="text"
-                              placeholder="Abschlussnachricht"
+                              placeholder={t('rules.finishMsgPlaceholder')}
                               value={action.message}
                               onChange={(e) =>
                                 patchRule(rule.id, (r) => ({
@@ -1581,7 +1598,7 @@ export function RulesTab({ game, updateGame }: RulesTabProps) {
                             />
                             <input
                               type="text"
-                              placeholder="Final-Koordinaten"
+                              placeholder={t('rules.finalCoordsPlaceholder')}
                               value={action.finalCoordinates || ''}
                               onChange={(e) =>
                                 patchRule(rule.id, (r) => ({
@@ -1630,6 +1647,7 @@ interface VariableValueInputProps {
 }
 
 function VariableValueInput({ variable, value, onChange }: VariableValueInputProps) {
+  const { t } = useI18n();
   if (variable?.type === 'boolean') {
     return (
       <select
@@ -1637,8 +1655,8 @@ function VariableValueInput({ variable, value, onChange }: VariableValueInputPro
         onChange={(e) => onChange(e.target.value === 'true')}
         className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs"
       >
-        <option value="true">true (Ja)</option>
-        <option value="false">false (Nein)</option>
+        <option value="true">{t('editor.vars.true')}</option>
+        <option value="false">{t('editor.vars.false')}</option>
       </select>
     );
   }

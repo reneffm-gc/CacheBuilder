@@ -5,6 +5,7 @@ import {
   type GameCharacter,
   type GameDefinition,
 } from '../../engine/schema';
+import { useI18n } from '../../i18n/I18nContext';
 
 interface CharactersTabProps {
   game: GameDefinition;
@@ -12,18 +13,17 @@ interface CharactersTabProps {
 }
 
 export function CharactersTab({ game, updateGame }: CharactersTabProps) {
+  const { t } = useI18n();
   const images = game.media.filter((m) => m.kind === 'image');
 
   const addCharacter = () => {
     const char: GameCharacter = {
       id: generateId('char'),
-      name: `Neuer Charakter ${game.characters.length + 1}`,
+      name: t('characters.newName', { n: game.characters.length + 1 }),
       description: '',
       zoneId: game.zones[0]?.id,
       visible: true,
-      commands: [
-        { id: generateId('cmd'), label: 'Ansprechen', enabled: true },
-      ],
+      commands: [{ id: generateId('cmd'), label: t('characters.cmdTalk'), enabled: true }],
     };
     updateGame((g) => ({ ...g, characters: [...g.characters, char] }));
   };
@@ -38,7 +38,7 @@ export function CharactersTab({ game, updateGame }: CharactersTabProps) {
   const addCommand = (charId: string) => {
     const cmd: CommandDef = {
       id: generateId('cmd'),
-      label: 'Befehl',
+      label: t('characters.cmdDefault'),
       enabled: true,
     };
     patchChar(charId, (c) => ({ ...c, commands: [...c.commands, cmd] }));
@@ -48,23 +48,21 @@ export function CharactersTab({ game, updateGame }: CharactersTabProps) {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="text-base font-bold text-slate-900">Charaktere</h2>
-          <p className="text-xs text-slate-500">
-            Figuren in Zonen mit Porträt, Beschreibung und eigenen Interaktions-Befehlen.
-          </p>
+          <h2 className="text-base font-bold text-slate-900">{t('characters.title')}</h2>
+          <p className="text-xs text-slate-500">{t('characters.subtitle')}</p>
         </div>
         <button
           type="button"
           onClick={addCharacter}
           className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-emerald-700"
         >
-          <Plus className="h-4 w-4" /> Charakter anlegen
+          <Plus className="h-4 w-4" /> {t('characters.add')}
         </button>
       </div>
 
       {game.characters.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500">
-          Noch keine Charaktere angelegt (z. B. Alter Förster, Wächter, Schatzmeister).
+          {t('characters.empty')}
         </div>
       ) : (
         <div className="grid gap-4 lg:grid-cols-2">
@@ -96,7 +94,7 @@ export function CharactersTab({ game, updateGame }: CharactersTabProps) {
 
               <textarea
                 rows={2}
-                placeholder="Beschreibung der Figur…"
+                placeholder={t('characters.descPlaceholder')}
                 value={char.description}
                 onChange={(e) =>
                   patchChar(char.id, (c) => ({ ...c, description: e.target.value }))
@@ -107,7 +105,7 @@ export function CharactersTab({ game, updateGame }: CharactersTabProps) {
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
                   <label className="block text-xs font-semibold text-slate-600 mb-1">
-                    Start-Zone
+                    {t('characters.startZone')}
                   </label>
                   <select
                     value={char.zoneId || ''}
@@ -119,7 +117,7 @@ export function CharactersTab({ game, updateGame }: CharactersTabProps) {
                     }
                     className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm"
                   >
-                    <option value="">— Nirgends / Versteckt —</option>
+                    <option value="">{t('characters.noZone')}</option>
                     {game.zones.map((z) => (
                       <option key={z.id} value={z.id}>
                         {z.name}
@@ -129,7 +127,7 @@ export function CharactersTab({ game, updateGame }: CharactersTabProps) {
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-600 mb-1">
-                    Porträt (optional)
+                    {t('characters.portraitOptional')}
                   </label>
                   <select
                     value={char.mediaId || ''}
@@ -141,7 +139,7 @@ export function CharactersTab({ game, updateGame }: CharactersTabProps) {
                     }
                     className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm"
                   >
-                    <option value="">— Kein Bild —</option>
+                    <option value="">{t('common.noneImage')}</option>
                     {images.map((m) => (
                       <option key={m.id} value={m.id}>
                         {m.label}
@@ -160,27 +158,24 @@ export function CharactersTab({ game, updateGame }: CharactersTabProps) {
                   }
                   className="h-4 w-4 accent-emerald-600"
                 />
-                Initial sichtbar
+                {t('characters.initialVisible')}
               </label>
 
-              {/* Befehle */}
               <div className="rounded-xl bg-slate-50 border border-slate-200 p-3 space-y-2">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold uppercase tracking-wide text-slate-600">
-                    Befehle ({char.commands.length})
+                    {t('characters.commands', { count: char.commands.length })}
                   </span>
                   <button
                     type="button"
                     onClick={() => addCommand(char.id)}
                     className="text-xs font-semibold text-emerald-700 hover:underline"
                   >
-                    + Befehl
+                    {t('characters.addCommand')}
                   </button>
                 </div>
                 {char.commands.length === 0 ? (
-                  <p className="text-xs text-slate-500">
-                    Keine Befehle. Füge z. B. „Ansprechen“ oder „Gegenstand geben“ hinzu.
-                  </p>
+                  <p className="text-xs text-slate-500">{t('characters.noCommands')}</p>
                 ) : (
                   char.commands.map((cmd) => (
                     <div
@@ -216,7 +211,7 @@ export function CharactersTab({ game, updateGame }: CharactersTabProps) {
                           }
                           className="accent-emerald-600"
                         />
-                        mit Ziel-Item
+                        {t('characters.requiresTarget')}
                       </label>
                       <label className="inline-flex items-center gap-1 text-[11px] text-slate-700 cursor-pointer">
                         <input
@@ -226,15 +221,13 @@ export function CharactersTab({ game, updateGame }: CharactersTabProps) {
                             patchChar(char.id, (c) => ({
                               ...c,
                               commands: c.commands.map((item) =>
-                                item.id === cmd.id
-                                  ? { ...item, enabled: e.target.checked }
-                                  : item
+                                item.id === cmd.id ? { ...item, enabled: e.target.checked } : item
                               ),
                             }))
                           }
                           className="accent-emerald-600"
                         />
-                        aktiv
+                        {t('common.active')}
                       </label>
                       <button
                         type="button"

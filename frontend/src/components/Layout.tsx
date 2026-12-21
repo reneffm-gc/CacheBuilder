@@ -2,6 +2,8 @@ import type { ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Compass, LogOut } from 'lucide-react';
 import { useAuth } from '../auth/AuthContext';
+import { useI18n } from '../i18n/I18nContext';
+import { LanguageSwitcher } from './LanguageSwitcher';
 
 interface LayoutProps {
   title?: string;
@@ -19,6 +21,7 @@ export function Layout({
   maxWidthClass = 'max-w-7xl',
 }: LayoutProps) {
   const { user, apiMode, logout } = useAuth();
+  const { t } = useI18n();
   const navigate = useNavigate();
 
   const handleLogout = async () => {
@@ -45,14 +48,13 @@ export function Layout({
                 <h1 className="truncate text-sm sm:text-base font-semibold text-slate-900">
                   {title}
                 </h1>
-                {subtitle && (
-                  <p className="truncate text-xs text-slate-500">{subtitle}</p>
-                )}
+                {subtitle && <p className="truncate text-xs text-slate-500">{subtitle}</p>}
               </div>
             )}
           </div>
           <div className="flex items-center gap-2 shrink-0">
             {actions}
+            <LanguageSwitcher />
             {apiMode && user ? (
               <div className="hidden lg:flex items-center gap-2 border-l border-slate-200 pl-3 ml-1">
                 <span className="text-xs font-medium text-slate-600 truncate max-w-[120px]">
@@ -60,13 +62,13 @@ export function Layout({
                 </span>
                 {user.isAdmin && (
                   <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-800">
-                    Admin
+                    {t('common.admin')}
                   </span>
                 )}
                 <button
                   type="button"
                   onClick={() => void handleLogout()}
-                  title="Abmelden"
+                  title={t('common.logout')}
                   className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-100"
                 >
                   <LogOut className="h-3.5 w-3.5" />
@@ -74,10 +76,10 @@ export function Layout({
               </div>
             ) : (
               <span
-                title="Daten werden aktuell lokal im Browser gespeichert"
+                title={t('common.localTooltip')}
                 className="hidden lg:inline-flex rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-medium text-slate-500 ml-1"
               >
-                Lokal
+                {t('common.local')}
               </span>
             )}
           </div>

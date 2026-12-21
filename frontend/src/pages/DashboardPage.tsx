@@ -26,17 +26,18 @@ import {
   normalizeGameDefinition,
   type GameDefinition,
 } from '../engine/schema';
+import { useI18n } from '../i18n/I18nContext';
 import { gameRepository } from '../storage/repository';
 
 export function DashboardPage() {
   const { user, apiMode } = useAuth();
+  const { t } = useI18n();
   const navigate = useNavigate();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [games, setGames] = useState<GameDefinition[]>([]);
   const [loading, setLoading] = useState(true);
   const [feedback, setFeedback] = useState<string | null>(null);
 
-  // Admin-Einstellungen (nur für Admin-Konto im API-Modus)
   const isAdmin = Boolean(apiMode && user?.isAdmin);
   const [registrationEnabled, setRegistrationEnabled] = useState<boolean | null>(null);
   const [savingSetting, setSavingSetting] = useState(false);
@@ -70,15 +71,11 @@ export function DashboardPage() {
       setRegistrationEnabled(next.registrationEnabled);
       flash(
         next.registrationEnabled
-          ? 'Öffentliche Registrierung wurde aktiviert.'
-          : 'Öffentliche Registrierung wurde deaktiviert.'
+          ? t('dashboard.adminRegEnabledToast')
+          : t('dashboard.adminRegDisabledToast')
       );
     } catch (err) {
-      flash(
-        err instanceof ApiError
-          ? err.message
-          : 'Einstellung konnte nicht gespeichert werden.'
-      );
+      flash(err instanceof ApiError ? err.message : t('dashboard.adminSaveError'));
     } finally {
       setSavingSetting(false);
     }
@@ -90,7 +87,7 @@ export function DashboardPage() {
   };
 
   const handleCreate = async () => {
-    const game = createEmptyGame('Neues Geocaching-Spiel');
+    const game = createEmptyGame(t('dashboard.newGameDefaultTitle'));
     await gameRepository.saveGame(game);
     navigate(`/editor/${game.id}`);
   };
@@ -103,21 +100,21 @@ export function DashboardPage() {
           ...demo,
           id: generateId('demo'),
           slug: `demo-alte-eiche-${Date.now().toString(36).slice(-4)}`,
-          meta: { ...demo.meta, title: `${demo.meta.title} (Stufe 2)` },
+          meta: { ...demo.meta, title: `${demo.meta.title} (Demo)` },
         }
       : demo;
     await gameRepository.saveGame(target);
     await loadGames();
-    flash('Stufe-2-Demo-Spiel wurde hinzugefügt.');
+    flash(t('dashboard.demoAdded'));
   };
 
   const handleDelete = async (game: GameDefinition) => {
-    if (!window.confirm(`Spiel „${game.meta.title}“ wirklich löschen?`)) {
+    if (!window.confirm(t('dashboard.deleteConfirm', { title: game.meta.title }))) {
       return;
     }
     await gameRepository.deleteGame(game.id);
     await loadGames();
-    flash(`„${game.meta.title}“ wurde gelöscht.`);
+    flash(t('dashboard.deleted', { title: game.meta.title }));
   };
 
   const handleExport = (game: GameDefinition) => {
@@ -145,7 +142,7 @@ export function DashboardPage() {
         !parsed.meta?.title ||
         !Array.isArray(parsed.zones)
       ) {
-        flash('Ungültige JSON-Datei: Es fehlen Pflichtfelder (meta.title, zones).');
+        flash(t('dashboard.importInvalid'));
         return;
       }
       const imported = normalizeGameDefinition({
@@ -156,16 +153,16 @@ export function DashboardPage() {
       });
       await gameRepository.saveGame(imported);
       await loadGames();
-      flash(`„${imported.meta.title}“ wurde importiert.`);
+      flash(t('dashboard.importSuccess', { title: imported.meta.title }));
     } catch {
-      flash('Fehler beim Lesen der JSON-Datei.');
+      flash(t('dashboard.importError'));
     }
   };
 
   return (
     <Layout
-      title="Meine Spiele"
-      subtitle="Voller Wherigo-Umfang mit GPS-Zonen, Items, Charakteren, Dialogen, Timern & QR-Codes"
+      title={t('dashboard.title')}
+      subtitle={t('dashboard.subtitle')}
       actions={
         <>
           <input
@@ -181,7 +178,7 @@ export function DashboardPage() {
             className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
           >
             <Upload className="h-4 w-4" />
-            <span className="hidden sm:inline">Importieren</span>
+            <span className="hidden sm:inline">{t('common.import')}</span>
           </button>
           <button
             type="button"
@@ -189,7 +186,7 @@ export function DashboardPage() {
             className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-emerald-700"
           >
             <Plus className="h-4 w-4" />
-            Neues Spiel
+            {t('dashboard.newGame')}
           </button>
         </>
       }
@@ -207,18 +204,17 @@ export function DashboardPage() {
               <Shield className="h-5 w-5" />
             </span>
             <div>
-              <h2 className="text-sm font-bold text-slate-900">Admin-Einstellungen</h2>
+              <h2 className="text-sm font-bold text-slate-900">{t('dashboard.adminTitle')}</h2>
               <p className="text-xs text-slate-700">
-                Öffentliche Registrierung:{' '}
+                {t('dashboard.adminRegLabel')}{' '}
                 <strong>
                   {registrationEnabled === null
-                    ? 'Wird geladen…'
+                    ? t('dashboard.adminRegLoading')
                     : registrationEnabled
-                    ? 'Aktiv'
-                    : 'Deaktiviert'}
+                    ? t('dashboard.adminRegActive')
+                    : t('dashboard.adminRegDisabled')}
                 </strong>
-                {registrationEnabled === false &&
-                  ' (neue Owner-Konten können sich aktuell nicht registrieren)'}
+                {registrationEnabled === false && t('dashboard.adminRegDisabledHint')}
               </p>
             </div>
           </div>
@@ -233,10 +229,10 @@ export function DashboardPage() {
             }`}
           >
             {savingSetting
-              ? 'Speichert…'
+              ? t('dashboard.adminSaving')
               : registrationEnabled
-              ? 'Registrierung deaktivieren'
-              : 'Registrierung aktivieren'}
+              ? t('dashboard.adminRegDisable')
+              : t('dashboard.adminRegEnable')}
           </button>
         </section>
       )}
@@ -245,15 +241,10 @@ export function DashboardPage() {
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <p className="text-xs font-semibold uppercase tracking-wider text-emerald-100">
-              CacheBuilder · Stufe 2 (Voller Wherigo-Umfang)
+              {t('dashboard.heroTag')}
             </p>
-            <h2 className="mt-1 text-xl font-bold sm:text-2xl">
-              Baue interaktive Spiele für deine Geocaches
-            </h2>
-            <p className="mt-1 max-w-2xl text-sm text-emerald-50">
-              GPS-Zonen, Gegenstände &amp; Inventar („Benutze A mit B“), Charaktere, Frage-Dialoge,
-              Timer, Bilder &amp; Audio, druckbare QR-Codes und ein kompletter Live-Simulator.
-            </p>
+            <h2 className="mt-1 text-xl font-bold sm:text-2xl">{t('dashboard.heroTitle')}</h2>
+            <p className="mt-1 max-w-2xl text-sm text-emerald-50">{t('dashboard.heroText')}</p>
           </div>
           <button
             type="button"
@@ -261,33 +252,31 @@ export function DashboardPage() {
             className="shrink-0 inline-flex items-center justify-center gap-2 rounded-xl bg-white/15 px-4 py-2.5 text-sm font-semibold text-white backdrop-blur hover:bg-white/25 transition-colors"
           >
             <Sparkles className="h-4 w-4" />
-            Demo-Spiel laden
+            {t('dashboard.loadDemo')}
           </button>
         </div>
       </div>
 
       {loading ? (
-        <div className="py-12 text-center text-sm text-slate-500">Spiele werden geladen…</div>
+        <div className="py-12 text-center text-sm text-slate-500">{t('dashboard.loading')}</div>
       ) : games.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center">
-          <p className="text-base font-medium text-slate-700">Noch keine Spiele vorhanden</p>
-          <p className="mt-1 text-sm text-slate-500">
-            Lege ein neues Spiel an oder lade das spielbare Demo-Spiel.
-          </p>
+          <p className="text-base font-medium text-slate-700">{t('dashboard.emptyTitle')}</p>
+          <p className="mt-1 text-sm text-slate-500">{t('dashboard.emptyText')}</p>
           <div className="mt-5 flex justify-center gap-3">
             <button
               type="button"
               onClick={handleCreate}
               className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
             >
-              <Plus className="h-4 w-4" /> Neues Spiel
+              <Plus className="h-4 w-4" /> {t('dashboard.newGame')}
             </button>
             <button
               type="button"
               onClick={handleLoadDemo}
               className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
             >
-              <Sparkles className="h-4 w-4" /> Demo laden
+              <Sparkles className="h-4 w-4" /> {t('dashboard.loadDemoShort')}
             </button>
           </div>
         </div>
@@ -311,7 +300,9 @@ export function DashboardPage() {
                           : 'bg-slate-100 text-slate-500'
                       }`}
                     >
-                      {(game.status ?? 'draft') === 'published' ? 'Live' : 'Entwurf'}
+                      {(game.status ?? 'draft') === 'published'
+                        ? t('common.live')
+                        : t('common.draft')}
                     </span>
                     <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">
                       D{game.meta.difficulty} / T{game.meta.terrain}
@@ -319,34 +310,45 @@ export function DashboardPage() {
                   </div>
                 </div>
                 <p className="mt-2 line-clamp-3 text-sm text-slate-600">
-                  {game.meta.description || 'Keine Beschreibung hinterlegt.'}
+                  {game.meta.description || t('dashboard.noDescription')}
                 </p>
 
                 <div className="mt-4 grid grid-cols-2 gap-2 text-xs text-slate-600">
                   <div className="inline-flex items-center gap-1.5 rounded-lg bg-slate-50 px-2.5 py-1.5">
                     <MapPin className="h-3.5 w-3.5 text-emerald-600" />
-                    {game.zones.length} {game.zones.length === 1 ? 'Zone' : 'Zonen'}
+                    {game.zones.length}{' '}
+                    {game.zones.length === 1
+                      ? t('dashboard.zoneSingular')
+                      : t('dashboard.zonePlural')}
                   </div>
                   <div className="inline-flex items-center gap-1.5 rounded-lg bg-slate-50 px-2.5 py-1.5">
                     <Backpack className="h-3.5 w-3.5 text-amber-600" />
-                    {game.items.length} Items
+                    {game.items.length} {t('dashboard.itemsLabel')}
                   </div>
                   <div className="inline-flex items-center gap-1.5 rounded-lg bg-slate-50 px-2.5 py-1.5">
                     <Users className="h-3.5 w-3.5 text-sky-600" />
                     {game.characters.length}{' '}
-                    {game.characters.length === 1 ? 'Charakter' : 'Charaktere'}
+                    {game.characters.length === 1
+                      ? t('dashboard.charSingular')
+                      : t('dashboard.charPlural')}
                   </div>
                   <div className="inline-flex items-center gap-1.5 rounded-lg bg-slate-50 px-2.5 py-1.5">
                     <CheckSquare className="h-3.5 w-3.5 text-blue-600" />
-                    {game.tasks.length} {game.tasks.length === 1 ? 'Aufgabe' : 'Aufgaben'}
+                    {game.tasks.length}{' '}
+                    {game.tasks.length === 1
+                      ? t('dashboard.taskSingular')
+                      : t('dashboard.taskPlural')}
                   </div>
                   <div className="inline-flex items-center gap-1.5 rounded-lg bg-slate-50 px-2.5 py-1.5">
                     <QrCode className="h-3.5 w-3.5 text-orange-600" />
-                    {game.qrCodes.length} QR-Codes
+                    {game.qrCodes.length} {t('dashboard.qrLabel')}
                   </div>
                   <div className="inline-flex items-center gap-1.5 rounded-lg bg-slate-50 px-2.5 py-1.5">
                     <Workflow className="h-3.5 w-3.5 text-violet-600" />
-                    {game.rules.length} {game.rules.length === 1 ? 'Regel' : 'Regeln'}
+                    {game.rules.length}{' '}
+                    {game.rules.length === 1
+                      ? t('dashboard.ruleSingular')
+                      : t('dashboard.rulePlural')}
                   </div>
                 </div>
               </div>
@@ -357,18 +359,18 @@ export function DashboardPage() {
                   className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-lg bg-slate-900 px-3 py-2 text-xs font-semibold text-white hover:bg-slate-800"
                 >
                   <Edit3 className="h-3.5 w-3.5" />
-                  Bearbeiten
+                  {t('common.edit')}
                 </Link>
                 <Link
                   to={`/play/${game.id}`}
                   className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-700"
                 >
                   <Play className="h-3.5 w-3.5" />
-                  Spielen
+                  {t('common.play')}
                 </Link>
                 <button
                   type="button"
-                  title="JSON exportieren"
+                  title={t('common.exportJson')}
                   onClick={() => handleExport(game)}
                   className="rounded-lg border border-slate-200 p-2 text-slate-600 hover:bg-slate-50 hover:text-slate-900"
                 >
@@ -376,7 +378,7 @@ export function DashboardPage() {
                 </button>
                 <button
                   type="button"
-                  title="Spiel löschen"
+                  title={t('common.delete')}
                   onClick={() => handleDelete(game)}
                   className="rounded-lg border border-slate-200 p-2 text-slate-500 hover:border-red-200 hover:bg-red-50 hover:text-red-600"
                 >

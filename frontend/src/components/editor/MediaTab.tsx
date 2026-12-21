@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { Image as ImageIcon, Link2, Music, Trash2, Upload } from 'lucide-react';
 import { generateId, type GameDefinition, type MediaAsset } from '../../engine/schema';
+import { useI18n } from '../../i18n/I18nContext';
 import { gameRepository } from '../../storage/repository';
 
 interface MediaTabProps {
@@ -14,7 +15,7 @@ const AUDIO_WARN_BYTES = 1.5 * 1024 * 1024;
 function compressImageToDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
-    reader.onerror = () => reject(new Error('Datei konnte nicht gelesen werden.'));
+    reader.onerror = () => reject(new Error('read error'));
     reader.onload = () => {
       const src = String(reader.result);
       if (file.type === 'image/svg+xml') {
@@ -22,7 +23,7 @@ function compressImageToDataUrl(file: File): Promise<string> {
         return;
       }
       const img = new Image();
-      img.onerror = () => reject(new Error('Bild konnte nicht dekodiert werden.'));
+      img.onerror = () => reject(new Error('decode error'));
       img.onload = () => {
         let width = img.width;
         let height = img.height;
@@ -55,13 +56,14 @@ function compressImageToDataUrl(file: File): Promise<string> {
 function readFileAsDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
-    reader.onerror = () => reject(new Error('Datei konnte nicht gelesen werden.'));
+    reader.onerror = () => reject(new Error('read error'));
     reader.onload = () => resolve(String(reader.result));
     reader.readAsDataURL(file);
   });
 }
 
 export function MediaTab({ game, updateGame }: MediaTabProps) {
+  const { t } = useI18n();
   const fileRef = useRef<HTMLInputElement | null>(null);
   const [urlKind, setUrlKind] = useState<'image' | 'audio'>('image');
   const [urlLabel, setUrlLabel] = useState('');
@@ -81,7 +83,7 @@ export function MediaTab({ game, updateGame }: MediaTabProps) {
       const isImage = file.type.startsWith('image/');
       const isAudio = file.type.startsWith('audio/');
       if (!isImage && !isAudio) {
-        setNotice('Bitte wähle eine Bild- oder Audio-Datei aus.');
+        setNotice(t('media.invalidType'));
         return;
       }
 
@@ -89,14 +91,12 @@ export function MediaTab({ game, updateGame }: MediaTabProps) {
         setUploading(true);
         const uploaded = await gameRepository.uploadMedia(game.id, file);
         updateGame((g) => ({ ...g, media: [...g.media, uploaded] }));
-        setNotice('Datei erfolgreich auf den Server hochgeladen.');
+        setNotice(t('media.uploaded'));
         return;
       }
 
       if (isAudio && file.size > AUDIO_WARN_BYTES) {
-        setNotice(
-          'Hinweis: Diese Audio-Datei ist größer als 1,5 MB. Für große Dateien im Browser-Speicher empfiehlt sich später eine URL (z. B. /storage/... auf cachebuilder.de).'
-        );
+        setNotice(t('media.audioSizeWarn'));
       }
 
       const dataUrl = isImage
@@ -112,7 +112,7 @@ export function MediaTab({ game, updateGame }: MediaTabProps) {
       };
       updateGame((g) => ({ ...g, media: [...g.media, asset] }));
     } catch {
-      setNotice('Die Datei konnte leider nicht verarbeitet oder hochgeladen werden.');
+      setNotice(t('media.processError'));
     } finally {
       setUploading(false);
     }
@@ -124,7 +124,7 @@ export function MediaTab({ game, updateGame }: MediaTabProps) {
     const asset: MediaAsset = {
       id: generateId('media'),
       kind: urlKind,
-      label: urlLabel.trim() || (urlKind === 'image' ? 'Bild' : 'Audio'),
+      label: urlLabel.trim() || (urlKind === 'image' ? t('common.image') : t('common.audio')),
       url: urlValue.trim(),
     };
     updateGame((g) => ({ ...g, media: [...g.media, asset] }));
@@ -135,11 +135,9 @@ export function MediaTab({ game, updateGame }: MediaTabProps) {
   return (
     <div className="space-y-4">
       <div>
-        <h2 className="text-base font-bold text-slate-900">Medien (Bilder &amp; Audio)</h2>
+        <h2 className="text-base font-bold text-slate-900">{t('media.title')}</h2>
         <p className="text-xs text-slate-500">
-          {serverUploadAvailable
-            ? 'Dateien werden direkt auf den CacheBuilder-Server hochgeladen (bis 10 MB pro Datei).'
-            : 'Lade Bilder (werden automatisch auf max. 800 px komprimiert) oder Audio-Dateien lokal ein – oder binde externe URLs ein.'}
+          {serverUploadAvailable ? t('media.subtitleServer') : t('media.subtitleLocal')}
         </p>
       </div>
 
@@ -154,11 +152,9 @@ export function MediaTab({ game, updateGame }: MediaTabProps) {
           <Upload className="h-7 w-7 text-emerald-600" />
           <div>
             <p className="text-sm font-semibold text-slate-800">
-              {serverUploadAvailable ? 'Datei auf Server hochladen' : 'Datei lokal einbetten'}
+              {serverUploadAvailable ? t('media.dropTitleServer') : t('media.dropTitleLocal')}
             </p>
-            <p className="text-xs text-slate-500">
-              Bilder (JPG, PNG, WebP, SVG) oder Audio (MP3, WAV, OGG, M4A)
-            </p>
+            <p className="text-xs text-slate-500">{t('media.dropSubtitle')}</p>
           </div>
           <input
             ref={fileRef}
@@ -173,7 +169,7 @@ export function MediaTab({ game, updateGame }: MediaTabProps) {
             onClick={() => fileRef.current?.click()}
             className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
           >
-            {uploading ? 'Wird hochgeladen…' : 'Datei auswählen'}
+            {uploading ? t('media.uploading') : t('media.chooseFile')}
           </button>
         </div>
 
@@ -182,7 +178,7 @@ export function MediaTab({ game, updateGame }: MediaTabProps) {
           className="rounded-2xl border border-slate-200 bg-white p-5 space-y-3 shadow-sm"
         >
           <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
-            <Link2 className="h-4 w-4 text-slate-600" /> Medium per URL hinzufügen
+            <Link2 className="h-4 w-4 text-slate-600" /> {t('media.addByUrl')}
           </div>
           <div className="grid grid-cols-3 gap-2">
             <select
@@ -190,12 +186,12 @@ export function MediaTab({ game, updateGame }: MediaTabProps) {
               onChange={(e) => setUrlKind(e.target.value as 'image' | 'audio')}
               className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm"
             >
-              <option value="image">Bild</option>
-              <option value="audio">Audio</option>
+              <option value="image">{t('common.image')}</option>
+              <option value="audio">{t('common.audio')}</option>
             </select>
             <input
               type="text"
-              placeholder="Bezeichnung"
+              placeholder={t('common.label')}
               value={urlLabel}
               onChange={(e) => setUrlLabel(e.target.value)}
               className="col-span-2 rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
@@ -204,7 +200,7 @@ export function MediaTab({ game, updateGame }: MediaTabProps) {
           <div className="flex gap-2">
             <input
               type="url"
-              placeholder="https://… oder /storage/…"
+              placeholder={t('media.urlPlaceholder')}
               value={urlValue}
               onChange={(e) => setUrlValue(e.target.value)}
               className="flex-1 rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
@@ -213,7 +209,7 @@ export function MediaTab({ game, updateGame }: MediaTabProps) {
               type="submit"
               className="rounded-lg bg-slate-900 px-3.5 py-1.5 text-sm font-semibold text-white hover:bg-slate-800"
             >
-              Hinzufügen
+              {t('common.add')}
             </button>
           </div>
         </form>
@@ -221,7 +217,7 @@ export function MediaTab({ game, updateGame }: MediaTabProps) {
 
       {game.media.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">
-          Noch keine Medien vorhanden.
+          {t('media.empty')}
         </div>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -237,7 +233,7 @@ export function MediaTab({ game, updateGame }: MediaTabProps) {
               ) : (
                 <div className="h-28 bg-slate-900 text-white p-4 flex flex-col justify-center gap-2">
                   <div className="flex items-center gap-2 text-xs text-slate-300">
-                    <Music className="h-4 w-4 text-emerald-400" /> Audio-Datei
+                    <Music className="h-4 w-4 text-emerald-400" /> {t('media.audioFile')}
                   </div>
                   <audio controls src={asset.url} className="w-full h-8" />
                 </div>

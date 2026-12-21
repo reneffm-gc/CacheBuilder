@@ -1,10 +1,20 @@
 import type { ReactNode } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './auth/AuthContext';
+import { I18nProvider, useI18n } from './i18n/I18nContext';
 import { AuthPage } from './pages/AuthPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { EditorPage } from './pages/EditorPage';
 import { PlayerPage } from './pages/PlayerPage';
+
+function SessionLoader() {
+  const { t } = useI18n();
+  return (
+    <div className="min-h-full flex items-center justify-center bg-slate-50 text-sm text-slate-500">
+      {t('common.checkingSession')}
+    </div>
+  );
+}
 
 function RequireAuth({ children }: { children: ReactNode }) {
   const { user, loading, apiMode } = useAuth();
@@ -15,11 +25,7 @@ function RequireAuth({ children }: { children: ReactNode }) {
   }
 
   if (loading) {
-    return (
-      <div className="min-h-full flex items-center justify-center bg-slate-50 text-sm text-slate-500">
-        Sitzung wird geprüft…
-      </div>
-    );
+    return <SessionLoader />;
   }
 
   if (!user) {
@@ -37,11 +43,7 @@ function HomeRoute() {
   }
 
   if (loading) {
-    return (
-      <div className="min-h-full flex items-center justify-center bg-slate-50 text-sm text-slate-500">
-        Sitzung wird geprüft…
-      </div>
-    );
+    return <SessionLoader />;
   }
 
   if (!user) {
@@ -55,11 +57,7 @@ function PublicAuthRoute() {
   const { user, loading, apiMode } = useAuth();
 
   if (apiMode && loading) {
-    return (
-      <div className="min-h-full flex items-center justify-center bg-slate-50 text-sm text-slate-500">
-        Sitzung wird geprüft…
-      </div>
-    );
+    return <SessionLoader />;
   }
 
   if (apiMode && user) {
@@ -71,23 +69,25 @@ function PublicAuthRoute() {
 
 export function App() {
   return (
-    <AuthProvider>
-      <Routes>
-        <Route path="/login" element={<PublicAuthRoute />} />
-        <Route path="/register" element={<PublicAuthRoute />} />
-        <Route path="/" element={<HomeRoute />} />
-        <Route
-          path="/editor/:id"
-          element={
-            <RequireAuth>
-              <EditorPage />
-            </RequireAuth>
-          }
-        />
-        {/* Öffentlich ohne Login spielbar */}
-        <Route path="/play/:id" element={<PlayerPage />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
-    </AuthProvider>
+    <I18nProvider>
+      <AuthProvider>
+        <Routes>
+          <Route path="/login" element={<PublicAuthRoute />} />
+          <Route path="/register" element={<PublicAuthRoute />} />
+          <Route path="/" element={<HomeRoute />} />
+          <Route
+            path="/editor/:id"
+            element={
+              <RequireAuth>
+                <EditorPage />
+              </RequireAuth>
+            }
+          />
+          {/* Öffentlich ohne Login spielbar */}
+          <Route path="/play/:id" element={<PlayerPage />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </AuthProvider>
+    </I18nProvider>
   );
 }

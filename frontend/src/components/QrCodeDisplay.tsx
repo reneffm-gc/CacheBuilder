@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
 import { Download, Printer } from 'lucide-react';
 import type { QrCodeDef } from '../engine/schema';
+import { useI18n } from '../i18n/I18nContext';
 
 interface QrCodeDisplayProps {
   qr: QrCodeDef;
@@ -9,6 +10,7 @@ interface QrCodeDisplayProps {
 }
 
 export function QrCodeDisplay({ qr, gameTitle }: QrCodeDisplayProps) {
+  const { locale, t } = useI18n();
   const [dataUrl, setDataUrl] = useState<string>('');
 
   useEffect(() => {
@@ -46,7 +48,7 @@ export function QrCodeDisplay({ qr, gameTitle }: QrCodeDisplayProps) {
     const safeCode = escapeHtml(qr.code);
     const safeDesc = escapeHtml(qr.description);
     win.document.write(`<!doctype html>
-<html lang="de">
+<html lang="${locale}">
 <head>
   <meta charset="utf-8" />
   <title>QR-Code: ${safeLabel}</title>
@@ -83,7 +85,7 @@ export function QrCodeDisplay({ qr, gameTitle }: QrCodeDisplayProps) {
         />
       ) : (
         <div className="flex h-44 w-44 items-center justify-center rounded-lg bg-slate-100 text-xs text-slate-500">
-          QR-Code wird erzeugt…
+          {t('qr.generating')}
         </div>
       )}
       <div className="text-center">
@@ -98,7 +100,7 @@ export function QrCodeDisplay({ qr, gameTitle }: QrCodeDisplayProps) {
           disabled={!dataUrl}
           className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
         >
-          <Download className="h-3.5 w-3.5" /> PNG
+          <Download className="h-3.5 w-3.5" /> {t('common.png')}
         </button>
         <button
           type="button"
@@ -106,7 +108,7 @@ export function QrCodeDisplay({ qr, gameTitle }: QrCodeDisplayProps) {
           disabled={!dataUrl}
           className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-700 disabled:opacity-50"
         >
-          <Printer className="h-3.5 w-3.5" /> Drucken
+          <Printer className="h-3.5 w-3.5" /> {t('common.print')}
         </button>
       </div>
     </div>

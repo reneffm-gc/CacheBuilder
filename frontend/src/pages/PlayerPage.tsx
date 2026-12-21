@@ -21,6 +21,7 @@ import {
   VolumeX,
   Wrench,
 } from 'lucide-react';
+import { LanguageSwitcher } from '../components/LanguageSwitcher';
 import { MapCanvas } from '../components/MapCanvas';
 import { formatTimerSeconds } from '../components/editor/TimersTab';
 import {
@@ -53,6 +54,7 @@ import {
   type GameDefinition,
   type LatLng,
 } from '../engine/schema';
+import { useI18n } from '../i18n/I18nContext';
 import { gameRepository } from '../storage/repository';
 import { clearRuntimeState, loadRuntimeState, saveRuntimeState } from '../storage/saveState';
 
@@ -62,18 +64,17 @@ const QR_READER_ID = 'cb-qr-reader';
 
 export function PlayerPage() {
   const { id } = useParams<{ id: string }>();
+  const { t } = useI18n();
   const [game, setGame] = useState<GameDefinition | null>(null);
   const [state, setState] = useState<RuntimeState | null>(null);
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState<PlayerTab>('map');
 
-  // GPS vs. Simulation & Audio
   const [simulateMode, setSimulateMode] = useState(false);
   const [gpsError, setGpsError] = useState<string | null>(null);
   const [gpsActive, setGpsActive] = useState(false);
   const [muted, setMuted] = useState(false);
 
-  // Dialoge & „Benutzen mit …“
   const [inputText, setInputText] = useState('');
   const [pendingTarget, setPendingTarget] = useState<{
     entityId: string;
@@ -81,14 +82,12 @@ export function PlayerPage() {
     command: CommandDef;
   } | null>(null);
 
-  // QR-Scanner
   const scannerRef = useRef<Html5Qrcode | null>(null);
   const [scanning, setScanning] = useState(false);
   const [manualCode, setManualCode] = useState('');
   const [qrStatus, setQrStatus] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
   const [copiedCoords, setCopiedCoords] = useState(false);
 
-  // Spiel laden & Auto-Save wiederherstellen
   useEffect(() => {
     if (!id) return;
     setLoading(true);
@@ -107,17 +106,15 @@ export function PlayerPage() {
     });
   }, [id]);
 
-  // Auto-Save bei jedem Zustandsschritt
   useEffect(() => {
     if (game && state) {
       saveRuntimeState(game.id, state);
     }
   }, [game, state]);
 
-  // Live-Timer-Tick (1 Sekunde)
   useEffect(() => {
     if (!game || !state || state.status === 'finished') return;
-    const hasRunning = game.timers.some((t) => state.timerStates[t.id]?.running);
+    const hasRunning = game.timers.some((tm) => state.timerStates[tm.id]?.running);
     if (!hasRunning) return;
     const timer = window.setInterval(() => {
       setState((prev) => (prev ? tickTimers(game, prev, 1) : prev));
@@ -125,7 +122,6 @@ export function PlayerPage() {
     return () => window.clearInterval(timer);
   }, [game, state?.timerStates, state?.status]);
 
-  // Audio-Queue abspielen
   useEffect(() => {
     if (!game || !state || state.audioQueue.length === 0) return;
     if (!muted) {
@@ -146,14 +142,13 @@ export function PlayerPage() {
     setState((prev) => (prev ? consumeAudioQueue(prev) : prev));
   }, [game, state?.audioQueue, muted]);
 
-  // Echtes Browser-GPS (nur wenn nicht im Simulationsmodus)
   useEffect(() => {
     if (!game || simulateMode) {
       setGpsActive(false);
       return;
     }
     if (!('geolocation' in navigator)) {
-      setGpsError('Dein Browser unterstützt kein GPS. Nutze den Simulationsmodus zum Testen.');
+      setGpsError(t('player.gpsUnsupported'));
       return;
     }
 
@@ -171,9 +166,9 @@ export function PlayerPage() {
       (err) => {
         setGpsActive(false);
         if (err.code === err.PERMISSION_DENIED) {
-          setGpsError('Standort-Zugriff verweigert. Aktiviere GPS oder nutze „GPS simulieren“.');
+          setGpsError(t('player.gpsDenied'));
         } else {
-          setGpsError('GPS-Signal derzeit nicht verfügbar.');
+          setGpsError(t('player.gpsUnavailable'));
         }
       },
       { enableHighAccuracy: true, maximumAge: 3000, timeout: 15000 }
@@ -182,7 +177,7 @@ export function PlayerPage() {
     return () => {
       navigator.geolocation.clearWatch(watchId);
     };
-  }, [game, simulateMode]);
+  }, [game, simulateMode, t]);
 
   const stopScanner = async () => {
     const instance = scannerRef.current;
@@ -213,11 +208,11 @@ export function PlayerPage() {
       if (!prev) return prev;
       const res = scanQrCode(game, prev, rawCode);
       if (res.matchedQr) {
-        setQrStatus({ kind: 'ok', text: `QR-Code „${res.matchedQr.label}“ erkannt!` });
+        setQrStatus({ kind: 'ok', text: t('player.qrMatched', { label: res.matchedQr.label }) });
       } else {
         setQrStatus({
           kind: 'err',
-          text: `Code „${rawCode.trim()}“ gehört nicht zu diesem Spiel.`,
+          text: t('player.qrUnknown', { code: rawCode.trim() }),
         });
       }
       return res.state;
@@ -245,10 +240,7 @@ export function PlayerPage() {
     } catch {
       setScanning(false);
       scannerRef.current = null;
-      setQrStatus({
-        kind: 'err',
-        text: 'Kamera konnte nicht gestartet werden (HTTPS & Berechtigung prüfen). Du kannst den Code unten manuell eingeben.',
-      });
+      setQrStatus({ kind: 'err', text: t('player.cameraError') });
     }
   };
 
@@ -263,7 +255,7 @@ export function PlayerPage() {
 
   const handleRestart = () => {
     if (!game) return;
-    if (!window.confirm('Spielstand wirklich zurücksetzen und neu starten?')) return;
+    if (!window.confirm(t('player.restartConfirm'))) return;
     clearRuntimeState(game.id);
     setState(startGame(game));
     setQrStatus(null);
@@ -286,7 +278,7 @@ export function PlayerPage() {
   if (loading) {
     return (
       <div className="min-h-full flex items-center justify-center bg-slate-50 text-sm text-slate-500">
-        Spiel wird geladen…
+        {t('common.gameLoading')}
       </div>
     );
   }
@@ -294,12 +286,12 @@ export function PlayerPage() {
   if (!game || !state) {
     return (
       <div className="min-h-full flex flex-col items-center justify-center bg-slate-50 p-6 text-center">
-        <p className="text-base font-semibold text-slate-800">Spiel nicht gefunden</p>
+        <p className="text-base font-semibold text-slate-800">{t('common.gameNotFound')}</p>
         <Link
           to="/"
           className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white"
         >
-          <ArrowLeft className="h-4 w-4" /> Zur Übersicht
+          <ArrowLeft className="h-4 w-4" /> {t('common.backToOverview')}
         </Link>
       </div>
     );
@@ -323,23 +315,22 @@ export function PlayerPage() {
   const insideZones = game.zones.filter((z) => state.insideZoneIds.includes(z.id));
   const inventoryItems = getInventoryItems(game, state);
   const usableTargets = getUsableTargetItems(game, state);
-  const runningTimers = game.timers.filter((t) => state.timerStates[t.id]?.running);
-  const activeTasks = game.tasks.filter((t) => (state.taskStates[t.id] ?? t.status) === 'active');
+  const runningTimers = game.timers.filter((tm) => state.timerStates[tm.id]?.running);
+  const activeTasks = game.tasks.filter((tk) => (state.taskStates[tk.id] ?? tk.status) === 'active');
   const completedTasks = game.tasks.filter(
-    (t) => (state.taskStates[t.id] ?? t.status) === 'completed'
+    (tk) => (state.taskStates[tk.id] ?? tk.status) === 'completed'
   );
-  const failedTasks = game.tasks.filter((t) => (state.taskStates[t.id] ?? t.status) === 'failed');
+  const failedTasks = game.tasks.filter((tk) => (state.taskStates[tk.id] ?? tk.status) === 'failed');
 
   return (
     <div className="min-h-full flex flex-col bg-slate-50 pb-20">
-      {/* Kompakte mobile Kopfzeile */}
       <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
         <div className="mx-auto flex max-w-2xl items-center justify-between gap-2 px-3 py-2.5">
           <div className="flex items-center gap-2 min-w-0">
             <Link
               to="/"
               className="rounded-lg p-1.5 text-slate-600 hover:bg-slate-100 shrink-0"
-              title="Zur Übersicht"
+              title={t('common.backToOverview')}
             >
               <ArrowLeft className="h-5 w-5" />
             </Link>
@@ -347,29 +338,30 @@ export function PlayerPage() {
               <h1 className="truncate text-sm font-bold text-slate-900">{game.meta.title}</h1>
               <p className="text-[11px] text-slate-500">
                 {simulateMode
-                  ? 'Testmodus (GPS simuliert)'
+                  ? t('player.simModeStatus')
                   : gpsActive
-                  ? 'GPS aktiv'
-                  : 'Warte auf GPS…'}
+                  ? t('player.gpsActive')
+                  : t('player.gpsWaiting')}
               </p>
             </div>
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
+            <LanguageSwitcher compact />
             <button
               type="button"
               onClick={() => setSimulateMode((m) => !m)}
-              className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+              className={`rounded-lg px-2 py-1.5 text-[11px] font-semibold transition-colors ${
                 simulateMode
                   ? 'bg-blue-600 text-white'
                   : 'border border-slate-300 bg-white text-slate-700'
               }`}
             >
-              {simulateMode ? 'Simulation' : 'GPS sim.'}
+              {simulateMode ? t('player.simButtonOn') : t('player.simButtonOff')}
             </button>
             <button
               type="button"
               onClick={() => setMuted((m) => !m)}
-              title={muted ? 'Ton einschalten' : 'Stummschalten'}
+              title={muted ? t('common.unmute') : t('common.mute')}
               className="rounded-lg border border-slate-300 bg-white p-1.5 text-slate-600 hover:bg-slate-100"
             >
               {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
@@ -377,7 +369,7 @@ export function PlayerPage() {
             <button
               type="button"
               onClick={handleRestart}
-              title="Spiel neu starten"
+              title={t('player.restartTooltip')}
               className="rounded-lg border border-slate-300 bg-white p-1.5 text-slate-600 hover:bg-slate-100"
             >
               <RotateCcw className="h-4 w-4" />
@@ -385,19 +377,18 @@ export function PlayerPage() {
           </div>
         </div>
 
-        {/* Live-Timer-Leiste */}
         {runningTimers.length > 0 && (
           <div className="border-t border-slate-100 bg-amber-50 px-3 py-1.5">
             <div className="mx-auto flex max-w-2xl flex-wrap gap-2">
-              {runningTimers.map((t) => (
+              {runningTimers.map((tm) => (
                 <div
-                  key={t.id}
+                  key={tm.id}
                   className="inline-flex items-center gap-1.5 rounded-full bg-white border border-amber-200 px-2.5 py-0.5 text-xs font-semibold text-amber-900 shadow-xs"
                 >
                   <Clock className="h-3.5 w-3.5 text-amber-600" />
-                  <span>{t.name}:</span>
+                  <span>{tm.name}:</span>
                   <span className="font-mono">
-                    {formatTimerSeconds(state.timerStates[t.id]?.remainingSeconds ?? 0)}
+                    {formatTimerSeconds(state.timerStates[tm.id]?.remainingSeconds ?? 0)}
                   </span>
                 </div>
               ))}
@@ -407,11 +398,10 @@ export function PlayerPage() {
       </header>
 
       <main className="mx-auto w-full max-w-2xl flex-1 p-3 space-y-3">
-        {/* Abschluss-Banner */}
         {state.status === 'finished' && state.finishInfo && (
           <div className="rounded-2xl border border-emerald-300 bg-gradient-to-br from-emerald-600 to-teal-600 p-5 text-white shadow-md">
             <div className="flex items-center gap-2 text-emerald-100 text-xs font-semibold uppercase tracking-wider">
-              <Trophy className="h-4 w-4" /> Mission erfüllt
+              <Trophy className="h-4 w-4" /> {t('player.missionComplete')}
             </div>
             <h2 className="mt-1 text-xl font-bold">{state.finishInfo.title}</h2>
             <p className="mt-1 text-sm text-emerald-50">{state.finishInfo.message}</p>
@@ -427,11 +417,11 @@ export function PlayerPage() {
                 >
                   {copiedCoords ? (
                     <>
-                      <Check className="h-3.5 w-3.5" /> Kopiert
+                      <Check className="h-3.5 w-3.5" /> {t('common.copied')}
                     </>
                   ) : (
                     <>
-                      <Copy className="h-3.5 w-3.5" /> Kopieren
+                      <Copy className="h-3.5 w-3.5" /> {t('common.copy')}
                     </>
                   )}
                 </button>
@@ -446,12 +436,11 @@ export function PlayerPage() {
           </div>
         )}
 
-        {/* TAB: KARTE & RADAR */}
         {tab === 'map' && (
           <div className="space-y-3">
             {simulateMode && (
               <div className="rounded-xl border border-blue-200 bg-blue-50 px-3.5 py-2 text-xs text-blue-800">
-                Tippe auf die Karte, um deine simulierte Position dorthin zu bewegen.
+                {t('player.simMapHint')}
               </div>
             )}
             <MapCanvas
@@ -473,17 +462,17 @@ export function PlayerPage() {
 
             {state.playerPosition && (
               <div className="text-center font-mono text-[11px] text-slate-500">
-                Position: {formatCoords(state.playerPosition)}
+                {t('player.position')} {formatCoords(state.playerPosition)}
               </div>
             )}
 
             <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm space-y-2.5">
               <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
                 <Compass className="h-4 w-4 text-emerald-600" />
-                Radar &amp; sichtbare Zonen
+                {t('player.radarTitle')}
               </div>
               {visibleZones.length === 0 ? (
-                <p className="text-xs text-slate-500">Aktuell sind keine Zonen sichtbar.</p>
+                <p className="text-xs text-slate-500">{t('player.noVisibleZones')}</p>
               ) : (
                 visibleZones.map((zone) => {
                   const inside = state.insideZoneIds.includes(zone.id);
@@ -495,9 +484,7 @@ export function PlayerPage() {
                     <div
                       key={zone.id}
                       className={`flex items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 ${
-                        inside
-                          ? 'border-emerald-300 bg-emerald-50'
-                          : 'border-slate-100 bg-slate-50'
+                        inside ? 'border-emerald-300 bg-emerald-50' : 'border-slate-100 bg-slate-50'
                       }`}
                     >
                       <div className="min-w-0">
@@ -511,7 +498,7 @@ export function PlayerPage() {
                       <div className="shrink-0 text-right">
                         {inside ? (
                           <span className="rounded-full bg-emerald-600 px-2.5 py-1 text-xs font-bold text-white">
-                            Vor Ort
+                            {t('player.onSite')}
                           </span>
                         ) : dist !== null && deg !== null && dir ? (
                           <div className="flex items-center gap-1.5 text-sm font-bold text-slate-800">
@@ -534,12 +521,11 @@ export function PlayerPage() {
           </div>
         )}
 
-        {/* TAB: HIER (Zonen, Charaktere & Gegenstände vor Ort) */}
         {tab === 'here' && (
           <div className="space-y-3">
             {insideZones.length === 0 ? (
               <section className="rounded-2xl border border-slate-200 bg-white p-6 text-center text-sm text-slate-500 shadow-sm">
-                Du befindest dich derzeit in keiner aktiven Zone. Folge dem Radar auf der Karte!
+                {t('player.notInZone')}
               </section>
             ) : (
               insideZones.map((zone) => {
@@ -563,7 +549,7 @@ export function PlayerPage() {
                     {chars.length > 0 && (
                       <div className="space-y-2 pt-2 border-t border-slate-100">
                         <h3 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-slate-500">
-                          <User className="h-3.5 w-3.5 text-blue-600" /> Personen hier
+                          <User className="h-3.5 w-3.5 text-blue-600" /> {t('player.peopleHere')}
                         </h3>
                         {chars.map((ch) => {
                           const imgUrl = getMediaUrl(ch.mediaId);
@@ -612,7 +598,7 @@ export function PlayerPage() {
                     {items.length > 0 && (
                       <div className="space-y-2 pt-2 border-t border-slate-100">
                         <h3 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-slate-500">
-                          <Wrench className="h-3.5 w-3.5 text-amber-600" /> Gegenstände hier
+                          <Wrench className="h-3.5 w-3.5 text-amber-600" /> {t('player.itemsHere')}
                         </h3>
                         {items.map((it) => {
                           const imgUrl = getMediaUrl(it.mediaId);
@@ -664,16 +650,15 @@ export function PlayerPage() {
           </div>
         )}
 
-        {/* TAB: INVENTAR */}
         {tab === 'inventory' && (
           <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm space-y-3">
             <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
               <Backpack className="h-4 w-4 text-emerald-600" />
-              Dein Inventar ({inventoryItems.length})
+              {t('player.inventoryTitle', { count: inventoryItems.length })}
             </h2>
             {inventoryItems.length === 0 ? (
               <div className="rounded-xl bg-slate-50 p-6 text-center text-sm text-slate-500">
-                Dein Rucksack ist noch leer. Sammle unterwegs Gegenstände ein!
+                {t('player.inventoryEmpty')}
               </div>
             ) : (
               inventoryItems.map((it) => {
@@ -719,24 +704,23 @@ export function PlayerPage() {
           </section>
         )}
 
-        {/* TAB: AUFGABEN */}
         {tab === 'tasks' && (
           <div className="space-y-3">
             <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm space-y-2.5">
               <h2 className="text-sm font-bold text-slate-900">
-                Offene Aufgaben ({activeTasks.length})
+                {t('player.openTasks', { count: activeTasks.length })}
               </h2>
               {activeTasks.length === 0 ? (
-                <p className="text-xs text-slate-500">Keine offenen Aufgaben.</p>
+                <p className="text-xs text-slate-500">{t('player.noOpenTasks')}</p>
               ) : (
-                activeTasks.map((t) => (
+                activeTasks.map((tk) => (
                   <div
-                    key={t.id}
+                    key={tk.id}
                     className="rounded-xl border border-blue-200 bg-blue-50/60 p-3.5"
                   >
-                    <div className="text-sm font-bold text-slate-900">{t.title}</div>
-                    {t.description && (
-                      <p className="mt-1 text-xs text-slate-700">{t.description}</p>
+                    <div className="text-sm font-bold text-slate-900">{tk.title}</div>
+                    {tk.description && (
+                      <p className="mt-1 text-xs text-slate-700">{tk.description}</p>
                     )}
                   </div>
                 ))
@@ -746,15 +730,15 @@ export function PlayerPage() {
             {completedTasks.length > 0 && (
               <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm space-y-2">
                 <h2 className="text-sm font-bold text-slate-900">
-                  Erledigt ({completedTasks.length})
+                  {t('player.completedTasks', { count: completedTasks.length })}
                 </h2>
-                {completedTasks.map((t) => (
+                {completedTasks.map((tk) => (
                   <div
-                    key={t.id}
+                    key={tk.id}
                     className="flex items-center gap-2 rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-800 line-through"
                   >
                     <Check className="h-4 w-4 shrink-0" />
-                    {t.title}
+                    {tk.title}
                   </div>
                 ))}
               </section>
@@ -763,11 +747,11 @@ export function PlayerPage() {
             {failedTasks.length > 0 && (
               <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm space-y-2">
                 <h2 className="text-sm font-bold text-red-700">
-                  Fehlgeschlagen ({failedTasks.length})
+                  {t('player.failedTasks', { count: failedTasks.length })}
                 </h2>
-                {failedTasks.map((t) => (
-                  <div key={t.id} className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">
-                    {t.title}
+                {failedTasks.map((tk) => (
+                  <div key={tk.id} className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">
+                    {tk.title}
                   </div>
                 ))}
               </section>
@@ -775,11 +759,10 @@ export function PlayerPage() {
           </div>
         )}
 
-        {/* TAB: QR-SCANNER */}
         {tab === 'qr' && (
           <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm space-y-4">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="text-base font-bold text-slate-900">QR-Code scannen</h2>
+              <h2 className="text-base font-bold text-slate-900">{t('player.qrScanTitle')}</h2>
               <button
                 type="button"
                 onClick={scanning ? () => void stopScanner() : () => void startScanner()}
@@ -789,11 +772,11 @@ export function PlayerPage() {
               >
                 {scanning ? (
                   <>
-                    <CameraOff className="h-4 w-4" /> Kamera stoppen
+                    <CameraOff className="h-4 w-4" /> {t('player.cameraStop')}
                   </>
                 ) : (
                   <>
-                    <Camera className="h-4 w-4" /> Kamera starten
+                    <Camera className="h-4 w-4" /> {t('player.cameraStart')}
                   </>
                 )}
               </button>
@@ -826,12 +809,12 @@ export function PlayerPage() {
               className="space-y-2 border-t border-slate-100 pt-4"
             >
               <label className="block text-xs font-semibold text-slate-600">
-                Code manuell eingeben (Fallback ohne Kamera)
+                {t('player.manualCodeLabel')}
               </label>
               <div className="flex gap-2">
                 <input
                   type="text"
-                  placeholder="z. B. EICHE-42"
+                  placeholder={t('player.manualCodePlaceholder')}
                   value={manualCode}
                   onChange={(e) => setManualCode(e.target.value)}
                   className="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-sm font-mono uppercase"
@@ -840,7 +823,7 @@ export function PlayerPage() {
                   type="submit"
                   className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800"
                 >
-                  Prüfen
+                  {t('player.check')}
                 </button>
               </div>
             </form>
@@ -848,7 +831,6 @@ export function PlayerPage() {
         )}
       </main>
 
-      {/* „Benutzen mit …“-Modal */}
       {pendingTarget && (
         <div className="fixed inset-0 z-[1100] flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs">
           <div className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-xl space-y-3">
@@ -856,7 +838,7 @@ export function PlayerPage() {
               {pendingTarget.entityName}
             </div>
             <h2 className="text-base font-bold text-slate-900">
-              „{pendingTarget.command.label}“ mit welchem Gegenstand?
+              {t('player.useWithTitle', { cmd: pendingTarget.command.label })}
             </h2>
             <div className="space-y-2 max-h-60 overflow-y-auto">
               {usableTargets
@@ -880,9 +862,7 @@ export function PlayerPage() {
                   </button>
                 ))}
               {usableTargets.filter((it) => it.id !== pendingTarget.entityId).length === 0 && (
-                <p className="text-xs text-slate-500">
-                  Keine weiteren Gegenstände im Inventar oder an diesem Ort.
-                </p>
+                <p className="text-xs text-slate-500">{t('player.noTargetsHere')}</p>
               )}
             </div>
             <button
@@ -890,13 +870,12 @@ export function PlayerPage() {
               onClick={() => setPendingTarget(null)}
               className="w-full rounded-xl border border-slate-300 py-2 text-sm font-semibold text-slate-700"
             >
-              Abbrechen
+              {t('common.cancel')}
             </button>
           </div>
         </div>
       )}
 
-      {/* Interaktives Frage-/Eingabe-Modal */}
       {!currentMessage && currentInput && (
         <div className="fixed inset-0 z-[1100] flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs">
           <div className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-xl space-y-3">
@@ -946,14 +925,14 @@ export function PlayerPage() {
                   autoFocus
                   value={inputText}
                   onChange={(e) => setInputText(e.target.value)}
-                  placeholder="Deine Antwort…"
+                  placeholder={t('player.answerPlaceholder')}
                   className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
                 />
                 <button
                   type="submit"
                   className="w-full rounded-xl bg-violet-600 py-2.5 text-sm font-semibold text-white hover:bg-violet-700"
                 >
-                  Antwort senden
+                  {t('player.sendAnswer')}
                 </button>
               </form>
             )}
@@ -962,18 +941,17 @@ export function PlayerPage() {
               onClick={() => setState((prev) => (prev ? dismissCurrentInput(prev) : prev))}
               className="w-full rounded-xl border border-slate-200 py-2 text-xs font-medium text-slate-500"
             >
-              Schließen
+              {t('common.close')}
             </button>
           </div>
         </div>
       )}
 
-      {/* Nachrichten-Modal mit Bild */}
       {currentMessage && (
         <div className="fixed inset-0 z-[1100] flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs">
           <div className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-xl space-y-3">
             <div className="text-xs font-semibold uppercase tracking-wide text-emerald-600">
-              Nachricht
+              {t('player.messageLabel')}
               {state.messageQueue.length > 1 ? ` (1/${state.messageQueue.length})` : ''}
             </div>
             {currentMessageImg && (
@@ -990,22 +968,31 @@ export function PlayerPage() {
               onClick={() => setState((prev) => (prev ? dismissCurrentMessage(prev) : prev))}
               className="w-full rounded-xl bg-emerald-600 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700"
             >
-              Weiter
+              {t('common.continue')}
             </button>
           </div>
         </div>
       )}
 
-      {/* Feste untere 5-Tab-Leiste */}
       <nav className="fixed bottom-0 inset-x-0 z-40 border-t border-slate-200 bg-white/95 backdrop-blur">
         <div className="mx-auto grid max-w-2xl grid-cols-5">
           {(
             [
-              { id: 'map', label: 'Karte', icon: MapPin },
-              { id: 'here', label: 'Hier', icon: Compass, badge: insideZones.length },
-              { id: 'inventory', label: 'Inventar', icon: Backpack, badge: inventoryItems.length },
-              { id: 'tasks', label: 'Aufgaben', icon: CheckSquare, badge: activeTasks.length },
-              { id: 'qr', label: 'QR-Scan', icon: QrCode },
+              { id: 'map', label: t('player.navMap'), icon: MapPin },
+              { id: 'here', label: t('player.navHere'), icon: Compass, badge: insideZones.length },
+              {
+                id: 'inventory',
+                label: t('player.navInventory'),
+                icon: Backpack,
+                badge: inventoryItems.length,
+              },
+              {
+                id: 'tasks',
+                label: t('player.navTasks'),
+                icon: CheckSquare,
+                badge: activeTasks.length,
+              },
+              { id: 'qr', label: t('player.navQr'), icon: QrCode },
             ] as Array<{ id: PlayerTab; label: string; icon: typeof MapPin; badge?: number }>
           ).map((item) => {
             const Icon = item.icon;

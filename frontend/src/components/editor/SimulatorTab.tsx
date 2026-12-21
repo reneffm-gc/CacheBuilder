@@ -36,20 +36,15 @@ import {
   type RuntimeState,
 } from '../../engine/runtime';
 import type { CommandDef, GameDefinition, TaskStatus } from '../../engine/schema';
+import { useI18n } from '../../i18n/I18nContext';
 import { formatTimerSeconds } from './TimersTab';
 
 interface SimulatorTabProps {
   game: GameDefinition;
 }
 
-const TASK_STATUS_LABELS: Record<TaskStatus, string> = {
-  inactive: 'Inaktiv',
-  active: 'Aktiv',
-  completed: 'Erledigt',
-  failed: 'Fehlgeschlagen',
-};
-
 export function SimulatorTab({ game }: SimulatorTabProps) {
+  const { t } = useI18n();
   const [simState, setSimState] = useState<RuntimeState>(() => startGame(game));
   const [qrFeedback, setQrFeedback] = useState<string | null>(null);
   const [inputText, setInputText] = useState('');
@@ -60,9 +55,15 @@ export function SimulatorTab({ game }: SimulatorTabProps) {
     command: CommandDef;
   } | null>(null);
 
-  // Live-Timer-Tick (1 s)
+  const taskStatusLabels: Record<TaskStatus, string> = {
+    inactive: t('taskStatus.inactive'),
+    active: t('taskStatus.active'),
+    completed: t('taskStatus.completed'),
+    failed: t('taskStatus.failed'),
+  };
+
   useEffect(() => {
-    const hasRunningTimer = game.timers.some((t) => simState.timerStates[t.id]?.running);
+    const hasRunningTimer = game.timers.some((tm) => simState.timerStates[tm.id]?.running);
     if (!hasRunningTimer || simState.status === 'finished') {
       return;
     }
@@ -72,7 +73,6 @@ export function SimulatorTab({ game }: SimulatorTabProps) {
     return () => window.clearInterval(interval);
   }, [game, simState.timerStates, simState.status]);
 
-  // Audio-Queue abspielen
   useEffect(() => {
     if (simState.audioQueue.length === 0) return;
     if (!muted) {
@@ -123,20 +123,20 @@ export function SimulatorTab({ game }: SimulatorTabProps) {
 
   const inventoryItems = getInventoryItems(game, simState);
   const usableTargets = getUsableTargetItems(game, simState);
-  const runningTimers = game.timers.filter((t) => simState.timerStates[t.id]?.running);
+  const runningTimers = game.timers.filter((tm) => simState.timerStates[tm.id]?.running);
 
   return (
     <div className="grid gap-6 lg:grid-cols-12">
       <div className="space-y-3 lg:col-span-7">
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-blue-200 bg-blue-50 px-4 py-2.5 text-sm text-blue-900">
           <span>
-            <strong>GPS-Simulator:</strong> Klicke auf die Karte, um deine Position zu bewegen.
+            <strong>{t('sim.bannerTitle')}</strong> {t('sim.bannerHint')}
           </span>
           <div className="flex items-center gap-1.5">
             <button
               type="button"
               onClick={() => setMuted((m) => !m)}
-              title={muted ? 'Audio einschalten' : 'Stummschalten'}
+              title={muted ? t('common.unmute') : t('common.mute')}
               className="rounded-lg bg-white p-1.5 text-blue-700 border border-blue-200 hover:bg-blue-100"
             >
               {muted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
@@ -146,7 +146,7 @@ export function SimulatorTab({ game }: SimulatorTabProps) {
               onClick={handleRestart}
               className="inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-xs font-semibold text-blue-700 border border-blue-200 hover:bg-blue-100"
             >
-              <RotateCcw className="h-3.5 w-3.5" /> Neu starten
+              <RotateCcw className="h-3.5 w-3.5" /> {t('common.restart')}
             </button>
           </div>
         </div>
@@ -164,7 +164,7 @@ export function SimulatorTab({ game }: SimulatorTabProps) {
 
         {simState.playerPosition && (
           <div className="text-xs text-slate-500 font-mono">
-            Aktuelle Position: {formatCoords(simState.playerPosition)}
+            {t('sim.currentPos')} {formatCoords(simState.playerPosition)}
           </div>
         )}
       </div>
@@ -173,7 +173,7 @@ export function SimulatorTab({ game }: SimulatorTabProps) {
         {simState.status === 'finished' && simState.finishInfo && (
           <div className="rounded-2xl border border-emerald-300 bg-emerald-50 p-4 text-emerald-900 shadow-sm">
             <p className="text-xs font-semibold uppercase tracking-wide text-emerald-700">
-              Spiel abgeschlossen
+              {t('sim.finishedTitle')}
             </p>
             <h3 className="mt-1 text-lg font-bold">{simState.finishInfo.title}</h3>
             <p className="mt-1 text-sm">{simState.finishInfo.message}</p>
@@ -185,11 +185,10 @@ export function SimulatorTab({ game }: SimulatorTabProps) {
           </div>
         )}
 
-        {/* Aktive Nachricht */}
         {currentMessage && (
           <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4 shadow-sm space-y-2">
             <div className="text-xs font-semibold uppercase tracking-wide text-amber-700">
-              Nachricht ({simState.messageQueue.length} offen)
+              {t('sim.messageTitle', { count: simState.messageQueue.length })}
             </div>
             {currentMessageMedia && currentMessageMedia.kind === 'image' && (
               <img
@@ -205,16 +204,15 @@ export function SimulatorTab({ game }: SimulatorTabProps) {
               onClick={() => setSimState((s) => dismissCurrentMessage(s))}
               className="rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-amber-700"
             >
-              Verstanden
+              {t('common.understood')}
             </button>
           </div>
         )}
 
-        {/* Aktiver Eingabe-Dialog */}
         {currentInput && (
           <div className="rounded-2xl border border-violet-300 bg-violet-50 p-4 shadow-sm space-y-3">
             <div className="text-xs font-semibold uppercase tracking-wide text-violet-700">
-              Dialog: {currentInput.name}
+              {t('sim.dialogLabel', { name: currentInput.name })}
             </div>
             {currentInputMedia && currentInputMedia.kind === 'image' && (
               <img
@@ -252,14 +250,14 @@ export function SimulatorTab({ game }: SimulatorTabProps) {
                   type="text"
                   value={inputText}
                   onChange={(e) => setInputText(e.target.value)}
-                  placeholder="Antwort eingeben…"
+                  placeholder={t('sim.answerPlaceholder')}
                   className="flex-1 rounded-lg border border-violet-300 bg-white px-2.5 py-1.5 text-xs"
                 />
                 <button
                   type="submit"
                   className="rounded-lg bg-violet-600 px-3 py-1.5 text-xs font-semibold text-white"
                 >
-                  Senden
+                  {t('sim.send')}
                 </button>
               </form>
             )}
@@ -268,16 +266,18 @@ export function SimulatorTab({ game }: SimulatorTabProps) {
               onClick={() => setSimState((s) => dismissCurrentInput(s))}
               className="text-xs text-violet-700 hover:underline"
             >
-              Schließen
+              {t('common.close')}
             </button>
           </div>
         )}
 
-        {/* „Benutzen mit …“-Auswahl */}
         {pendingTarget && (
           <div className="rounded-2xl border border-emerald-300 bg-emerald-50 p-4 shadow-sm space-y-2">
             <div className="text-xs font-bold text-emerald-800">
-              {pendingTarget.entityName}: „{pendingTarget.command.label}“ mit welchem Gegenstand?
+              {t('sim.useWithPrompt', {
+                entity: pendingTarget.entityName,
+                cmd: pendingTarget.command.label,
+              })}
             </div>
             <div className="flex flex-wrap gap-2">
               {usableTargets
@@ -299,7 +299,7 @@ export function SimulatorTab({ game }: SimulatorTabProps) {
                   </button>
                 ))}
               {usableTargets.filter((it) => it.id !== pendingTarget.entityId).length === 0 && (
-                <span className="text-xs text-slate-600">Keine weiteren Gegenstände in Reichweite.</span>
+                <span className="text-xs text-slate-600">{t('sim.noTargets')}</span>
               )}
             </div>
             <button
@@ -307,17 +307,16 @@ export function SimulatorTab({ game }: SimulatorTabProps) {
               onClick={() => setPendingTarget(null)}
               className="text-xs text-slate-600 hover:underline"
             >
-              Abbrechen
+              {t('common.cancel')}
             </button>
           </div>
         )}
 
-        {/* Laufende Timer */}
         {game.timers.length > 0 && (
           <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm space-y-2">
             <div className="flex items-center justify-between gap-2">
               <h3 className="flex items-center gap-1.5 text-sm font-bold text-slate-900">
-                <Clock className="h-4 w-4 text-emerald-600" /> Timer
+                <Clock className="h-4 w-4 text-emerald-600" /> {t('common.timer')}
               </h3>
               {runningTimers.length > 0 && (
                 <div className="flex gap-1">
@@ -338,21 +337,21 @@ export function SimulatorTab({ game }: SimulatorTabProps) {
                 </div>
               )}
             </div>
-            {game.timers.map((t) => {
-              const st = simState.timerStates[t.id];
+            {game.timers.map((tm) => {
+              const st = simState.timerStates[tm.id];
               return (
                 <div
-                  key={t.id}
+                  key={tm.id}
                   className="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-1.5 text-xs"
                 >
-                  <span className="font-medium text-slate-800">{t.name}</span>
+                  <span className="font-medium text-slate-800">{tm.name}</span>
                   <span
                     className={`font-mono font-bold ${
                       st?.running ? 'text-emerald-700' : 'text-slate-400'
                     }`}
                   >
-                    {formatTimerSeconds(st?.remainingSeconds ?? t.durationSeconds)}
-                    {st?.running ? ' (läuft)' : ''}
+                    {formatTimerSeconds(st?.remainingSeconds ?? tm.durationSeconds)}
+                    {st?.running ? t('timers.runningSuffix') : ''}
                   </span>
                 </div>
               );
@@ -360,13 +359,12 @@ export function SimulatorTab({ game }: SimulatorTabProps) {
           </div>
         )}
 
-        {/* Hier: Charaktere & Gegenstände */}
         <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm space-y-2.5">
           <h3 className="flex items-center gap-1.5 text-sm font-bold text-slate-900">
-            <User className="h-4 w-4 text-blue-600" /> Hier (Charaktere &amp; Objekte)
+            <User className="h-4 w-4 text-blue-600" /> {t('sim.hereTitle')}
           </h3>
           {simState.insideZoneIds.length === 0 ? (
-            <p className="text-xs text-slate-500">Klicke auf der Karte in eine aktive Zone.</p>
+            <p className="text-xs text-slate-500">{t('sim.clickActiveZone')}</p>
           ) : (
             simState.insideZoneIds.map((zoneId) => {
               const zone = game.zones.find((z) => z.id === zoneId);
@@ -375,7 +373,7 @@ export function SimulatorTab({ game }: SimulatorTabProps) {
               if (chars.length === 0 && items.length === 0) {
                 return (
                   <p key={zoneId} className="text-xs text-slate-500">
-                    In „{zone?.name}“ gibt es keine sichtbaren Charaktere oder Gegenstände.
+                    {t('sim.zoneEmpty', { name: zone?.name ?? '' })}
                   </p>
                 );
               }
@@ -434,13 +432,13 @@ export function SimulatorTab({ game }: SimulatorTabProps) {
           )}
         </div>
 
-        {/* Inventar */}
         <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm space-y-2">
           <h3 className="flex items-center gap-1.5 text-sm font-bold text-slate-900">
-            <Backpack className="h-4 w-4 text-emerald-600" /> Inventar ({inventoryItems.length})
+            <Backpack className="h-4 w-4 text-emerald-600" />{' '}
+            {t('sim.inventoryTitle', { count: inventoryItems.length })}
           </h3>
           {inventoryItems.length === 0 ? (
-            <p className="text-xs text-slate-500">Inventar ist leer.</p>
+            <p className="text-xs text-slate-500">{t('sim.inventoryEmpty')}</p>
           ) : (
             inventoryItems.map((it) => (
               <div
@@ -467,11 +465,10 @@ export function SimulatorTab({ game }: SimulatorTabProps) {
           )}
         </div>
 
-        {/* QR-Codes */}
         <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm space-y-2">
-          <h3 className="text-sm font-bold text-slate-900">QR-Codes simulieren</h3>
+          <h3 className="text-sm font-bold text-slate-900">{t('sim.qrTitle')}</h3>
           {game.qrCodes.length === 0 ? (
-            <p className="text-xs text-slate-500">Keine QR-Codes im Spiel definiert.</p>
+            <p className="text-xs text-slate-500">{t('sim.qrEmpty')}</p>
           ) : (
             <div className="flex flex-wrap gap-2">
               {game.qrCodes.map((qr) => (
@@ -483,8 +480,11 @@ export function SimulatorTab({ game }: SimulatorTabProps) {
                       const result = scanQrCode(game, s, qr.code);
                       setQrFeedback(
                         result.matchedQr
-                          ? `QR „${result.matchedQr.label}“ erkannt (${result.rulesTriggered} Regel/n).`
-                          : 'Nicht erkannt.'
+                          ? t('sim.qrMatched', {
+                              label: result.matchedQr.label,
+                              count: result.rulesTriggered,
+                            })
+                          : t('sim.qrNotMatched')
                       );
                       return result.state;
                     });
@@ -500,9 +500,8 @@ export function SimulatorTab({ game }: SimulatorTabProps) {
           {qrFeedback && <p className="text-xs text-emerald-700">{qrFeedback}</p>}
         </div>
 
-        {/* Sichtbare Zonen */}
         <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm space-y-2">
-          <h3 className="text-sm font-bold text-slate-900">Sichtbare Zonen</h3>
+          <h3 className="text-sm font-bold text-slate-900">{t('sim.visibleZones')}</h3>
           {game.zones
             .filter((z) => simState.zoneStates[z.id]?.visible ?? z.visible)
             .map((zone) => {
@@ -520,7 +519,7 @@ export function SimulatorTab({ game }: SimulatorTabProps) {
                   <span className="font-medium text-slate-800">{zone.name}</span>
                   <span className={inside ? 'font-bold text-emerald-600' : 'text-slate-600'}>
                     {inside
-                      ? 'Innerhalb'
+                      ? t('sim.inside')
                       : dist !== null && dir
                       ? `${formatDistance(dist)} · ${dir}`
                       : '—'}
@@ -530,11 +529,10 @@ export function SimulatorTab({ game }: SimulatorTabProps) {
             })}
         </div>
 
-        {/* Aufgaben */}
         <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm space-y-2">
-          <h3 className="text-sm font-bold text-slate-900">Aufgaben</h3>
+          <h3 className="text-sm font-bold text-slate-900">{t('sim.tasksTitle')}</h3>
           {game.tasks.length === 0 ? (
-            <p className="text-xs text-slate-500">Keine Aufgaben.</p>
+            <p className="text-xs text-slate-500">{t('sim.tasksEmpty')}</p>
           ) : (
             game.tasks.map((task) => {
               const st = simState.taskStates[task.id] ?? task.status;
@@ -563,7 +561,7 @@ export function SimulatorTab({ game }: SimulatorTabProps) {
                         : 'bg-slate-200 text-slate-600'
                     }`}
                   >
-                    {TASK_STATUS_LABELS[st]}
+                    {taskStatusLabels[st]}
                   </span>
                 </div>
               );
@@ -571,10 +569,9 @@ export function SimulatorTab({ game }: SimulatorTabProps) {
           )}
         </div>
 
-        {/* Variablen */}
         {game.variables.length > 0 && (
           <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm space-y-1.5">
-            <h3 className="text-sm font-bold text-slate-900">Variablen</h3>
+            <h3 className="text-sm font-bold text-slate-900">{t('sim.varsTitle')}</h3>
             {game.variables.map((v) => (
               <div
                 key={v.id}
@@ -587,9 +584,8 @@ export function SimulatorTab({ game }: SimulatorTabProps) {
           </div>
         )}
 
-        {/* Ereignis-Protokoll */}
         <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm space-y-1.5">
-          <h3 className="text-sm font-bold text-slate-900">Ereignis-Protokoll</h3>
+          <h3 className="text-sm font-bold text-slate-900">{t('sim.logTitle')}</h3>
           <div className="max-h-40 overflow-y-auto space-y-1 text-[11px] font-mono text-slate-600">
             {[...simState.eventLog].reverse().map((entry) => (
               <div key={entry.id} className="border-b border-slate-100 pb-1">
