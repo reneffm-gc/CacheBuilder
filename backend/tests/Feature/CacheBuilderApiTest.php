@@ -84,6 +84,7 @@ class CacheBuilderApiTest extends TestCase
             ->assertJsonPath('meta.title', 'Waldrunde');
 
         // Zweiter Nutzer darf fremdes Spiel weder lesen noch löschen (403)
+        $this->app['auth']->forgetGuards();
         $otherRegister = $this->postJson('/api/auth/register', [
             'name' => 'Gast',
             'email' => 'gast@cachebuilder.de',
@@ -101,6 +102,7 @@ class CacheBuilderApiTest extends TestCase
             ->assertForbidden();
 
         // Owner darf löschen
+        $this->app['auth']->forgetGuards();
         $this->withHeader('Authorization', "Bearer {$token}")
             ->deleteJson('/api/games/game_test_001')
             ->assertNoContent();
