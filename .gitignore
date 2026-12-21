@@ -1,0 +1,30 @@
+# Node / Frontend
+node_modules/
+frontend/dist/
+frontend/.vite/
+*.local
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Environment
+.env
+.env.*
+!.env.example
+
+# Laravel / PHP / SQLite (Backend)
+backend/vendor/
+backend/storage/*.key
+backend/storage/logs/*
+backend/bootstrap/cache/*
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+
+# OS / Editors
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.idea/

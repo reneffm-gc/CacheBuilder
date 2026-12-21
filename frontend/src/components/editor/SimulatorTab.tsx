@@ -1,0 +1,604 @@
+import { useEffect, useState } from 'react';
+import {
+  Backpack,
+  Clock,
+  FastForward,
+  QrCode,
+  RotateCcw,
+  User,
+  Volume2,
+  VolumeX,
+  Wrench,
+} from 'lucide-react';
+import { MapCanvas } from '../MapCanvas';
+import {
+  bearingDegrees,
+  bearingToCompassLabel,
+  distanceToZoneMeters,
+  formatCoords,
+  formatDistance,
+  getZoneCenter,
+} from '../../engine/geo';
+import {
+  consumeAudioQueue,
+  dismissCurrentInput,
+  dismissCurrentMessage,
+  executeCommand,
+  getInventoryItems,
+  getUsableTargetItems,
+  getVisibleCharactersInZone,
+  getVisibleItemsInZone,
+  scanQrCode,
+  startGame,
+  submitInputAnswer,
+  tickTimers,
+  updatePosition,
+  type RuntimeState,
+} from '../../engine/runtime';
+import type { CommandDef, GameDefinition, TaskStatus } from '../../engine/schema';
+import { formatTimerSeconds } from './TimersTab';
+
+interface SimulatorTabProps {
+  game: GameDefinition;
+}
+
+const TASK_STATUS_LABELS: Record<TaskStatus, string> = {
+  inactive: 'Inaktiv',
+  active: 'Aktiv',
+  completed: 'Erledigt',
+  failed: 'Fehlgeschlagen',
+};
+
+export function SimulatorTab({ game }: SimulatorTabProps) {
+  const [simState, setSimState] = useState<RuntimeState>(() => startGame(game));
+  const [qrFeedback, setQrFeedback] = useState<string | null>(null);
+  const [inputText, setInputText] = useState('');
+  const [muted, setMuted] = useState(false);
+  const [pendingTarget, setPendingTarget] = useState<{
+    entityId: string;
+    entityName: string;
+    command: CommandDef;
+  } | null>(null);
+
+  // Live-Timer-Tick (1 s)
+  useEffect(() => {
+    const hasRunningTimer = game.timers.some((t) => simState.timerStates[t.id]?.running);
+    if (!hasRunningTimer || simState.status === 'finished') {
+      return;
+    }
+    const interval = window.setInterval(() => {
+      setSimState((s) => tickTimers(game, s, 1));
+    }, 1000);
+    return () => window.clearInterval(interval);
+  }, [game, simState.timerStates, simState.status]);
+
+  // Audio-Queue abspielen
+  useEffect(() => {
+    if (simState.audioQueue.length === 0) return;
+    if (!muted) {
+      for (const evt of simState.audioQueue) {
+        const asset = game.media.find((m) => m.id === evt.mediaId);
+        if (asset && asset.kind === 'audio') {
+          try {
+            const audio = new Audio(asset.url);
+            void audio.play().catch(() => {
+              // Autoplay-Sperre ignorieren
+            });
+          } catch {
+            // ignorieren
+          }
+        }
+      }
+    }
+    setSimState((s) => consumeAudioQueue(s));
+  }, [simState.audioQueue, game.media, muted]);
+
+  const handleRestart = () => {
+    setSimState(startGame(game));
+    setQrFeedback(null);
+    setPendingTarget(null);
+    setInputText('');
+  };
+
+  const handleRunCommand = (entityId: string, entityName: string, cmd: CommandDef) => {
+    if (cmd.requiresTargetItem) {
+      setPendingTarget({ entityId, entityName, command: cmd });
+      return;
+    }
+    setSimState((s) => executeCommand(game, s, entityId, cmd.id).state);
+  };
+
+  const currentMessage = simState.messageQueue[0] ?? null;
+  const currentMessageMedia = currentMessage?.mediaId
+    ? game.media.find((m) => m.id === currentMessage.mediaId)
+    : undefined;
+
+  const currentInputId = simState.pendingInputQueue[0];
+  const currentInput = currentInputId
+    ? game.inputs.find((inp) => inp.id === currentInputId) ?? null
+    : null;
+  const currentInputMedia = currentInput?.mediaId
+    ? game.media.find((m) => m.id === currentInput.mediaId)
+    : undefined;
+
+  const inventoryItems = getInventoryItems(game, simState);
+  const usableTargets = getUsableTargetItems(game, simState);
+  const runningTimers = game.timers.filter((t) => simState.timerStates[t.id]?.running);
+
+  return (
+    <div className="grid gap-6 lg:grid-cols-12">
+      <div className="space-y-3 lg:col-span-7">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-blue-200 bg-blue-50 px-4 py-2.5 text-sm text-blue-900">
+          <span>
+            <strong>GPS-Simulator:</strong> Klicke auf die Karte, um deine Position zu bewegen.
+          </span>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setMuted((m) => !m)}
+              title={muted ? 'Audio einschalten' : 'Stummschalten'}
+              className="rounded-lg bg-white p-1.5 text-blue-700 border border-blue-200 hover:bg-blue-100"
+            >
+              {muted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
+            </button>
+            <button
+              type="button"
+              onClick={handleRestart}
+              className="inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-xs font-semibold text-blue-700 border border-blue-200 hover:bg-blue-100"
+            >
+              <RotateCcw className="h-3.5 w-3.5" /> Neu starten
+            </button>
+          </div>
+        </div>
+
+        <MapCanvas
+          center={simState.playerPosition ?? game.meta.startLocation}
+          zoom={16}
+          zones={game.zones}
+          zoneStates={simState.zoneStates}
+          playerPosition={simState.playerPosition}
+          startLocation={game.meta.startLocation}
+          onMapClick={(pos) => setSimState((s) => updatePosition(game, s, pos))}
+          className="h-[520px] w-full rounded-2xl border border-slate-200 shadow-sm cursor-crosshair"
+        />
+
+        {simState.playerPosition && (
+          <div className="text-xs text-slate-500 font-mono">
+            Aktuelle Position: {formatCoords(simState.playerPosition)}
+          </div>
+        )}
+      </div>
+
+      <div className="space-y-4 lg:col-span-5">
+        {simState.status === 'finished' && simState.finishInfo && (
+          <div className="rounded-2xl border border-emerald-300 bg-emerald-50 p-4 text-emerald-900 shadow-sm">
+            <p className="text-xs font-semibold uppercase tracking-wide text-emerald-700">
+              Spiel abgeschlossen
+            </p>
+            <h3 className="mt-1 text-lg font-bold">{simState.finishInfo.title}</h3>
+            <p className="mt-1 text-sm">{simState.finishInfo.message}</p>
+            {simState.finishInfo.finalCoordinates && (
+              <div className="mt-3 rounded-lg bg-white px-3 py-2 font-mono text-sm font-bold text-emerald-800 border border-emerald-200">
+                {simState.finishInfo.finalCoordinates}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Aktive Nachricht */}
+        {currentMessage && (
+          <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4 shadow-sm space-y-2">
+            <div className="text-xs font-semibold uppercase tracking-wide text-amber-700">
+              Nachricht ({simState.messageQueue.length} offen)
+            </div>
+            {currentMessageMedia && currentMessageMedia.kind === 'image' && (
+              <img
+                src={currentMessageMedia.url}
+                alt={currentMessageMedia.label}
+                className="w-full max-h-40 object-cover rounded-xl border border-amber-200"
+              />
+            )}
+            <h3 className="text-base font-bold text-slate-900">{currentMessage.title}</h3>
+            <p className="text-sm text-slate-700">{currentMessage.text}</p>
+            <button
+              type="button"
+              onClick={() => setSimState((s) => dismissCurrentMessage(s))}
+              className="rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-amber-700"
+            >
+              Verstanden
+            </button>
+          </div>
+        )}
+
+        {/* Aktiver Eingabe-Dialog */}
+        {currentInput && (
+          <div className="rounded-2xl border border-violet-300 bg-violet-50 p-4 shadow-sm space-y-3">
+            <div className="text-xs font-semibold uppercase tracking-wide text-violet-700">
+              Dialog: {currentInput.name}
+            </div>
+            {currentInputMedia && currentInputMedia.kind === 'image' && (
+              <img
+                src={currentInputMedia.url}
+                alt={currentInputMedia.label}
+                className="w-full max-h-36 object-cover rounded-xl border border-violet-200"
+              />
+            )}
+            <p className="text-sm font-medium text-slate-900">{currentInput.prompt}</p>
+            {currentInput.inputType === 'choice' ? (
+              <div className="flex flex-wrap gap-2">
+                {currentInput.choices.map((ch, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() =>
+                      setSimState((s) => submitInputAnswer(game, s, currentInput.id, ch).state)
+                    }
+                    className="rounded-lg bg-violet-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-violet-700"
+                  >
+                    {ch}
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  setSimState((s) => submitInputAnswer(game, s, currentInput.id, inputText).state);
+                  setInputText('');
+                }}
+                className="flex gap-2"
+              >
+                <input
+                  type="text"
+                  value={inputText}
+                  onChange={(e) => setInputText(e.target.value)}
+                  placeholder="Antwort eingeben…"
+                  className="flex-1 rounded-lg border border-violet-300 bg-white px-2.5 py-1.5 text-xs"
+                />
+                <button
+                  type="submit"
+                  className="rounded-lg bg-violet-600 px-3 py-1.5 text-xs font-semibold text-white"
+                >
+                  Senden
+                </button>
+              </form>
+            )}
+            <button
+              type="button"
+              onClick={() => setSimState((s) => dismissCurrentInput(s))}
+              className="text-xs text-violet-700 hover:underline"
+            >
+              Schließen
+            </button>
+          </div>
+        )}
+
+        {/* „Benutzen mit …“-Auswahl */}
+        {pendingTarget && (
+          <div className="rounded-2xl border border-emerald-300 bg-emerald-50 p-4 shadow-sm space-y-2">
+            <div className="text-xs font-bold text-emerald-800">
+              {pendingTarget.entityName}: „{pendingTarget.command.label}“ mit welchem Gegenstand?
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {usableTargets
+                .filter((it) => it.id !== pendingTarget.entityId)
+                .map((target) => (
+                  <button
+                    key={target.id}
+                    type="button"
+                    onClick={() => {
+                      const pt = pendingTarget;
+                      setPendingTarget(null);
+                      setSimState(
+                        (s) => executeCommand(game, s, pt.entityId, pt.command.id, target.id).state
+                      );
+                    }}
+                    className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
+                  >
+                    {target.name}
+                  </button>
+                ))}
+              {usableTargets.filter((it) => it.id !== pendingTarget.entityId).length === 0 && (
+                <span className="text-xs text-slate-600">Keine weiteren Gegenstände in Reichweite.</span>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => setPendingTarget(null)}
+              className="text-xs text-slate-600 hover:underline"
+            >
+              Abbrechen
+            </button>
+          </div>
+        )}
+
+        {/* Laufende Timer */}
+        {game.timers.length > 0 && (
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="flex items-center gap-1.5 text-sm font-bold text-slate-900">
+                <Clock className="h-4 w-4 text-emerald-600" /> Timer
+              </h3>
+              {runningTimers.length > 0 && (
+                <div className="flex gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setSimState((s) => tickTimers(game, s, 10))}
+                    className="inline-flex items-center gap-0.5 rounded bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-200"
+                  >
+                    <FastForward className="h-3 w-3" /> +10s
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSimState((s) => tickTimers(game, s, 60))}
+                    className="inline-flex items-center gap-0.5 rounded bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-200"
+                  >
+                    <FastForward className="h-3 w-3" /> +60s
+                  </button>
+                </div>
+              )}
+            </div>
+            {game.timers.map((t) => {
+              const st = simState.timerStates[t.id];
+              return (
+                <div
+                  key={t.id}
+                  className="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-1.5 text-xs"
+                >
+                  <span className="font-medium text-slate-800">{t.name}</span>
+                  <span
+                    className={`font-mono font-bold ${
+                      st?.running ? 'text-emerald-700' : 'text-slate-400'
+                    }`}
+                  >
+                    {formatTimerSeconds(st?.remainingSeconds ?? t.durationSeconds)}
+                    {st?.running ? ' (läuft)' : ''}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {/* Hier: Charaktere & Gegenstände */}
+        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm space-y-2.5">
+          <h3 className="flex items-center gap-1.5 text-sm font-bold text-slate-900">
+            <User className="h-4 w-4 text-blue-600" /> Hier (Charaktere &amp; Objekte)
+          </h3>
+          {simState.insideZoneIds.length === 0 ? (
+            <p className="text-xs text-slate-500">Klicke auf der Karte in eine aktive Zone.</p>
+          ) : (
+            simState.insideZoneIds.map((zoneId) => {
+              const zone = game.zones.find((z) => z.id === zoneId);
+              const chars = getVisibleCharactersInZone(game, simState, zoneId);
+              const items = getVisibleItemsInZone(game, simState, zoneId);
+              if (chars.length === 0 && items.length === 0) {
+                return (
+                  <p key={zoneId} className="text-xs text-slate-500">
+                    In „{zone?.name}“ gibt es keine sichtbaren Charaktere oder Gegenstände.
+                  </p>
+                );
+              }
+              return (
+                <div key={zoneId} className="space-y-2">
+                  {chars.map((ch) => (
+                    <div
+                      key={ch.id}
+                      className="rounded-lg bg-blue-50/60 border border-blue-100 p-2.5 space-y-1.5"
+                    >
+                      <div className="text-xs font-bold text-slate-900">{ch.name}</div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {ch.commands
+                          .filter((c) => c.enabled)
+                          .map((cmd) => (
+                            <button
+                              key={cmd.id}
+                              type="button"
+                              onClick={() => handleRunCommand(ch.id, ch.name, cmd)}
+                              className="rounded-md bg-blue-600 px-2 py-1 text-[11px] font-semibold text-white hover:bg-blue-700"
+                            >
+                              {cmd.label}
+                            </button>
+                          ))}
+                      </div>
+                    </div>
+                  ))}
+                  {items.map((it) => (
+                    <div
+                      key={it.id}
+                      className="rounded-lg bg-amber-50/60 border border-amber-100 p-2.5 space-y-1.5"
+                    >
+                      <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900">
+                        <Wrench className="h-3.5 w-3.5 text-amber-600" />
+                        {it.name}
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {it.commands
+                          .filter((c) => c.enabled)
+                          .map((cmd) => (
+                            <button
+                              key={cmd.id}
+                              type="button"
+                              onClick={() => handleRunCommand(it.id, it.name, cmd)}
+                              className="rounded-md bg-amber-600 px-2 py-1 text-[11px] font-semibold text-white hover:bg-amber-700"
+                            >
+                              {cmd.label}
+                            </button>
+                          ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              );
+            })
+          )}
+        </div>
+
+        {/* Inventar */}
+        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm space-y-2">
+          <h3 className="flex items-center gap-1.5 text-sm font-bold text-slate-900">
+            <Backpack className="h-4 w-4 text-emerald-600" /> Inventar ({inventoryItems.length})
+          </h3>
+          {inventoryItems.length === 0 ? (
+            <p className="text-xs text-slate-500">Inventar ist leer.</p>
+          ) : (
+            inventoryItems.map((it) => (
+              <div
+                key={it.id}
+                className="rounded-lg bg-slate-50 border border-slate-200 p-2.5 space-y-1.5"
+              >
+                <div className="text-xs font-bold text-slate-900">{it.name}</div>
+                <div className="flex flex-wrap gap-1.5">
+                  {it.commands
+                    .filter((c) => c.enabled)
+                    .map((cmd) => (
+                      <button
+                        key={cmd.id}
+                        type="button"
+                        onClick={() => handleRunCommand(it.id, it.name, cmd)}
+                        className="rounded-md bg-emerald-600 px-2 py-1 text-[11px] font-semibold text-white hover:bg-emerald-700"
+                      >
+                        {cmd.label}
+                      </button>
+                    ))}
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+
+        {/* QR-Codes */}
+        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm space-y-2">
+          <h3 className="text-sm font-bold text-slate-900">QR-Codes simulieren</h3>
+          {game.qrCodes.length === 0 ? (
+            <p className="text-xs text-slate-500">Keine QR-Codes im Spiel definiert.</p>
+          ) : (
+            <div className="flex flex-wrap gap-2">
+              {game.qrCodes.map((qr) => (
+                <button
+                  key={qr.id}
+                  type="button"
+                  onClick={() => {
+                    setSimState((s) => {
+                      const result = scanQrCode(game, s, qr.code);
+                      setQrFeedback(
+                        result.matchedQr
+                          ? `QR „${result.matchedQr.label}“ erkannt (${result.rulesTriggered} Regel/n).`
+                          : 'Nicht erkannt.'
+                      );
+                      return result.state;
+                    });
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-800 hover:bg-emerald-50 hover:border-emerald-300"
+                >
+                  <QrCode className="h-3.5 w-3.5 text-emerald-600" />
+                  {qr.label} ({qr.code})
+                </button>
+              ))}
+            </div>
+          )}
+          {qrFeedback && <p className="text-xs text-emerald-700">{qrFeedback}</p>}
+        </div>
+
+        {/* Sichtbare Zonen */}
+        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm space-y-2">
+          <h3 className="text-sm font-bold text-slate-900">Sichtbare Zonen</h3>
+          {game.zones
+            .filter((z) => simState.zoneStates[z.id]?.visible ?? z.visible)
+            .map((zone) => {
+              const inside = simState.insideZoneIds.includes(zone.id);
+              const pos = simState.playerPosition;
+              const dist = pos ? distanceToZoneMeters(pos, zone) : null;
+              const dir = pos
+                ? bearingToCompassLabel(bearingDegrees(pos, getZoneCenter(zone)))
+                : null;
+              return (
+                <div
+                  key={zone.id}
+                  className="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-1.5 text-xs"
+                >
+                  <span className="font-medium text-slate-800">{zone.name}</span>
+                  <span className={inside ? 'font-bold text-emerald-600' : 'text-slate-600'}>
+                    {inside
+                      ? 'Innerhalb'
+                      : dist !== null && dir
+                      ? `${formatDistance(dist)} · ${dir}`
+                      : '—'}
+                  </span>
+                </div>
+              );
+            })}
+        </div>
+
+        {/* Aufgaben */}
+        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm space-y-2">
+          <h3 className="text-sm font-bold text-slate-900">Aufgaben</h3>
+          {game.tasks.length === 0 ? (
+            <p className="text-xs text-slate-500">Keine Aufgaben.</p>
+          ) : (
+            game.tasks.map((task) => {
+              const st = simState.taskStates[task.id] ?? task.status;
+              return (
+                <div
+                  key={task.id}
+                  className="flex items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-1.5 text-xs"
+                >
+                  <span
+                    className={
+                      st === 'completed'
+                        ? 'line-through text-slate-500'
+                        : 'font-medium text-slate-800'
+                    }
+                  >
+                    {task.title}
+                  </span>
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                      st === 'completed'
+                        ? 'bg-emerald-100 text-emerald-700'
+                        : st === 'active'
+                        ? 'bg-blue-100 text-blue-700'
+                        : st === 'failed'
+                        ? 'bg-red-100 text-red-700'
+                        : 'bg-slate-200 text-slate-600'
+                    }`}
+                  >
+                    {TASK_STATUS_LABELS[st]}
+                  </span>
+                </div>
+              );
+            })
+          )}
+        </div>
+
+        {/* Variablen */}
+        {game.variables.length > 0 && (
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm space-y-1.5">
+            <h3 className="text-sm font-bold text-slate-900">Variablen</h3>
+            {game.variables.map((v) => (
+              <div
+                key={v.id}
+                className="flex items-center justify-between text-xs font-mono bg-slate-50 px-2.5 py-1 rounded"
+              >
+                <span className="text-slate-600">{v.name}</span>
+                <span className="font-bold text-slate-900">{String(simState.variables[v.id])}</span>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* Ereignis-Protokoll */}
+        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm space-y-1.5">
+          <h3 className="text-sm font-bold text-slate-900">Ereignis-Protokoll</h3>
+          <div className="max-h-40 overflow-y-auto space-y-1 text-[11px] font-mono text-slate-600">
+            {[...simState.eventLog].reverse().map((entry) => (
+              <div key={entry.id} className="border-b border-slate-100 pb-1">
+                {entry.text}
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

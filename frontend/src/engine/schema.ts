@@ -1,0 +1,289 @@
+export const SCHEMA_VERSION = 1 as const;
+
+export interface LatLng {
+  lat: number;
+  lng: number;
+}
+
+export interface CircleZoneShape {
+  type: 'circle';
+  center: LatLng;
+  radiusMeters: number;
+}
+
+export interface PolygonZoneShape {
+  type: 'polygon';
+  points: LatLng[];
+}
+
+export type ZoneShape = CircleZoneShape | PolygonZoneShape;
+
+export interface Zone {
+  id: string;
+  name: string;
+  description: string;
+  shape: ZoneShape;
+  active: boolean;
+  visible: boolean;
+  showOnMap: boolean;
+  color?: string;
+  mediaId?: string;
+}
+
+export type TaskStatus = 'inactive' | 'active' | 'completed' | 'failed';
+
+export interface GameTask {
+  id: string;
+  title: string;
+  description: string;
+  status: TaskStatus;
+  targetZoneId?: string;
+}
+
+export interface QrCodeDef {
+  id: string;
+  label: string;
+  code: string;
+  description: string;
+}
+
+export type VariableType = 'boolean' | 'number' | 'string';
+export type VariableValue = boolean | number | string;
+
+export interface VariableDef {
+  id: string;
+  name: string;
+  type: VariableType;
+  initialValue: VariableValue;
+}
+
+// Wherigo-Bausteine (Stufe 2)
+export interface CommandDef {
+  id: string;
+  label: string;
+  requiresTargetItem?: boolean;
+  enabled: boolean;
+}
+
+export type ItemLocation =
+  | { type: 'hidden' }
+  | { type: 'inventory' }
+  | { type: 'zone'; zoneId: string }
+  | { type: 'character'; characterId: string };
+
+export interface GameItem {
+  id: string;
+  name: string;
+  description: string;
+  location: ItemLocation;
+  visible: boolean;
+  mediaId?: string;
+  commands: CommandDef[];
+}
+
+export interface GameCharacter {
+  id: string;
+  name: string;
+  description: string;
+  zoneId?: string;
+  visible: boolean;
+  mediaId?: string;
+  commands: CommandDef[];
+}
+
+export interface InputDef {
+  id: string;
+  name: string;
+  prompt: string;
+  inputType: 'text' | 'choice';
+  choices: string[];
+  mediaId?: string;
+  caseSensitive?: boolean;
+  targetVariableId?: string;
+}
+
+export interface TimerDef {
+  id: string;
+  name: string;
+  durationSeconds: number;
+  mode: 'countdown' | 'interval';
+  autoStart?: boolean;
+}
+
+export interface MediaAsset {
+  id: string;
+  kind: 'image' | 'audio';
+  label: string;
+  url: string;
+  mimeType?: string;
+}
+
+// Auslöser (Trigger)
+export type TriggerDef =
+  | { type: 'onGameStart' }
+  | { type: 'onZoneEnter'; zoneId: string }
+  | { type: 'onZoneExit'; zoneId: string }
+  | { type: 'onQrScan'; qrCodeId: string }
+  | { type: 'onCommand'; entityId: string; commandId: string; targetItemId?: string }
+  | {
+      type: 'onInputAnswer';
+      inputId: string;
+      matchMode: 'any' | 'equals' | 'notEquals';
+      expectedAnswer?: string;
+    }
+  | { type: 'onTimerExpire'; timerId: string };
+
+// Bedingungen
+export type ComparisonOperator = '==' | '!=' | '>' | '>=' | '<' | '<=';
+
+export type ConditionDef =
+  | {
+      type: 'variableCompare';
+      variableId: string;
+      operator: ComparisonOperator;
+      value: VariableValue;
+    }
+  | { type: 'inZone'; zoneId: string; negated?: boolean }
+  | { type: 'taskStatus'; taskId: string; status: TaskStatus }
+  | { type: 'hasItem'; itemId: string; negated?: boolean }
+  | { type: 'timerRunning'; timerId: string; running: boolean }
+  | { type: 'characterInZone'; characterId: string; zoneId: string };
+
+// Aktionen
+export type ActionDef =
+  | { type: 'showMessage'; title: string; text: string; mediaId?: string }
+  | { type: 'showInput'; inputId: string }
+  | { type: 'setZoneState'; zoneId: string; active?: boolean; visible?: boolean }
+  | { type: 'setTaskStatus'; taskId: string; status: TaskStatus }
+  | {
+      type: 'setVariable';
+      variableId: string;
+      operation: 'set' | 'increment' | 'decrement' | 'random';
+      value: VariableValue;
+      maxValue?: number;
+    }
+  | { type: 'giveItem'; itemId: string }
+  | { type: 'moveItem'; itemId: string; location: ItemLocation; visible?: boolean }
+  | { type: 'moveCharacter'; characterId: string; zoneId?: string; visible?: boolean }
+  | { type: 'controlTimer'; timerId: string; command: 'start' | 'stop' | 'reset' }
+  | { type: 'playAudio'; mediaId: string }
+  | { type: 'finishGame'; title: string; message: string; finalCoordinates?: string };
+
+export interface GameRule {
+  id: string;
+  name: string;
+  enabled: boolean;
+  once?: boolean;
+  trigger: TriggerDef;
+  conditionMode: 'all' | 'any';
+  conditions: ConditionDef[];
+  actions: ActionDef[];
+}
+
+export interface GameMeta {
+  title: string;
+  description: string;
+  author: string;
+  difficulty: number;
+  terrain: number;
+  startLocation: LatLng;
+  playAnywhere: boolean;
+  defaultFinalCoordinates?: string;
+  defaultFinishMessage?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface GameDefinition {
+  id: string;
+  slug: string;
+  schemaVersion: typeof SCHEMA_VERSION;
+  meta: GameMeta;
+  zones: Zone[];
+  items: GameItem[];
+  characters: GameCharacter[];
+  tasks: GameTask[];
+  inputs: InputDef[];
+  qrCodes: QrCodeDef[];
+  timers: TimerDef[];
+  variables: VariableDef[];
+  media: MediaAsset[];
+  rules: GameRule[];
+  extensions?: Record<string, unknown>;
+}
+
+export function generateId(prefix: string): string {
+  const random = Math.random().toString(36).slice(2, 8);
+  const stamp = Date.now().toString(36).slice(-4);
+  return `${prefix}_${stamp}${random}`;
+}
+
+export function slugifyTitle(title: string): string {
+  const normalized = title
+    .toLowerCase()
+    .replace(/ä/g, 'ae')
+    .replace(/ö/g, 'oe')
+    .replace(/ü/g, 'ue')
+    .replace(/ß/g, 'ss')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  return normalized || 'spiel';
+}
+
+export function generateQrCodeValue(prefix = 'CB'): string {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let part = '';
+  for (let i = 0; i < 4; i++) {
+    part += chars[Math.floor(Math.random() * chars.length)];
+  }
+  return `${prefix}-${part}`;
+}
+
+export function normalizeGameDefinition(game: GameDefinition): GameDefinition {
+  return {
+    ...game,
+    zones: game.zones ?? [],
+    items: game.items ?? [],
+    characters: game.characters ?? [],
+    tasks: game.tasks ?? [],
+    inputs: game.inputs ?? [],
+    qrCodes: game.qrCodes ?? [],
+    timers: game.timers ?? [],
+    variables: game.variables ?? [],
+    media: game.media ?? [],
+    rules: game.rules ?? [],
+  };
+}
+
+export function createEmptyGame(title = 'Neues Geocaching-Spiel'): GameDefinition {
+  const now = new Date().toISOString();
+  const id = generateId('game');
+  return {
+    id,
+    slug: `${slugifyTitle(title)}-${id.slice(-4)}`,
+    schemaVersion: SCHEMA_VERSION,
+    meta: {
+      title,
+      description: 'Beschreibe hier kurz dein interaktives Spiel.',
+      author: 'Cache-Owner',
+      difficulty: 2,
+      terrain: 2,
+      startLocation: { lat: 51.3127, lng: 9.4797 },
+      playAnywhere: false,
+      defaultFinalCoordinates: '',
+      defaultFinishMessage: 'Herzlichen Glückwunsch! Du hast das Spiel abgeschlossen.',
+      createdAt: now,
+      updatedAt: now,
+    },
+    zones: [],
+    items: [],
+    characters: [],
+    tasks: [],
+    inputs: [],
+    qrCodes: [],
+    timers: [],
+    variables: [],
+    media: [],
+    rules: [],
+  };
+}

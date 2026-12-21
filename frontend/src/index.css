@@ -1,0 +1,55 @@
+@import "tailwindcss";
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+.leaflet-container {
+  font-family: inherit;
+  z-index: 0;
+}
+
+.cb-player-marker {
+  background: transparent;
+  border: none;
+}
+
+.cb-player-dot {
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  background-color: #2563eb;
+  border: 3px solid #ffffff;
+  box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.25), 0 2px 6px rgba(0, 0, 0, 0.35);
+}
+
+.cb-start-marker {
+  background: transparent;
+  border: none;
+}
+
+.cb-start-pin {
+  width: 24px;
+  height: 24px;
+  border-radius: 9999px 9999px 9999px 0;
+  transform: rotate(-45deg);
+  background-color: #059669;
+  border: 2px solid #ffffff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+}
+
+.cb-vertex-marker {
+  background: transparent;
+  border: none;
+}
+
+.cb-vertex-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 9999px;
+  background-color: #f59e0b;
+  border: 2px solid #ffffff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+}
