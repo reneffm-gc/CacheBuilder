@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Compass, LogIn, UserPlus } from 'lucide-react';
-import { ApiError } from '../auth/authClient';
+import { ApiError, authClient } from '../auth/authClient';
 import { useAuth } from '../auth/AuthContext';
 
 export function AuthPage() {
@@ -11,6 +11,7 @@ export function AuthPage() {
   const initialMode = location.pathname === '/register' ? 'register' : 'login';
 
   const [mode, setMode] = useState<'login' | 'register'>(initialMode);
+  const [registrationEnabled, setRegistrationEnabled] = useState(true);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -18,6 +19,26 @@ export function AuthPage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
+
+  useEffect(() => {
+    if (!apiMode) return;
+    let cancelled = false;
+    authClient
+      .getPublicSettings()
+      .then((settings) => {
+        if (cancelled) return;
+        setRegistrationEnabled(settings.registrationEnabled);
+        if (!settings.registrationEnabled) {
+          setMode('login');
+        }
+      })
+      .catch(() => {
+        // Bei Netzwerkfehler Standard (true) belassen; Backend prüft ohnehin verbindlich
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [apiMode]);
 
   const from = (location.state as { from?: string } | null)?.from || '/';
 
@@ -74,34 +95,41 @@ export function AuthPage() {
         )}
 
         <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-5">
-          <div className="grid grid-cols-2 rounded-xl bg-slate-100 p-1 text-sm font-semibold">
-            <button
-              type="button"
-              onClick={() => {
-                setMode('login');
-                setError(null);
-                setFieldErrors({});
-              }}
-              className={`rounded-lg py-2 transition-colors ${
-                mode === 'login' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
-              }`}
-            >
-              Anmelden
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setMode('register');
-                setError(null);
-                setFieldErrors({});
-              }}
-              className={`rounded-lg py-2 transition-colors ${
-                mode === 'register' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
-              }`}
-            >
-              Registrieren
-            </button>
-          </div>
+          {registrationEnabled ? (
+            <div className="grid grid-cols-2 rounded-xl bg-slate-100 p-1 text-sm font-semibold">
+              <button
+                type="button"
+                onClick={() => {
+                  setMode('login');
+                  setError(null);
+                  setFieldErrors({});
+                }}
+                className={`rounded-lg py-2 transition-colors ${
+                  mode === 'login' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
+                }`}
+              >
+                Anmelden
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMode('register');
+                  setError(null);
+                  setFieldErrors({});
+                }}
+                className={`rounded-lg py-2 transition-colors ${
+                  mode === 'register' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
+                }`}
+              >
+                Registrieren
+              </button>
+            </div>
+          ) : (
+            <div className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs text-slate-600">
+              Die öffentliche Registrierung ist derzeit deaktiviert. Bestehende Owner können sich
+              wie gewohnt anmelden.
+            </div>
+          )}
 
           {error && (
             <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700">

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\AppSetting;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -13,6 +14,12 @@ class AuthController extends Controller
 {
     public function register(Request $request): JsonResponse
     {
+        if (! AppSetting::isRegistrationEnabled()) {
+            return response()->json([
+                'message' => 'Die öffentliche Registrierung ist derzeit deaktiviert.',
+            ], 403);
+        }
+
         $data = $request->validate(
             [
                 'name' => ['required', 'string', 'max:120'],
@@ -40,11 +47,7 @@ class AuthController extends Controller
         $token = $user->createToken('web')->plainTextToken;
 
         return response()->json([
-            'user' => [
-                'id' => $user->id,
-                'name' => $user->name,
-                'email' => $user->email,
-            ],
+            'user' => $user->toFrontendArray(),
             'token' => $token,
         ], 201);
     }
@@ -74,11 +77,7 @@ class AuthController extends Controller
         $token = $user->createToken('web')->plainTextToken;
 
         return response()->json([
-            'user' => [
-                'id' => $user->id,
-                'name' => $user->name,
-                'email' => $user->email,
-            ],
+            'user' => $user->toFrontendArray(),
             'token' => $token,
         ]);
     }
@@ -95,11 +94,7 @@ class AuthController extends Controller
         $user = $request->user();
 
         return response()->json([
-            'user' => [
-                'id' => $user->id,
-                'name' => $user->name,
-                'email' => $user->email,
-            ],
+            'user' => $user->toFrontendArray(),
         ]);
     }
 }

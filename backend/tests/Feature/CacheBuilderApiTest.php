@@ -124,4 +124,72 @@ class CacheBuilderApiTest extends TestCase
             'password' => 'falsch',
         ])->assertUnprocessable();
     }
+
+    public function test_admin_can_toggle_public_registration_and_non_admin_cannot(): void
+    {
+        // Admin registrieren (mail@renebretz.de)
+        $adminRegister = $this->postJson('/api/auth/register', [
+            'name' => 'Rene Admin',
+            'email' => 'mail@renebretz.de',
+            'password' => 'secret1234',
+            'password_confirmation' => 'secret1234',
+        ]);
+        $adminRegister->assertCreated()
+            ->assertJsonPath('user.isAdmin', true);
+        $adminToken = $adminRegister->json('token');
+
+        // Normaler Nutzer registrieren
+        $this->app['auth']->forgetGuards();
+        $userRegister = $this->postJson('/api/auth/register', [
+            'name' => 'Normalo',
+            'email' => 'gast@cachebuilder.de',
+            'password' => 'secret1234',
+            'password_confirmation' => 'secret1234',
+        ]);
+        $userRegister->assertCreated()
+            ->assertJsonPath('user.isAdmin', false);
+        $userToken = $userRegister->json('token');
+
+        // Normaler Nutzer darf Einstellungen nicht ändern (403)
+        $this->app['auth']->forgetGuards();
+        $this->withHeader('Authorization', "Bearer {$userToken}")
+            ->putJson('/api/admin/settings', ['registrationEnabled' => false])
+            ->assertForbidden();
+
+        // Admin deaktiviert öffentliche Registrierung
+        $this->app['auth']->forgetGuards();
+        $this->withHeader('Authorization', "Bearer {$adminToken}")
+            ->putJson('/api/admin/settings', ['registrationEnabled' => false])
+            ->assertOk()
+            ->assertJsonPath('registrationEnabled', false);
+
+        $this->getJson('/api/settings/public')
+            ->assertOk()
+            ->assertJsonPath('registrationEnabled', false);
+
+        // Neue Registrierung wird blockiert (403)
+        $this->app['auth']->forgetGuards();
+        $this->postJson('/api/auth/register', [
+            'name' => 'Neu',
+            'email' => 'neu@cachebuilder.de',
+            'password' => 'secret1234',
+            'password_confirmation' => 'secret1234',
+        ])->assertForbidden();
+
+        // Admin aktiviert öffentliche Registrierung wieder
+        $this->app['auth']->forgetGuards();
+        $this->withHeader('Authorization', "Bearer {$adminToken}")
+            ->putJson('/api/admin/settings', ['registrationEnabled' => true])
+            ->assertOk()
+            ->assertJsonPath('registrationEnabled', true);
+
+        // Registrierung klappt wieder (201)
+        $this->app['auth']->forgetGuards();
+        $this->postJson('/api/auth/register', [
+            'name' => 'Neu',
+            'email' => 'neu@cachebuilder.de',
+            'password' => 'secret1234',
+            'password_confirmation' => 'secret1234',
+        ])->assertCreated();
+    }
 }

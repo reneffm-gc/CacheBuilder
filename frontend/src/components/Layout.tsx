@@ -58,6 +58,11 @@ export function Layout({
                 <span className="text-xs font-medium text-slate-600 truncate max-w-[120px]">
                   {user.name}
                 </span>
+                {user.isAdmin && (
+                  <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-800">
+                    Admin
+                  </span>
+                )}
                 <button
                   type="button"
                   onClick={() => void handleLogout()}

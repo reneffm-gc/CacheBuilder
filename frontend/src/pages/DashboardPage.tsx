@@ -9,12 +9,15 @@ import {
   Play,
   Plus,
   QrCode,
+  Shield,
   Sparkles,
   Trash2,
   Upload,
   Users,
   Workflow,
 } from 'lucide-react';
+import { ApiError, authClient } from '../auth/authClient';
+import { useAuth } from '../auth/AuthContext';
 import { Layout } from '../components/Layout';
 import { createDemoGame } from '../engine/sampleGame';
 import {
@@ -26,11 +29,17 @@ import {
 import { gameRepository } from '../storage/repository';
 
 export function DashboardPage() {
+  const { user, apiMode } = useAuth();
   const navigate = useNavigate();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [games, setGames] = useState<GameDefinition[]>([]);
   const [loading, setLoading] = useState(true);
   const [feedback, setFeedback] = useState<string | null>(null);
+
+  // Admin-Einstellungen (nur für Admin-Konto im API-Modus)
+  const isAdmin = Boolean(apiMode && user?.isAdmin);
+  const [registrationEnabled, setRegistrationEnabled] = useState<boolean | null>(null);
+  const [savingSetting, setSavingSetting] = useState(false);
 
   const loadGames = async () => {
     setLoading(true);
@@ -42,6 +51,38 @@ export function DashboardPage() {
   useEffect(() => {
     void loadGames();
   }, []);
+
+  useEffect(() => {
+    if (!isAdmin) return;
+    authClient
+      .getPublicSettings()
+      .then((settings) => setRegistrationEnabled(settings.registrationEnabled))
+      .catch(() => setRegistrationEnabled(null));
+  }, [isAdmin]);
+
+  const handleToggleRegistration = async () => {
+    if (registrationEnabled === null) return;
+    setSavingSetting(true);
+    try {
+      const next = await authClient.updateAdminSettings({
+        registrationEnabled: !registrationEnabled,
+      });
+      setRegistrationEnabled(next.registrationEnabled);
+      flash(
+        next.registrationEnabled
+          ? 'Öffentliche Registrierung wurde aktiviert.'
+          : 'Öffentliche Registrierung wurde deaktiviert.'
+      );
+    } catch (err) {
+      flash(
+        err instanceof ApiError
+          ? err.message
+          : 'Einstellung konnte nicht gespeichert werden.'
+      );
+    } finally {
+      setSavingSetting(false);
+    }
+  };
 
   const flash = (msg: string) => {
     setFeedback(msg);
@@ -157,6 +198,47 @@ export function DashboardPage() {
         <div className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">
           {feedback}
         </div>
+      )}
+
+      {isAdmin && (
+        <section className="mb-6 flex flex-col gap-3 rounded-2xl border border-amber-200 bg-amber-50/70 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-3">
+            <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-500 text-white shadow-xs">
+              <Shield className="h-5 w-5" />
+            </span>
+            <div>
+              <h2 className="text-sm font-bold text-slate-900">Admin-Einstellungen</h2>
+              <p className="text-xs text-slate-700">
+                Öffentliche Registrierung:{' '}
+                <strong>
+                  {registrationEnabled === null
+                    ? 'Wird geladen…'
+                    : registrationEnabled
+                    ? 'Aktiv'
+                    : 'Deaktiviert'}
+                </strong>
+                {registrationEnabled === false &&
+                  ' (neue Owner-Konten können sich aktuell nicht registrieren)'}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            disabled={registrationEnabled === null || savingSetting}
+            onClick={() => void handleToggleRegistration()}
+            className={`shrink-0 rounded-xl px-4 py-2 text-xs font-semibold text-white transition-colors disabled:opacity-50 ${
+              registrationEnabled
+                ? 'bg-red-600 hover:bg-red-700'
+                : 'bg-emerald-600 hover:bg-emerald-700'
+            }`}
+          >
+            {savingSetting
+              ? 'Speichert…'
+              : registrationEnabled
+              ? 'Registrierung deaktivieren'
+              : 'Registrierung aktivieren'}
+          </button>
+        </section>
       )}
 
       <div className="mb-6 rounded-2xl border border-emerald-200 bg-gradient-to-r from-emerald-600 to-teal-600 p-6 text-white shadow-sm">

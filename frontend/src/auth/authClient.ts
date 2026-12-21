@@ -2,6 +2,11 @@ export interface AuthUser {
   id: number;
   name: string;
   email: string;
+  isAdmin?: boolean;
+}
+
+export interface PublicSettings {
+  registrationEnabled: boolean;
 }
 
 export interface AuthResponse {
@@ -130,5 +135,24 @@ export const authClient = {
   async me(): Promise<AuthUser> {
     const data = await authRequest<{ user: AuthUser }>('/auth/me');
     return data.user;
+  },
+
+  async getPublicSettings(): Promise<PublicSettings> {
+    const res = await fetch(`${getApiBaseUrl()}/settings/public`, {
+      headers: {
+        Accept: 'application/json',
+      },
+    });
+    if (!res.ok) {
+      throw await parseApiError(res);
+    }
+    return (await res.json()) as PublicSettings;
+  },
+
+  async updateAdminSettings(settings: PublicSettings): Promise<PublicSettings> {
+    return authRequest<PublicSettings>('/admin/settings', {
+      method: 'PUT',
+      body: JSON.stringify(settings),
+    });
   },
 };

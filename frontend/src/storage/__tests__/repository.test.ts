@@ -67,6 +67,32 @@ describe('authClient & ApiGameRepository', () => {
     expect(getAuthToken()).toBeNull();
   });
 
+  it('fetches public settings without auth and updates admin settings with Bearer token', async () => {
+    setAuthToken('tok_admin');
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(mockJsonResponse(200, { registrationEnabled: true }))
+      .mockResolvedValueOnce(mockJsonResponse(200, { registrationEnabled: false }))
+      .mockResolvedValueOnce(
+        mockJsonResponse(403, { message: 'Nur Administratoren dürfen diese Einstellung ändern.' })
+      );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const pub = await authClient.getPublicSettings();
+    expect(pub.registrationEnabled).toBe(true);
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/settings/public');
+    expect(fetchMock.mock.calls[0][1].headers.Authorization).toBeUndefined();
+
+    const updated = await authClient.updateAdminSettings({ registrationEnabled: false });
+    expect(updated.registrationEnabled).toBe(false);
+    expect(fetchMock.mock.calls[1][1].method).toBe('PUT');
+    expect(fetchMock.mock.calls[1][1].headers.Authorization).toBe('Bearer tok_admin');
+
+    await expect(
+      authClient.updateAdminSettings({ registrationEnabled: true })
+    ).rejects.toMatchObject({ status: 403 });
+  });
+
   it('sends Bearer token for owner endpoints and omits it for public play endpoint', async () => {
     setAuthToken('tok_owner');
     const game = createEmptyGame('API-Test');

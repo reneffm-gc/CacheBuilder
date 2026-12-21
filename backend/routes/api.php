@@ -4,11 +4,13 @@ use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\GameController;
 use App\Http\Controllers\Api\MediaController;
 use App\Http\Controllers\Api\PlayController;
+use App\Http\Controllers\Api\SettingsController;
 use Illuminate\Support\Facades\Route;
 
 // Öffentliche Auth-Endpunkte (Selbstregistrierung & Login für Cache-Owner)
 Route::post('/auth/register', [AuthController::class, 'register']);
 Route::post('/auth/login', [AuthController::class, 'login']);
+Route::get('/settings/public', [SettingsController::class, 'publicSettings']);
 
 // Öffentlicher Player-Endpunkt (Spieler brauchen kein Konto)
 Route::get('/play/{slugOrId}', [PlayController::class, 'show']);
@@ -26,4 +28,6 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::post('/games/{gameId}/media', [MediaController::class, 'store']);
     Route::delete('/games/{gameId}/media/{mediaId}', [MediaController::class, 'destroy']);
+
+    Route::put('/admin/settings', [SettingsController::class, 'updateAdminSettings']);
 });

@@ -35,4 +35,21 @@ class User extends Authenticatable
     {
         return $this->hasMany(Game::class, 'owner_id');
     }
+
+    public function isAdmin(): bool
+    {
+        $adminEmails = config('cachebuilder.admin_emails', ['mail@renebretz.de']);
+
+        return in_array(strtolower((string) $this->email), $adminEmails, true);
+    }
+
+    public function toFrontendArray(): array
+    {
+        return [
+            'id' => $this->id,
+            'name' => $this->name,
+            'email' => $this->email,
+            'isAdmin' => $this->isAdmin(),
+        ];
+    }
 }
