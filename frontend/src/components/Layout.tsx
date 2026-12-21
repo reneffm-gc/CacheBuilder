@@ -32,7 +32,7 @@ export function Layout({
   return (
     <div className="min-h-full flex flex-col bg-slate-50 text-slate-900">
       <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
-        <div className={`mx-auto flex items-center justify-between gap-4 px-4 py-3 ${maxWidthClass}`}>
+        <div className={`mx-auto flex items-center justify-between gap-2 sm:gap-4 px-3 sm:px-4 py-3 ${maxWidthClass}`}>
           <div className="flex items-center gap-3 min-w-0">
             <Link
               to="/"
@@ -52,16 +52,16 @@ export function Layout({
               </div>
             )}
           </div>
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             {actions}
             <LanguageSwitcher />
             {apiMode && user ? (
-              <div className="hidden lg:flex items-center gap-2 border-l border-slate-200 pl-3 ml-1">
-                <span className="text-xs font-medium text-slate-600 truncate max-w-[120px]">
+              <div className="flex items-center gap-2 lg:border-l lg:border-slate-200 lg:pl-3 lg:ml-1">
+                <span className="hidden lg:inline text-xs font-medium text-slate-600 truncate max-w-[120px]">
                   {user.name}
                 </span>
                 {user.isAdmin && (
-                  <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-800">
+                  <span className="hidden lg:inline-flex rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-800">
                     {t('common.admin')}
                   </span>
                 )}
@@ -69,7 +69,8 @@ export function Layout({
                   type="button"
                   onClick={() => void handleLogout()}
                   title={t('common.logout')}
-                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-100"
+                  aria-label={t('common.logout')}
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1.5 sm:px-2.5 text-xs font-medium text-slate-600 hover:bg-slate-100"
                 >
                   <LogOut className="h-3.5 w-3.5" />
                 </button>
