@@ -18,6 +18,7 @@ import {
 import { ApiError, authClient } from '../auth/authClient';
 import { useAuth } from '../auth/AuthContext';
 import { LanguageSwitcher } from '../components/LanguageSwitcher';
+import { usePageSeo } from '../hooks/usePageSeo';
 import { useI18n } from '../i18n/I18nContext';
 
 export function AuthPage() {
@@ -26,6 +27,13 @@ export function AuthPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const initialMode = location.pathname === '/register' ? 'register' : 'login';
+
+  usePageSeo({
+    title: t('seo.homeTitle'),
+    description: t('seo.homeDescription'),
+    canonicalPath: '/',
+    robots: location.pathname === '/' ? 'index, follow' : 'noindex, follow',
+  });
 
   const [mode, setMode] = useState<'login' | 'register'>(initialMode);
   const [registrationEnabled, setRegistrationEnabled] = useState(true);
@@ -135,11 +143,18 @@ export function AuthPage() {
     { number: '3', title: t('landing.step3Title'), description: t('landing.step3Text') },
   ];
 
+  const faqs = [
+    { q: t('landing.faq1Q'), a: t('landing.faq1A') },
+    { q: t('landing.faq2Q'), a: t('landing.faq2A') },
+    { q: t('landing.faq3Q'), a: t('landing.faq3A') },
+    { q: t('landing.faq4Q'), a: t('landing.faq4A') },
+  ];
+
   return (
     <div className="min-h-full flex flex-col bg-slate-50 text-slate-900">
       <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3">
-          <div className="flex items-center gap-2.5">
+          <Link to="/" className="flex items-center gap-2.5">
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-sm">
               <Compass className="h-5 w-5" />
             </span>
@@ -149,34 +164,57 @@ export function AuthPage() {
               </span>
               <span className="hidden sm:block text-[11px] text-slate-500">cachebuilder.de</span>
             </div>
-          </div>
-          <nav className="flex items-center gap-2 sm:gap-4 text-sm font-medium text-slate-600">
-            <button
-              type="button"
-              onClick={() => scrollToSection('funktionen')}
+          </Link>
+          <nav
+            aria-label="Hauptnavigation"
+            className="flex items-center gap-2 sm:gap-4 text-sm font-medium text-slate-600"
+          >
+            <a
+              href="#funktionen"
+              onClick={(e) => {
+                e.preventDefault();
+                scrollToSection('funktionen');
+              }}
               className="hidden md:inline hover:text-emerald-700 transition-colors"
             >
               {t('landing.navFeatures')}
-            </button>
-            <button
-              type="button"
-              onClick={() => scrollToSection('ablauf')}
+            </a>
+            <a
+              href="#ablauf"
+              onClick={(e) => {
+                e.preventDefault();
+                scrollToSection('ablauf');
+              }}
               className="hidden md:inline hover:text-emerald-700 transition-colors"
             >
               {t('landing.navHowItWorks')}
-            </button>
+            </a>
+            <a
+              href="#faq"
+              onClick={(e) => {
+                e.preventDefault();
+                scrollToSection('faq');
+              }}
+              className="hidden md:inline hover:text-emerald-700 transition-colors"
+            >
+              {t('landing.navFaq')}
+            </a>
             <LanguageSwitcher />
-            <button
-              type="button"
-              onClick={() => scrollToSection('auth-card')}
+            <a
+              href="#auth-card"
+              onClick={(e) => {
+                e.preventDefault();
+                scrollToSection('auth-card');
+              }}
               className="rounded-lg bg-emerald-600 px-3.5 py-1.5 text-xs sm:text-sm font-semibold text-white shadow-xs hover:bg-emerald-700 transition-colors"
             >
               {t('landing.navLogin')}
-            </button>
+            </a>
           </nav>
         </div>
       </header>
 
+      <main className="flex-1">
       <section className="relative overflow-hidden border-b border-slate-200 bg-gradient-to-br from-emerald-50 via-white to-teal-50">
         <div className="mx-auto grid max-w-6xl items-center gap-10 px-4 py-12 lg:grid-cols-12 lg:py-16">
           <div className="lg:col-span-7 space-y-6">
@@ -216,13 +254,16 @@ export function AuthPage() {
             </ul>
 
             <div className="flex flex-wrap items-center gap-3 pt-1">
-              <button
-                type="button"
-                onClick={() => scrollToSection('funktionen')}
+              <a
+                href="#funktionen"
+                onClick={(e) => {
+                  e.preventDefault();
+                  scrollToSection('funktionen');
+                }}
                 className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 shadow-xs hover:bg-slate-50"
               >
                 {t('landing.discoverFeatures')}
-              </button>
+              </a>
               <div className="inline-flex items-center gap-1.5 text-xs text-slate-500">
                 <Smartphone className="h-4 w-4 text-emerald-600" />
                 {t('landing.mobileNote')}
@@ -451,16 +492,48 @@ export function AuthPage() {
           </div>
 
           <div className="mt-10 text-center">
-            <button
-              type="button"
-              onClick={() => scrollToSection('auth-card')}
+            <a
+              href="#auth-card"
+              onClick={(e) => {
+                e.preventDefault();
+                scrollToSection('auth-card');
+              }}
               className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-6 py-3 text-sm font-semibold text-white shadow-sm hover:bg-emerald-700 transition-colors"
             >
               {registrationEnabled ? t('landing.ctaRegister') : t('landing.ctaLogin')}
-            </button>
+            </a>
           </div>
         </div>
       </section>
+
+      <section id="faq" className="border-t border-slate-200 bg-slate-50 scroll-mt-16">
+        <div className="mx-auto max-w-4xl px-4 py-14">
+          <div className="text-center max-w-2xl mx-auto">
+            <h2 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+              {t('landing.faqTitle')}
+            </h2>
+            <p className="mt-2 text-sm text-slate-600 sm:text-base">{t('landing.faqSubtitle')}</p>
+          </div>
+
+          <div className="mt-8 space-y-3">
+            {faqs.map((item) => (
+              <details
+                key={item.q}
+                className="group rounded-2xl border border-slate-200 bg-white p-5 shadow-xs"
+              >
+                <summary className="cursor-pointer list-none font-bold text-slate-900 text-sm sm:text-base flex items-center justify-between gap-4">
+                  <span>{item.q}</span>
+                  <span className="text-emerald-600 text-lg leading-none transition-transform group-open:rotate-45">
+                    +
+                  </span>
+                </summary>
+                <p className="mt-3 text-sm leading-relaxed text-slate-600">{item.a}</p>
+              </details>
+            ))}
+          </div>
+        </div>
+      </section>
+      </main>
 
       <footer className="mt-auto border-t border-slate-200 bg-slate-50 py-6 text-center text-xs text-slate-500">
         {t('landing.footer')}

@@ -21,6 +21,8 @@ class Game extends Model
         'status',
         'schema_version',
         'definition_json',
+        'starts_count',
+        'completions_count',
     ];
 
     protected function casts(): array
@@ -28,6 +30,8 @@ class Game extends Model
         return [
             'schema_version' => 'integer',
             'definition_json' => 'array',
+            'starts_count' => 'integer',
+            'completions_count' => 'integer',
         ];
     }
 
@@ -56,6 +60,10 @@ class Game extends Model
         $def['status'] = $this->status;
         $def['schemaVersion'] = $this->schema_version;
         $def['meta'] = $meta;
+        $def['stats'] = [
+            'startsCount' => (int) ($this->starts_count ?? 0),
+            'completionsCount' => (int) ($this->completions_count ?? 0),
+        ];
 
         return $def;
     }

@@ -8,8 +8,10 @@ import {
   Clock,
   Download,
   Gamepad2,
+  GitBranch,
   Globe,
   Image as ImageIcon,
+  Languages,
   MapPin,
   MessageSquare,
   Play,
@@ -32,6 +34,7 @@ import { MapCanvas } from '../components/MapCanvas';
 import { QrCodeDisplay } from '../components/QrCodeDisplay';
 import { ShareGameModal } from '../components/ShareGameModal';
 import { CharactersTab } from '../components/editor/CharactersTab';
+import { FlowchartTab } from '../components/editor/FlowchartTab';
 import { InputsTab } from '../components/editor/InputsTab';
 import { ItemsTab } from '../components/editor/ItemsTab';
 import { MediaTab } from '../components/editor/MediaTab';
@@ -39,7 +42,9 @@ import { MinigamesTab } from '../components/editor/MinigamesTab';
 import { RulesTab } from '../components/editor/RulesTab';
 import { SimulatorTab } from '../components/editor/SimulatorTab';
 import { TimersTab } from '../components/editor/TimersTab';
+import { TranslationsTab } from '../components/editor/TranslationsTab';
 import { getZoneCenter } from '../engine/geo';
+import { usePageSeo } from '../hooks/usePageSeo';
 import {
   generateId,
   generateQrCodeValue,
@@ -71,6 +76,8 @@ type EditorTab =
   | 'variables'
   | 'media'
   | 'rules'
+  | 'flowchart'
+  | 'translations'
   | 'simulator';
 
 const ZONE_COLORS = ['#059669', '#2563eb', '#d97706', '#dc2626', '#7c3aed', '#0891b2'];
@@ -79,6 +86,13 @@ export function EditorPage() {
   const { id } = useParams<{ id: string }>();
   const { locale, t } = useI18n();
   const [game, setGame] = useState<GameDefinition | null>(null);
+
+  usePageSeo({
+    title: game ? `${game.meta.title} – ${t('seo.editorTitle')}` : t('seo.editorTitle'),
+    description: t('seo.homeDescription'),
+    canonicalPath: id ? `/editor/${id}` : '/editor',
+    robots: 'noindex, nofollow',
+  });
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState<EditorTab>('overview');
   const [dirty, setDirty] = useState(false);
@@ -282,6 +296,8 @@ export function EditorPage() {
     },
     { id: 'media', label: t('editor.tab.media'), icon: ImageIcon, count: game.media.length },
     { id: 'rules', label: t('editor.tab.rules'), icon: Workflow, count: game.rules.length },
+    { id: 'flowchart', label: t('editor.tab.flowchart'), icon: GitBranch },
+    { id: 'translations', label: t('editor.tab.translations'), icon: Languages },
     { id: 'simulator', label: t('editor.tab.simulator'), icon: Play },
   ];
 
@@ -920,6 +936,52 @@ export function EditorPage() {
                     />
                     {t('editor.zones.showOnMap')}
                   </label>
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={selectedZone.vibrateOnEnter !== false}
+                      onChange={(e) =>
+                        updateGame((g) => ({
+                          ...g,
+                          zones: g.zones.map((z) =>
+                            z.id === selectedZone.id
+                              ? { ...z, vibrateOnEnter: e.target.checked }
+                              : z
+                          ),
+                        }))
+                      }
+                      className="h-4 w-4 accent-emerald-600"
+                    />
+                    {t('editor.zones.vibrateOnEnter')}
+                  </label>
+                  <div className="pt-1.5">
+                    <label className="block text-xs font-semibold text-slate-600 mb-1">
+                      {t('editor.zones.ambientAudio')}
+                    </label>
+                    <select
+                      value={selectedZone.ambientAudioMediaId || ''}
+                      onChange={(e) =>
+                        updateGame((g) => ({
+                          ...g,
+                          zones: g.zones.map((z) =>
+                            z.id === selectedZone.id
+                              ? { ...z, ambientAudioMediaId: e.target.value || undefined }
+                              : z
+                          ),
+                        }))
+                      }
+                      className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs"
+                    >
+                      <option value="">{t('common.none')}</option>
+                      {game.media
+                        .filter((m) => m.kind === 'audio')
+                        .map((m) => (
+                          <option key={m.id} value={m.id}>
+                            {m.label}
+                          </option>
+                        ))}
+                    </select>
+                  </div>
                 </div>
               </div>
             )}
@@ -955,6 +1017,10 @@ export function EditorPage() {
       {tab === 'timers' && <TimersTab game={game} updateGame={updateGame} />}
       {tab === 'media' && <MediaTab game={game} updateGame={updateGame} />}
       {tab === 'rules' && <RulesTab game={game} updateGame={updateGame} />}
+      {tab === 'flowchart' && (
+        <FlowchartTab game={game} onJumpToTab={(target) => setTab(target)} />
+      )}
+      {tab === 'translations' && <TranslationsTab game={game} updateGame={updateGame} />}
       {tab === 'simulator' && <SimulatorTab game={game} />}
 
       {tab === 'tasks' && (

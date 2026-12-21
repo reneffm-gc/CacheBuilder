@@ -61,6 +61,21 @@ function defaultConfigForType(
         unitMs: 180,
         showCheatSheet: true,
       };
+    case 'compass':
+      return {
+        type: 'compass',
+        targetBearingDeg: 135,
+        toleranceDeg: 20,
+        holdSeconds: 2,
+        hint: '',
+      };
+    case 'shake':
+      return {
+        type: 'shake',
+        targetShakes: 5,
+        sensitivity: 14,
+        hint: '',
+      };
   }
 }
 
@@ -173,6 +188,8 @@ export function MinigamesTab({ game, updateGame }: MinigamesTabProps) {
                       <option value="uvLight">{t('editor.minigames.type.uvLight')}</option>
                       <option value="hotspot">{t('editor.minigames.type.hotspot')}</option>
                       <option value="morse">{t('editor.minigames.type.morse')}</option>
+                      <option value="compass">{t('editor.minigames.type.compass')}</option>
+                      <option value="shake">{t('editor.minigames.type.shake')}</option>
                     </select>
                   </div>
                 </div>
@@ -750,6 +767,170 @@ export function MinigamesTab({ game, updateGame }: MinigamesTabProps) {
                       <span className="font-mono font-bold tracking-wider text-sky-700">
                         {encodeToMorse(cfg.morseText) || '—'}
                       </span>
+                    </div>
+                  </div>
+                )}
+
+                {/* COMPASS */}
+                {cfg.type === 'compass' && (
+                  <div className="space-y-3 rounded-xl bg-teal-50/60 border border-teal-100 p-3">
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 mb-1">
+                          {t('editor.minigames.compass.bearing')}
+                        </label>
+                        <input
+                          type="number"
+                          min={0}
+                          max={359}
+                          value={cfg.targetBearingDeg}
+                          onChange={(e) =>
+                            patchMinigame(mg.id, (m) => ({
+                              ...m,
+                              config:
+                                m.config.type === 'compass'
+                                  ? {
+                                      ...m.config,
+                                      targetBearingDeg:
+                                        ((Number(e.target.value) || 0) % 360 + 360) % 360,
+                                    }
+                                  : m.config,
+                            }))
+                          }
+                          className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm font-mono"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 mb-1">
+                          {t('editor.minigames.compass.tolerance')}
+                        </label>
+                        <input
+                          type="number"
+                          min={5}
+                          max={90}
+                          value={cfg.toleranceDeg}
+                          onChange={(e) =>
+                            patchMinigame(mg.id, (m) => ({
+                              ...m,
+                              config:
+                                m.config.type === 'compass'
+                                  ? { ...m.config, toleranceDeg: Number(e.target.value) || 20 }
+                                  : m.config,
+                            }))
+                          }
+                          className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 mb-1">
+                          {t('editor.minigames.compass.holdSeconds')}
+                        </label>
+                        <input
+                          type="number"
+                          min={0.5}
+                          max={10}
+                          step={0.5}
+                          value={cfg.holdSeconds ?? 2}
+                          onChange={(e) =>
+                            patchMinigame(mg.id, (m) => ({
+                              ...m,
+                              config:
+                                m.config.type === 'compass'
+                                  ? { ...m.config, holdSeconds: Number(e.target.value) || 2 }
+                                  : m.config,
+                            }))
+                          }
+                          className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm"
+                        />
+                      </div>
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-600 mb-1">
+                        {t('editor.minigames.lock.hint')}
+                      </label>
+                      <input
+                        type="text"
+                        value={cfg.hint || ''}
+                        onChange={(e) =>
+                          patchMinigame(mg.id, (m) => ({
+                            ...m,
+                            config:
+                              m.config.type === 'compass'
+                                ? { ...m.config, hint: e.target.value }
+                                : m.config,
+                          }))
+                        }
+                        className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {/* SHAKE */}
+                {cfg.type === 'shake' && (
+                  <div className="space-y-3 rounded-xl bg-orange-50/60 border border-orange-100 p-3">
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 mb-1">
+                          {t('editor.minigames.shake.target')}
+                        </label>
+                        <input
+                          type="number"
+                          min={1}
+                          max={30}
+                          value={cfg.targetShakes}
+                          onChange={(e) =>
+                            patchMinigame(mg.id, (m) => ({
+                              ...m,
+                              config:
+                                m.config.type === 'shake'
+                                  ? { ...m.config, targetShakes: Number(e.target.value) || 5 }
+                                  : m.config,
+                            }))
+                          }
+                          className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 mb-1">
+                          {t('editor.minigames.shake.sensitivity')}
+                        </label>
+                        <input
+                          type="number"
+                          min={6}
+                          max={35}
+                          value={cfg.sensitivity ?? 15}
+                          onChange={(e) =>
+                            patchMinigame(mg.id, (m) => ({
+                              ...m,
+                              config:
+                                m.config.type === 'shake'
+                                  ? { ...m.config, sensitivity: Number(e.target.value) || 15 }
+                                  : m.config,
+                            }))
+                          }
+                          className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm"
+                        />
+                      </div>
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-600 mb-1">
+                        {t('editor.minigames.lock.hint')}
+                      </label>
+                      <input
+                        type="text"
+                        value={cfg.hint || ''}
+                        onChange={(e) =>
+                          patchMinigame(mg.id, (m) => ({
+                            ...m,
+                            config:
+                              m.config.type === 'shake'
+                                ? { ...m.config, hint: e.target.value }
+                                : m.config,
+                          }))
+                        }
+                        className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm"
+                      />
                     </div>
                   </div>
                 )}

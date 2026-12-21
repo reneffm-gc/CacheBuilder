@@ -8,6 +8,12 @@ import {
 import { createDemoGame } from '../engine/sampleGame';
 import { normalizeGameDefinition, type GameDefinition, type MediaAsset } from '../engine/schema';
 
+export interface PlayEventPayload {
+  type: 'start' | 'complete';
+  completionCode?: string;
+  durationSeconds?: number;
+}
+
 export interface GameRepository {
   listGames(): Promise<GameDefinition[]>;
   getGame(idOrSlug: string): Promise<GameDefinition | null>;
@@ -16,6 +22,7 @@ export interface GameRepository {
   saveGame(game: GameDefinition): Promise<GameDefinition>;
   deleteGame(id: string): Promise<void>;
   uploadMedia?(gameId: string, file: File): Promise<MediaAsset>;
+  recordPlayEvent(slugOrId: string, event: PlayEventPayload): Promise<void>;
 }
 
 const STORAGE_KEY = 'cachebuilder:games:v1';
@@ -79,6 +86,21 @@ class LocalGameRepository implements GameRepository {
 
   async deleteGame(id: string): Promise<void> {
     const games = this.readAll().filter((g) => g.id !== id);
+    this.writeAll(games);
+  }
+
+  async recordPlayEvent(slugOrId: string, event: PlayEventPayload): Promise<void> {
+    const games = this.readAll();
+    const idx = games.findIndex((g) => g.id === slugOrId || g.slug === slugOrId);
+    if (idx < 0) return;
+    const current = games[idx].stats ?? { startsCount: 0, completionsCount: 0 };
+    games[idx] = {
+      ...games[idx],
+      stats: {
+        startsCount: current.startsCount + (event.type === 'start' ? 1 : 0),
+        completionsCount: current.completionsCount + (event.type === 'complete' ? 1 : 0),
+      },
+    };
     this.writeAll(games);
   }
 }
@@ -205,6 +227,21 @@ export class ApiGameRepository implements GameRepository {
       method: 'POST',
       body: formData,
     });
+  }
+
+  async recordPlayEvent(slugOrId: string, event: PlayEventPayload): Promise<void> {
+    try {
+      await this.request<void>(
+        `/play/${encodeURIComponent(slugOrId)}/events`,
+        {
+          method: 'POST',
+          body: JSON.stringify(event),
+        },
+        false
+      );
+    } catch {
+      // Statistik-Fehler dürfen das Spielen vor Ort niemals blockieren
+    }
   }
 }
 

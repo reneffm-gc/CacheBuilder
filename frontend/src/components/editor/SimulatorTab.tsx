@@ -1,9 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Backpack,
+  BookOpen,
   Clock,
   FastForward,
   Gamepad2,
+  Languages,
+  MapPin,
+  MessageSquare,
   QrCode,
   RotateCcw,
   User,
@@ -20,8 +24,12 @@ import {
   formatCoords,
   formatDistance,
   getZoneCenter,
+  relocateGameForPlayAnywhere,
 } from '../../engine/geo';
+import { localizeGame } from '../../engine/localizeGame';
 import {
+  advanceDialog,
+  closeDialog,
   completeMinigame,
   consumeAudioQueue,
   dismissCurrentInput,
@@ -33,6 +41,8 @@ import {
   getVisibleCharactersInZone,
   getVisibleItemsInZone,
   scanQrCode,
+  setPlayAnywhereAnchor,
+  setSimulatedClock,
   startGame,
   submitInputAnswer,
   tickTimers,
@@ -47,9 +57,12 @@ interface SimulatorTabProps {
   game: GameDefinition;
 }
 
-export function SimulatorTab({ game }: SimulatorTabProps) {
+export function SimulatorTab({ game: rawGame }: SimulatorTabProps) {
   const { t } = useI18n();
-  const [simState, setSimState] = useState<RuntimeState>(() => startGame(game));
+  const [previewLang, setPreviewLang] = useState<'orig' | 'de' | 'en'>('orig');
+  const [simTime, setSimTime] = useState('');
+  const [simDay, setSimDay] = useState<string>('');
+  const [simState, setSimState] = useState<RuntimeState>(() => startGame(rawGame));
   const [qrFeedback, setQrFeedback] = useState<string | null>(null);
   const [inputText, setInputText] = useState('');
   const [muted, setMuted] = useState(false);
@@ -58,6 +71,85 @@ export function SimulatorTab({ game }: SimulatorTabProps) {
     entityName: string;
     command: CommandDef;
   } | null>(null);
+  const prevInsideRef = useRef<string[]>([]);
+  const ambientAudioRef = useRef<HTMLAudioElement | null>(null);
+
+  const game = useMemo(() => {
+    const loc = previewLang === 'orig' ? rawGame : localizeGame(rawGame, previewLang);
+    if (loc.meta.playAnywhere && simState.playAnywhereAnchor) {
+      return relocateGameForPlayAnywhere(loc, simState.playAnywhereAnchor);
+    }
+    return loc;
+  }, [rawGame, previewLang, simState.playAnywhereAnchor]);
+
+  const applyClock = (nextTime: string, nextDay: string) => {
+    setSimTime(nextTime);
+    setSimDay(nextDay);
+    if (!nextTime && !nextDay) {
+      setSimState((s) => setSimulatedClock(s, null));
+      return;
+    }
+    const base = new Date();
+    if (nextDay !== '') {
+      const targetDay = Number(nextDay);
+      const diff = (targetDay - base.getDay() + 7) % 7;
+      base.setDate(base.getDate() + diff);
+    }
+    if (nextTime && /^\d{2}:\d{2}$/.test(nextTime)) {
+      const [h, m] = nextTime.split(':').map(Number);
+      base.setHours(h, m, 0, 0);
+    }
+    setSimState((s) => setSimulatedClock(s, base.toISOString()));
+  };
+
+  // Zonen-Vibration & Ambient-Audio
+  useEffect(() => {
+    const prev = prevInsideRef.current;
+    const newlyEntered = simState.insideZoneIds.filter((id) => !prev.includes(id));
+    prevInsideRef.current = simState.insideZoneIds;
+
+    if (!muted) {
+      for (const zid of newlyEntered) {
+        const zone = game.zones.find((z) => z.id === zid);
+        if (zone && zone.vibrateOnEnter !== false) {
+          navigator.vibrate?.([80, 40, 80]);
+        }
+      }
+    }
+
+    const activeAmbient = game.zones.find(
+      (z) => simState.insideZoneIds.includes(z.id) && z.ambientAudioMediaId
+    );
+    const asset = activeAmbient?.ambientAudioMediaId
+      ? game.media.find((m) => m.id === activeAmbient.ambientAudioMediaId && m.kind === 'audio')
+      : undefined;
+
+    if (!asset || muted || simState.status === 'finished') {
+      ambientAudioRef.current?.pause();
+      ambientAudioRef.current = null;
+      return;
+    }
+
+    if (ambientAudioRef.current?.dataset.src === asset.url) {
+      void ambientAudioRef.current.play().catch(() => {});
+      return;
+    }
+
+    ambientAudioRef.current?.pause();
+    const audio = new Audio(asset.url);
+    audio.loop = true;
+    audio.volume = 0.4;
+    audio.dataset.src = asset.url;
+    ambientAudioRef.current = audio;
+    void audio.play().catch(() => {});
+  }, [simState.insideZoneIds, simState.status, game.zones, game.media, muted]);
+
+  useEffect(() => {
+    return () => {
+      ambientAudioRef.current?.pause();
+      ambientAudioRef.current = null;
+    };
+  }, []);
 
   const taskStatusLabels: Record<TaskStatus, string> = {
     inactive: t('taskStatus.inactive'),
@@ -130,6 +222,17 @@ export function SimulatorTab({ game }: SimulatorTabProps) {
     ? game.minigames.find((m) => m.id === currentMinigameId) ?? null
     : null;
 
+  const activeDialogDef = simState.activeDialog
+    ? game.dialogs.find((d) => d.id === simState.activeDialog?.dialogId) ?? null
+    : null;
+  const activeDialogNode =
+    activeDialogDef && simState.activeDialog
+      ? activeDialogDef.nodes.find((n) => n.id === simState.activeDialog?.currentNodeId) ?? null
+      : null;
+  const activeDialogMedia = activeDialogNode?.mediaId
+    ? game.media.find((m) => m.id === activeDialogNode.mediaId && m.kind === 'image')
+    : undefined;
+
   const inventoryItems = getInventoryItems(game, simState);
   const usableTargets = getUsableTargetItems(game, simState);
   const runningTimers = game.timers.filter((tm) => simState.timerStates[tm.id]?.running);
@@ -158,6 +261,78 @@ export function SimulatorTab({ game }: SimulatorTabProps) {
               <RotateCcw className="h-3.5 w-3.5" /> {t('common.restart')}
             </button>
           </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs">
+          <span className="inline-flex items-center gap-1 font-semibold text-slate-600">
+            <Languages className="h-3.5 w-3.5 text-emerald-600" />
+            {t('sim.previewLang')}:
+          </span>
+          <select
+            value={previewLang}
+            onChange={(e) => setPreviewLang(e.target.value as 'orig' | 'de' | 'en')}
+            className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs"
+          >
+            <option value="orig">Original</option>
+            <option value="de">DE</option>
+            <option value="en">EN</option>
+          </select>
+
+          <span className="ml-2 inline-flex items-center gap-1 font-semibold text-slate-600">
+            <Clock className="h-3.5 w-3.5 text-amber-600" />
+            {t('sim.simClock')}:
+          </span>
+          <input
+            type="time"
+            value={simTime}
+            onChange={(e) => applyClock(e.target.value, simDay)}
+            className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs"
+          />
+          <select
+            value={simDay}
+            onChange={(e) => applyClock(simTime, e.target.value)}
+            className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs"
+          >
+            <option value="">{t('sim.realDay')}</option>
+            <option value="1">Mo</option>
+            <option value="2">Di</option>
+            <option value="3">Mi</option>
+            <option value="4">Do</option>
+            <option value="5">Fr</option>
+            <option value="6">Sa</option>
+            <option value="0">So</option>
+          </select>
+          {(simTime || simDay) && (
+            <button
+              type="button"
+              onClick={() => applyClock('', '')}
+              className="text-[11px] text-slate-500 hover:text-slate-800 underline"
+            >
+              Reset
+            </button>
+          )}
+          {game.meta.playAnywhere && (
+            <button
+              type="button"
+              onClick={() =>
+                setSimState((s) =>
+                  setPlayAnywhereAnchor(
+                    s,
+                    s.playerPosition ?? {
+                      lat: rawGame.meta.startLocation.lat + 0.002,
+                      lng: rawGame.meta.startLocation.lng + 0.002,
+                    }
+                  )
+                )
+              }
+              className="ml-auto inline-flex items-center gap-1 rounded-lg bg-emerald-50 border border-emerald-200 px-2 py-1 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-100"
+            >
+              <MapPin className="h-3 w-3" />
+              {simState.playAnywhereAnchor
+                ? t('sim.playAnywhereReset')
+                : t('sim.playAnywhereAnchor')}
+            </button>
+          )}
         </div>
 
         <MapCanvas
@@ -189,6 +364,11 @@ export function SimulatorTab({ game }: SimulatorTabProps) {
             {simState.finishInfo.finalCoordinates && (
               <div className="mt-3 rounded-lg bg-white px-3 py-2 font-mono text-sm font-bold text-emerald-800 border border-emerald-200">
                 {simState.finishInfo.finalCoordinates}
+              </div>
+            )}
+            {simState.finishInfo.completionCode && (
+              <div className="mt-2 rounded-lg bg-emerald-100/80 px-3 py-1.5 font-mono text-xs font-bold text-emerald-900">
+                {t('player.completionCodeLabel')}: {simState.finishInfo.completionCode}
               </div>
             )}
           </div>
@@ -294,6 +474,61 @@ export function SimulatorTab({ game }: SimulatorTabProps) {
             }
             onClose={() => setSimState((s) => dismissCurrentMinigame(s))}
           />
+        )}
+
+        {activeDialogDef && activeDialogNode && (
+          <div className="rounded-2xl border border-fuchsia-300 bg-fuchsia-50 p-4 shadow-sm space-y-2.5">
+            <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-fuchsia-700">
+              <MessageSquare className="h-3.5 w-3.5" />
+              {activeDialogNode.speaker || activeDialogDef.name}
+            </div>
+            {activeDialogMedia && (
+              <img
+                src={activeDialogMedia.url}
+                alt={activeDialogMedia.label}
+                className="w-full max-h-36 object-cover rounded-xl border border-fuchsia-200"
+              />
+            )}
+            <p className="text-sm text-slate-900">{activeDialogNode.text}</p>
+            <div className="flex flex-col gap-1.5">
+              {activeDialogNode.choices.map((ch) => (
+                <button
+                  key={ch.id}
+                  type="button"
+                  onClick={() =>
+                    setSimState((s) => advanceDialog(game, s, ch.id).state)
+                  }
+                  className="rounded-lg bg-fuchsia-600 px-3 py-1.5 text-left text-xs font-semibold text-white hover:bg-fuchsia-700"
+                >
+                  {ch.label}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={() => setSimState((s) => closeDialog(s))}
+              className="text-xs text-fuchsia-700 hover:underline"
+            >
+              {t('common.close')}
+            </button>
+          </div>
+        )}
+
+        {simState.notes.length > 0 && (
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm space-y-2">
+            <h3 className="flex items-center gap-1.5 text-sm font-bold text-slate-900">
+              <BookOpen className="h-4 w-4 text-amber-600" />
+              {t('player.notebookTitle')} ({simState.notes.length})
+            </h3>
+            <div className="space-y-1.5">
+              {simState.notes.map((n) => (
+                <div key={n.id} className="rounded-lg bg-amber-50 border border-amber-100 px-2.5 py-1.5 text-xs">
+                  <div className="font-bold text-slate-900">{n.title}</div>
+                  <div className="text-slate-700">{n.text}</div>
+                </div>
+              ))}
+            </div>
+          </div>
         )}
 
         {pendingTarget && (

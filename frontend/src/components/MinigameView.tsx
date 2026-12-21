@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ChevronDown,
   ChevronUp,
+  Compass,
   Crosshair,
   Flashlight,
   HelpCircle,
@@ -9,6 +10,7 @@ import {
   Play,
   Radar,
   Radio,
+  Smartphone,
   Square,
   X,
 } from 'lucide-react';
@@ -26,6 +28,7 @@ import {
 } from '../engine/morse';
 import type { RuntimeState } from '../engine/runtime';
 import type {
+  CompassMinigameConfig,
   GameDefinition,
   HotColdMinigameConfig,
   HotspotMinigameConfig,
@@ -33,6 +36,7 @@ import type {
   LockMinigameConfig,
   MinigameDef,
   MorseMinigameConfig,
+  ShakeMinigameConfig,
   UvLightMinigameConfig,
 } from '../engine/schema';
 import { useI18n } from '../i18n/I18nContext';
@@ -72,6 +76,10 @@ export function MinigameView({
       <Flashlight className="h-4 w-4 text-violet-600" />
     ) : cfg.type === 'hotspot' ? (
       <Crosshair className="h-4 w-4 text-emerald-600" />
+    ) : cfg.type === 'compass' ? (
+      <Compass className="h-4 w-4 text-teal-600" />
+    ) : cfg.type === 'shake' ? (
+      <Smartphone className="h-4 w-4 text-orange-600" />
     ) : (
       <Radio className="h-4 w-4 text-sky-600" />
     );
@@ -143,6 +151,20 @@ export function MinigameView({
           key={minigame.id}
           config={cfg}
           muted={muted}
+          onSolved={() => onComplete('solved')}
+        />
+      )}
+      {cfg.type === 'compass' && (
+        <CompassView
+          key={minigame.id}
+          config={cfg}
+          onSolved={() => onComplete('solved')}
+        />
+      )}
+      {cfg.type === 'shake' && (
+        <ShakeView
+          key={minigame.id}
+          config={cfg}
           onSolved={() => onComplete('solved')}
         />
       )}
@@ -920,6 +942,342 @@ function MorseView({
         </div>
         {error && <p className="text-xs font-medium text-red-600">{error}</p>}
       </form>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// 6. Echter Kompass & Himmelsrichtung (DeviceOrientation + Slider Fallback)
+// ---------------------------------------------------------------------------
+function angularDiffDeg(a: number, b: number): number {
+  const diff = Math.abs((((a - b) % 360) + 540) % 360 - 180);
+  return diff;
+}
+
+function polarToCartesian(cx: number, cy: number, r: number, angleDeg: number) {
+  const rad = ((angleDeg - 90) * Math.PI) / 180;
+  return { x: cx + r * Math.cos(rad), y: cy + r * Math.sin(rad) };
+}
+
+function describeArcWedge(
+  cx: number,
+  cy: number,
+  r: number,
+  startAngle: number,
+  endAngle: number
+): string {
+  const start = polarToCartesian(cx, cy, r, endAngle);
+  const end = polarToCartesian(cx, cy, r, startAngle);
+  const largeArc = endAngle - startAngle <= 180 ? '0' : '1';
+  return `M ${cx} ${cy} L ${start.x} ${start.y} A ${r} ${r} 0 ${largeArc} 0 ${end.x} ${end.y} Z`;
+}
+
+function CompassView({
+  config,
+  onSolved,
+}: {
+  config: CompassMinigameConfig;
+  onSolved: () => void;
+}) {
+  const { t } = useI18n();
+  const target = ((config.targetBearingDeg % 360) + 360) % 360;
+  const tolerance = Math.max(5, Math.min(90, config.toleranceDeg || 20));
+  const holdSeconds = Math.max(0.5, config.holdSeconds ?? 2);
+
+  const [heading, setHeading] = useState<number>(0);
+  const [sensorActive, setSensorActive] = useState(false);
+  const [needsPermission, setNeedsPermission] = useState(() => {
+    const ctor = window.DeviceOrientationEvent as
+      | (typeof DeviceOrientationEvent & { requestPermission?: () => Promise<string> })
+      | undefined;
+    return typeof ctor?.requestPermission === 'function';
+  });
+  const [holdProgress, setHoldProgress] = useState(0);
+  const [showHint, setShowHint] = useState(false);
+  const solvedRef = useRef(false);
+
+  const inTarget = angularDiffDeg(heading, target) <= tolerance;
+
+  useEffect(() => {
+    if (needsPermission) return;
+    const handleOrientation = (evt: DeviceOrientationEvent) => {
+      const webkit = (evt as DeviceOrientationEvent & { webkitCompassHeading?: number })
+        .webkitCompassHeading;
+      let next: number | null = null;
+      if (typeof webkit === 'number' && !Number.isNaN(webkit)) {
+        next = webkit;
+      } else if (typeof evt.alpha === 'number' && !Number.isNaN(evt.alpha)) {
+        next = (360 - evt.alpha) % 360;
+      }
+      if (next !== null) {
+        setSensorActive(true);
+        setHeading(Math.round(((next % 360) + 360) % 360));
+      }
+    };
+    window.addEventListener('deviceorientation', handleOrientation, true);
+    return () => window.removeEventListener('deviceorientation', handleOrientation, true);
+  }, [needsPermission]);
+
+  const requestCompassPermission = async () => {
+    try {
+      const ctor = window.DeviceOrientationEvent as unknown as {
+        requestPermission?: () => Promise<string>;
+      };
+      if (typeof ctor?.requestPermission === 'function') {
+        const res = await ctor.requestPermission();
+        if (res === 'granted') {
+          setNeedsPermission(false);
+        }
+      }
+    } catch {
+      // Fallback-Slider bleibt nutzbar
+    }
+  };
+
+  useEffect(() => {
+    if (solvedRef.current) return;
+    if (!inTarget) {
+      setHoldProgress(0);
+      return;
+    }
+    const stepMs = 100;
+    const inc = (stepMs / (holdSeconds * 1000)) * 100;
+    const id = window.setInterval(() => {
+      setHoldProgress((prev) => {
+        const next = Math.min(100, prev + inc);
+        if (next >= 100 && !solvedRef.current) {
+          solvedRef.current = true;
+          navigator.vibrate?.([40, 30, 80]);
+          window.setTimeout(onSolved, 200);
+        }
+        return next;
+      });
+    }, stepMs);
+    return () => window.clearInterval(id);
+  }, [inTarget, holdSeconds, onSolved]);
+
+  const wedgePath = describeArcWedge(100, 100, 78, target - tolerance, target + tolerance);
+
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-col items-center gap-2 rounded-2xl bg-slate-900 px-4 py-4 text-white">
+        <svg viewBox="0 0 200 200" className="h-44 w-44">
+          <circle cx="100" cy="100" r="82" fill="#0f172a" stroke="#334155" strokeWidth="4" />
+          <path d={wedgePath} fill={inTarget ? '#10b981' : '#0ea5e9'} fillOpacity="0.28" />
+          <text x="100" y="14" textAnchor="middle" fill="#cbd5e1" fontSize="11" fontWeight="700">N</text>
+          <text x="190" y="104" textAnchor="middle" fill="#cbd5e1" fontSize="11" fontWeight="700">O</text>
+          <text x="100" y="195" textAnchor="middle" fill="#cbd5e1" fontSize="11" fontWeight="700">S</text>
+          <text x="10" y="104" textAnchor="middle" fill="#cbd5e1" fontSize="11" fontWeight="700">W</text>
+          <g transform={`rotate(${heading} 100 100)`}>
+            <polygon points="100,26 92,100 108,100" fill={inTarget ? '#34d399' : '#f43f5e'} />
+            <polygon points="100,174 92,100 108,100" fill="#64748b" />
+          </g>
+          <circle cx="100" cy="100" r="6" fill="#f8fafc" />
+        </svg>
+
+        <div className="text-center">
+          <div className="font-mono text-2xl font-bold">{heading}°</div>
+          <div className="text-xs text-slate-300">
+            {inTarget
+              ? t('minigame.compass.holding')
+              : t('minigame.compass.targetLabel', { deg: target, tol: tolerance })}
+          </div>
+        </div>
+
+        <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-700">
+          <div
+            className="h-full rounded-full bg-emerald-400 transition-all duration-100"
+            style={{ width: `${holdProgress}%` }}
+          />
+        </div>
+
+        {needsPermission && (
+          <button
+            type="button"
+            onClick={() => void requestCompassPermission()}
+            className="mt-1 rounded-lg bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-500"
+          >
+            {t('minigame.compass.enableSensor')}
+          </button>
+        )}
+      </div>
+
+      {!sensorActive && (
+        <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-2">
+          <p className="text-[11px] text-slate-600">{t('minigame.compass.manualFallback')}</p>
+          <input
+            type="range"
+            min={0}
+            max={359}
+            value={heading}
+            onChange={(e) => setHeading(Number(e.target.value))}
+            className="w-full accent-teal-600"
+          />
+          <div className="flex justify-center gap-1.5">
+            {[
+              { label: 'N', deg: 0 },
+              { label: 'O', deg: 90 },
+              { label: 'S', deg: 180 },
+              { label: 'W', deg: 270 },
+            ].map((dir) => (
+              <button
+                key={dir.label}
+                type="button"
+                onClick={() => setHeading(dir.deg)}
+                className="rounded-lg border border-slate-300 bg-white px-3 py-1 text-xs font-bold text-slate-700 hover:bg-teal-50"
+              >
+                {dir.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {config.hint && (
+        <div>
+          <button
+            type="button"
+            onClick={() => setShowHint((h) => !h)}
+            className="inline-flex items-center gap-1 text-xs font-medium text-teal-700 hover:underline"
+          >
+            <HelpCircle className="h-3.5 w-3.5" />
+            {t('minigame.lock.hintLabel')}
+          </button>
+          {showHint && (
+            <p className="mt-1 rounded-lg bg-teal-50 border border-teal-200 px-3 py-2 text-xs text-teal-900">
+              {config.hint}
+            </p>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// 7. Schüttel-Geste (DeviceMotion + Button Fallback)
+// ---------------------------------------------------------------------------
+function ShakeView({
+  config,
+  onSolved,
+}: {
+  config: ShakeMinigameConfig;
+  onSolved: () => void;
+}) {
+  const { t } = useI18n();
+  const targetShakes = Math.max(1, config.targetShakes || 5);
+  const sensitivity = Math.max(6, config.sensitivity || 15);
+
+  const [shakes, setShakes] = useState(0);
+  const [pulse, setPulse] = useState(false);
+  const [needsPermission, setNeedsPermission] = useState(() => {
+    const ctor = window.DeviceMotionEvent as
+      | (typeof DeviceMotionEvent & { requestPermission?: () => Promise<string> })
+      | undefined;
+    return typeof ctor?.requestPermission === 'function';
+  });
+  const lastShakeRef = useRef(0);
+  const solvedRef = useRef(false);
+
+  const registerShake = () => {
+    if (solvedRef.current) return;
+    const now = Date.now();
+    if (now - lastShakeRef.current < 280) return;
+    lastShakeRef.current = now;
+    navigator.vibrate?.(35);
+    setPulse(true);
+    window.setTimeout(() => setPulse(false), 180);
+
+    setShakes((prev) => {
+      const next = Math.min(targetShakes, prev + 1);
+      if (next >= targetShakes && !solvedRef.current) {
+        solvedRef.current = true;
+        navigator.vibrate?.([40, 30, 80]);
+        window.setTimeout(onSolved, 250);
+      }
+      return next;
+    });
+  };
+
+  useEffect(() => {
+    if (needsPermission) return;
+    const handleMotion = (evt: DeviceMotionEvent) => {
+      const acc = evt.accelerationIncludingGravity;
+      if (!acc) return;
+      const magnitude = Math.sqrt(
+        (acc.x ?? 0) ** 2 + (acc.y ?? 0) ** 2 + (acc.z ?? 0) ** 2
+      );
+      if (Math.abs(magnitude - 9.81) >= sensitivity) {
+        registerShake();
+      }
+    };
+    window.addEventListener('devicemotion', handleMotion);
+    return () => window.removeEventListener('devicemotion', handleMotion);
+  }, [needsPermission, sensitivity]);
+
+  const requestMotionPermission = async () => {
+    try {
+      const ctor = window.DeviceMotionEvent as unknown as {
+        requestPermission?: () => Promise<string>;
+      };
+      if (typeof ctor?.requestPermission === 'function') {
+        const res = await ctor.requestPermission();
+        if (res === 'granted') {
+          setNeedsPermission(false);
+        }
+      }
+    } catch {
+      // Button-Fallback bleibt nutzbar
+    }
+  };
+
+  const progress = Math.round((shakes / targetShakes) * 100);
+
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-col items-center gap-3 rounded-2xl bg-slate-900 px-4 py-5 text-white">
+        <div
+          className={`flex h-20 w-20 items-center justify-center rounded-2xl border-2 transition-transform duration-150 ${
+            pulse
+              ? 'scale-110 rotate-12 border-orange-300 bg-orange-500/40'
+              : 'border-slate-600 bg-slate-800'
+          }`}
+        >
+          <Smartphone className="h-10 w-10 text-orange-400" />
+        </div>
+        <div className="font-mono text-lg font-bold">
+          {shakes} / {targetShakes}
+        </div>
+        <div className="h-3 w-full overflow-hidden rounded-full bg-slate-700">
+          <div
+            className="h-full rounded-full bg-gradient-to-r from-amber-400 to-orange-500 transition-all duration-150"
+            style={{ width: `${progress}%` }}
+          />
+        </div>
+        {needsPermission && (
+          <button
+            type="button"
+            onClick={() => void requestMotionPermission()}
+            className="rounded-lg bg-orange-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-orange-500"
+          >
+            {t('minigame.shake.enableSensor')}
+          </button>
+        )}
+      </div>
+
+      <button
+        type="button"
+        onClick={registerShake}
+        className="w-full rounded-xl bg-orange-600 py-2.5 text-sm font-semibold text-white hover:bg-orange-700 active:scale-[0.98]"
+      >
+        {t('minigame.shake.button')}
+      </button>
+
+      {config.hint && (
+        <p className="rounded-lg bg-orange-50 border border-orange-200 px-3 py-2 text-xs text-orange-900">
+          {config.hint}
+        </p>
+      )}
     </div>
   );
 }

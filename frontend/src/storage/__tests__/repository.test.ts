@@ -141,4 +141,21 @@ describe('authClient & ApiGameRepository', () => {
     expect(fetchMock.mock.calls[4][1].body).toBeInstanceOf(FormData);
     expect(fetchMock.mock.calls[4][1].headers['Content-Type']).toBeUndefined();
   });
+
+  it('records anonymous play events without Authorization header', async () => {
+    setAuthToken('tok_owner');
+    const fetchMock = vi.fn().mockResolvedValueOnce(mockJsonResponse(200, { ok: true }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const repo = new ApiGameRepository('https://cachebuilder.de/api');
+    await repo.recordPlayEvent('my-cache', {
+      type: 'complete',
+      completionCode: 'CB-1234-AB',
+      durationSeconds: 300,
+    });
+
+    expect(fetchMock.mock.calls[0][0]).toBe('https://cachebuilder.de/api/play/my-cache/events');
+    expect(fetchMock.mock.calls[0][1].method).toBe('POST');
+    expect(fetchMock.mock.calls[0][1].headers.Authorization).toBeUndefined();
+  });
 });

@@ -1,4 +1,4 @@
-import type { LatLng, Zone } from './schema';
+import type { GameDefinition, LatLng, Zone } from './schema';
 
 const EARTH_RADIUS_METERS = 6371000;
 const COMPASS_LABELS = ['N', 'NO', 'O', 'SO', 'S', 'SW', 'W', 'NW'] as const;
@@ -115,4 +115,77 @@ export function formatDistance(meters: number): string {
 
 export function formatCoords(pos: LatLng): string {
   return `${pos.lat.toFixed(5)}, ${pos.lng.toFixed(5)}`;
+}
+
+export function shiftPointRelative(point: LatLng, origin: LatLng, anchor: LatLng): LatLng {
+  const dLat = point.lat - origin.lat;
+  const origCos = Math.cos(toRadians(origin.lat));
+  const anchorCos = Math.max(0.2, Math.cos(toRadians(anchor.lat)));
+  const dLng = (point.lng - origin.lng) * (origCos / anchorCos);
+  return {
+    lat: Number((anchor.lat + dLat).toFixed(6)),
+    lng: Number((anchor.lng + dLng).toFixed(6)),
+  };
+}
+
+export function relocateGameForPlayAnywhere(
+  game: GameDefinition,
+  anchor: LatLng
+): GameDefinition {
+  const origin = game.meta.startLocation;
+  const zones: Zone[] = game.zones.map((zone) => {
+    if (zone.shape.type === 'circle') {
+      return {
+        ...zone,
+        shape: {
+          ...zone.shape,
+          center: shiftPointRelative(zone.shape.center, origin, anchor),
+        },
+      };
+    }
+    return {
+      ...zone,
+      shape: {
+        ...zone.shape,
+        points: zone.shape.points.map((pt) => shiftPointRelative(pt, origin, anchor)),
+      },
+    };
+  });
+
+  const minigames = (game.minigames ?? []).map((mg) => {
+    if (
+      mg.config.type === 'hotCold' &&
+      !mg.config.targetZoneId &&
+      typeof mg.config.targetLat === 'number' &&
+      typeof mg.config.targetLng === 'number'
+    ) {
+      const shifted = shiftPointRelative(
+        { lat: mg.config.targetLat, lng: mg.config.targetLng },
+        origin,
+        anchor
+      );
+      return {
+        ...mg,
+        config: {
+          ...mg.config,
+          targetLat: shifted.lat,
+          targetLng: shifted.lng,
+        },
+      };
+    }
+    return mg;
+  });
+
+  return {
+    ...game,
+    meta: {
+      ...game.meta,
+      startLocation: {
+        lat: Number(anchor.lat.toFixed(6)),
+        lng: Number(anchor.lng.toFixed(6)),
+      },
+    },
+    zones,
+    minigames,
+  };
 }

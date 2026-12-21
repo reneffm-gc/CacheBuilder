@@ -105,6 +105,12 @@ export function RulesTab({ game, updateGame }: RulesTabProps) {
           outcome: 'solved',
         };
         break;
+      case 'onDialogEnd':
+        trigger = {
+          type: 'onDialogEnd',
+          dialogId: game.dialogs[0]?.id ?? '',
+        };
+        break;
     }
     patchRule(ruleId, (r) => ({ ...r, trigger }));
   };
@@ -246,6 +252,7 @@ export function RulesTab({ game, updateGame }: RulesTabProps) {
                       <option value="onInputAnswer">{t('rules.trigInputAnswer')}</option>
                       <option value="onTimerExpire">{t('rules.trigTimerExpire')}</option>
                       <option value="onMinigameResult">{t('rules.trigMinigameResult')}</option>
+                      <option value="onDialogEnd">{t('rules.trigDialogEnd')}</option>
                     </select>
 
                     {(rule.trigger.type === 'onZoneEnter' ||
@@ -518,6 +525,26 @@ export function RulesTab({ game, updateGame }: RulesTabProps) {
                         </select>
                       </>
                     )}
+
+                    {rule.trigger.type === 'onDialogEnd' && (
+                      <select
+                        value={rule.trigger.dialogId}
+                        onChange={(e) =>
+                          patchRule(rule.id, (r) => ({
+                            ...r,
+                            trigger: { type: 'onDialogEnd', dialogId: e.target.value },
+                          }))
+                        }
+                        className="rounded-lg border border-blue-200 bg-white px-2.5 py-1.5 text-sm"
+                      >
+                        <option value="">{t('rules.selectBranchDialog')}</option>
+                        {game.dialogs.map((d) => (
+                          <option key={d.id} value={d.id}>
+                            {d.name}
+                          </option>
+                        ))}
+                      </select>
+                    )}
                   </div>
                 </div>
 
@@ -593,6 +620,20 @@ export function RulesTab({ game, updateGame }: RulesTabProps) {
                                 minigameId: game.minigames[0]?.id ?? '',
                               };
                               break;
+                            case 'timeWindow':
+                              nextCond = {
+                                type: 'timeWindow',
+                                startTime: '20:00',
+                                endTime: '06:00',
+                                daysOfWeek: [],
+                              };
+                              break;
+                            case 'allZonesVisited':
+                              nextCond = {
+                                type: 'allZonesVisited',
+                                zoneIds: game.zones[0] ? [game.zones[0].id] : [],
+                              };
+                              break;
                             default:
                               nextCond = {
                                 type: 'taskStatus',
@@ -614,6 +655,8 @@ export function RulesTab({ game, updateGame }: RulesTabProps) {
                         <option value="timerRunning">{t('rules.condTimerRunning')}</option>
                         <option value="characterInZone">{t('rules.condCharInZone')}</option>
                         <option value="minigameSolved">{t('rules.condMinigameSolved')}</option>
+                        <option value="timeWindow">{t('rules.condTimeWindow')}</option>
+                        <option value="allZonesVisited">{t('rules.condAllZonesVisited')}</option>
                       </select>
 
                       {cond.type === 'variableCompare' && (
@@ -944,6 +987,149 @@ export function RulesTab({ game, updateGame }: RulesTabProps) {
                         </>
                       )}
 
+                      {cond.type === 'timeWindow' && (
+                        <div className="flex flex-wrap items-center gap-2">
+                          <label className="inline-flex items-center gap-1 text-xs">
+                            <input
+                              type="checkbox"
+                              checked={Boolean(cond.negated)}
+                              onChange={(e) =>
+                                patchRule(rule.id, (r) => ({
+                                  ...r,
+                                  conditions: r.conditions.map((c, i) =>
+                                    i === idx && c.type === 'timeWindow'
+                                      ? { ...c, negated: e.target.checked }
+                                      : c
+                                  ),
+                                }))
+                              }
+                            />
+                            {t('common.not')}
+                          </label>
+                          <input
+                            type="time"
+                            value={cond.startTime || ''}
+                            onChange={(e) =>
+                              patchRule(rule.id, (r) => ({
+                                ...r,
+                                conditions: r.conditions.map((c, i) =>
+                                  i === idx && c.type === 'timeWindow'
+                                    ? { ...c, startTime: e.target.value || undefined }
+                                    : c
+                                ),
+                              }))
+                            }
+                            className="rounded-lg border border-amber-200 bg-white px-2 py-1 text-xs"
+                          />
+                          <span className="text-xs text-slate-500">–</span>
+                          <input
+                            type="time"
+                            value={cond.endTime || ''}
+                            onChange={(e) =>
+                              patchRule(rule.id, (r) => ({
+                                ...r,
+                                conditions: r.conditions.map((c, i) =>
+                                  i === idx && c.type === 'timeWindow'
+                                    ? { ...c, endTime: e.target.value || undefined }
+                                    : c
+                                ),
+                              }))
+                            }
+                            className="rounded-lg border border-amber-200 bg-white px-2 py-1 text-xs"
+                          />
+                          <div className="flex gap-1">
+                            {[
+                              { d: 1, l: 'Mo' },
+                              { d: 2, l: 'Di' },
+                              { d: 3, l: 'Mi' },
+                              { d: 4, l: 'Do' },
+                              { d: 5, l: 'Fr' },
+                              { d: 6, l: 'Sa' },
+                              { d: 0, l: 'So' },
+                            ].map(({ d, l }) => {
+                              const active = (cond.daysOfWeek ?? []).includes(d);
+                              return (
+                                <button
+                                  key={d}
+                                  type="button"
+                                  onClick={() =>
+                                    patchRule(rule.id, (r) => ({
+                                      ...r,
+                                      conditions: r.conditions.map((c, i) => {
+                                        if (i !== idx || c.type !== 'timeWindow') return c;
+                                        const cur = c.daysOfWeek ?? [];
+                                        const next = active
+                                          ? cur.filter((x) => x !== d)
+                                          : [...cur, d];
+                                        return { ...c, daysOfWeek: next };
+                                      }),
+                                    }))
+                                  }
+                                  className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                                    active
+                                      ? 'bg-amber-600 text-white'
+                                      : 'border border-amber-200 bg-white text-slate-600'
+                                  }`}
+                                >
+                                  {l}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
+
+                      {cond.type === 'allZonesVisited' && (
+                        <div className="flex flex-wrap items-center gap-2">
+                          <label className="inline-flex items-center gap-1 text-xs">
+                            <input
+                              type="checkbox"
+                              checked={Boolean(cond.negated)}
+                              onChange={(e) =>
+                                patchRule(rule.id, (r) => ({
+                                  ...r,
+                                  conditions: r.conditions.map((c, i) =>
+                                    i === idx && c.type === 'allZonesVisited'
+                                      ? { ...c, negated: e.target.checked }
+                                      : c
+                                  ),
+                                }))
+                              }
+                            />
+                            {t('common.not')}
+                          </label>
+                          {game.zones.map((z) => {
+                            const checked = cond.zoneIds.includes(z.id);
+                            return (
+                              <label
+                                key={z.id}
+                                className="inline-flex items-center gap-1 rounded bg-white border border-amber-200 px-2 py-0.5 text-[11px] cursor-pointer"
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  onChange={(e) =>
+                                    patchRule(rule.id, (r) => ({
+                                      ...r,
+                                      conditions: r.conditions.map((c, i) => {
+                                        if (i !== idx || c.type !== 'allZonesVisited') return c;
+                                        return {
+                                          ...c,
+                                          zoneIds: e.target.checked
+                                            ? [...c.zoneIds, z.id]
+                                            : c.zoneIds.filter((id) => id !== z.id),
+                                        };
+                                      }),
+                                    }))
+                                  }
+                                />
+                                {z.name}
+                              </label>
+                            );
+                          })}
+                        </div>
+                      )}
+
                       <button
                         type="button"
                         onClick={() =>
@@ -1003,6 +1189,27 @@ export function RulesTab({ game, updateGame }: RulesTabProps) {
                               nextAction = {
                                 type: 'openMinigame',
                                 minigameId: game.minigames[0]?.id ?? '',
+                              };
+                              break;
+                            case 'startDialog':
+                              nextAction = {
+                                type: 'startDialog',
+                                dialogId: game.dialogs[0]?.id ?? '',
+                              };
+                              break;
+                            case 'addNote':
+                              nextAction = {
+                                type: 'addNote',
+                                title: '',
+                                text: '',
+                              };
+                              break;
+                            case 'activateRandomZone':
+                              nextAction = {
+                                type: 'activateRandomZone',
+                                zoneIds: game.zones.map((z) => z.id),
+                                mode: 'nextUnvisited',
+                                deactivateOthers: true,
                               };
                               break;
                             case 'moveItem':
@@ -1075,6 +1282,11 @@ export function RulesTab({ game, updateGame }: RulesTabProps) {
                         <option value="showMessage">{t('rules.actShowMessage')}</option>
                         <option value="showInput">{t('rules.actShowInput')}</option>
                         <option value="openMinigame">{t('rules.actOpenMinigame')}</option>
+                        <option value="startDialog">{t('rules.actStartDialog')}</option>
+                        <option value="addNote">{t('rules.actAddNote')}</option>
+                        <option value="activateRandomZone">
+                          {t('rules.actActivateRandomZone')}
+                        </option>
                         <option value="moveItem">{t('rules.actMoveItem')}</option>
                         <option value="moveCharacter">{t('rules.actMoveChar')}</option>
                         <option value="setZoneState">{t('rules.actSetZone')}</option>
@@ -1192,6 +1404,146 @@ export function RulesTab({ game, updateGame }: RulesTabProps) {
                               </option>
                             ))}
                           </select>
+                        )}
+
+                        {action.type === 'startDialog' && (
+                          <select
+                            value={action.dialogId}
+                            onChange={(e) =>
+                              patchRule(rule.id, (r) => ({
+                                ...r,
+                                actions: r.actions.map((a, i) =>
+                                  i === idx && a.type === 'startDialog'
+                                    ? { ...a, dialogId: e.target.value }
+                                    : a
+                                ),
+                              }))
+                            }
+                            className="rounded-lg border border-slate-300 px-2 py-1 text-xs"
+                          >
+                            <option value="">{t('rules.selectBranchDialog')}</option>
+                            {game.dialogs.map((d) => (
+                              <option key={d.id} value={d.id}>
+                                {d.name}
+                              </option>
+                            ))}
+                          </select>
+                        )}
+
+                        {action.type === 'addNote' && (
+                          <>
+                            <input
+                              type="text"
+                              placeholder={t('common.title')}
+                              value={action.title}
+                              onChange={(e) =>
+                                patchRule(rule.id, (r) => ({
+                                  ...r,
+                                  actions: r.actions.map((a, i) =>
+                                    i === idx && a.type === 'addNote'
+                                      ? { ...a, title: e.target.value }
+                                      : a
+                                  ),
+                                }))
+                              }
+                              className="w-40 rounded-lg border border-slate-300 px-2 py-1 text-xs"
+                            />
+                            <input
+                              type="text"
+                              placeholder={t('rules.noteTextPlaceholder')}
+                              value={action.text}
+                              onChange={(e) =>
+                                patchRule(rule.id, (r) => ({
+                                  ...r,
+                                  actions: r.actions.map((a, i) =>
+                                    i === idx && a.type === 'addNote'
+                                      ? { ...a, text: e.target.value }
+                                      : a
+                                  ),
+                                }))
+                              }
+                              className="flex-1 min-w-[160px] rounded-lg border border-slate-300 px-2 py-1 text-xs"
+                            />
+                          </>
+                        )}
+
+                        {action.type === 'activateRandomZone' && (
+                          <div className="w-full space-y-2">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <select
+                                value={action.mode}
+                                onChange={(e) =>
+                                  patchRule(rule.id, (r) => ({
+                                    ...r,
+                                    actions: r.actions.map((a, i) =>
+                                      i === idx && a.type === 'activateRandomZone'
+                                        ? {
+                                            ...a,
+                                            mode: e.target.value as 'nextUnvisited' | 'any',
+                                          }
+                                        : a
+                                    ),
+                                  }))
+                                }
+                                className="rounded-lg border border-slate-300 px-2 py-1 text-xs"
+                              >
+                                <option value="nextUnvisited">
+                                  {t('rules.randomNextUnvisited')}
+                                </option>
+                                <option value="any">{t('rules.randomAny')}</option>
+                              </select>
+                              <label className="inline-flex items-center gap-1 text-xs">
+                                <input
+                                  type="checkbox"
+                                  checked={Boolean(action.deactivateOthers)}
+                                  onChange={(e) =>
+                                    patchRule(rule.id, (r) => ({
+                                      ...r,
+                                      actions: r.actions.map((a, i) =>
+                                        i === idx && a.type === 'activateRandomZone'
+                                          ? { ...a, deactivateOthers: e.target.checked }
+                                          : a
+                                      ),
+                                    }))
+                                  }
+                                />
+                                {t('rules.deactivateOthers')}
+                              </label>
+                            </div>
+                            <div className="flex flex-wrap gap-1.5">
+                              {game.zones.map((z) => {
+                                const checked = action.zoneIds.includes(z.id);
+                                return (
+                                  <label
+                                    key={z.id}
+                                    className="inline-flex items-center gap-1 rounded bg-slate-50 border border-slate-200 px-2 py-0.5 text-[11px] cursor-pointer"
+                                  >
+                                    <input
+                                      type="checkbox"
+                                      checked={checked}
+                                      onChange={(e) =>
+                                        patchRule(rule.id, (r) => ({
+                                          ...r,
+                                          actions: r.actions.map((a, i) => {
+                                            if (i !== idx || a.type !== 'activateRandomZone') {
+                                              return a;
+                                            }
+                                            return {
+                                              ...a,
+                                              zoneIds: e.target.checked
+                                                ? [...a.zoneIds, z.id]
+                                                : a.zoneIds.filter((id) => id !== z.id),
+                                            };
+                                          }),
+                                        }))
+                                      }
+                                    />
+                                    {z.name}
+                                  </label>
+                                );
+                              })}
+                            </div>
+                          </div>
                         )}
 
                         {(action.type === 'moveItem' || action.type === 'giveItem') &&

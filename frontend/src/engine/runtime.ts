@@ -1,5 +1,6 @@
 import { isPointInZone } from './geo';
 import {
+  generateCompletionCode,
   generateId,
   type ActionDef,
   type ConditionDef,
@@ -60,6 +61,20 @@ export interface RuntimeFinishInfo {
   title: string;
   message: string;
   finalCoordinates?: string;
+  completionCode?: string;
+}
+
+export interface RuntimeNote {
+  id: string;
+  title: string;
+  text: string;
+  createdAt: string;
+  source?: 'rule' | 'player';
+}
+
+export interface ActiveDialogState {
+  dialogId: string;
+  currentNodeId: string;
 }
 
 export interface RuntimeState {
@@ -67,6 +82,8 @@ export interface RuntimeState {
   startedAt: string;
   status: 'playing' | 'finished';
   playerPosition: LatLng | null;
+  playAnywhereAnchor: LatLng | null;
+  simulatedNowIso?: string | null;
   zoneStates: Record<string, RuntimeZoneState>;
   itemStates: Record<string, RuntimeItemState>;
   characterStates: Record<string, RuntimeCharacterState>;
@@ -75,12 +92,15 @@ export interface RuntimeState {
   variables: Record<string, VariableValue>;
   inventoryItemIds: string[];
   insideZoneIds: string[];
+  visitedZoneIds: string[];
   scannedQrIds: string[];
   firedOnceRuleIds: string[];
   messageQueue: RuntimeMessage[];
   pendingInputQueue: string[];
   pendingMinigameQueue: string[];
   solvedMinigameIds: string[];
+  activeDialog: ActiveDialogState | null;
+  notes: RuntimeNote[];
   lastInputAnswers: Record<string, string>;
   audioQueue: RuntimeAudioEvent[];
   finishInfo?: RuntimeFinishInfo;
@@ -130,6 +150,44 @@ function compareValues(
   }
 }
 
+function parseTimeToMinutes(hhmm?: string): number | null {
+  if (!hhmm || !/^\d{1,2}:\d{2}$/.test(hhmm.trim())) return null;
+  const [h, m] = hhmm.trim().split(':').map(Number);
+  if (h < 0 || h > 23 || m < 0 || m > 59) return null;
+  return h * 60 + m;
+}
+
+export function isTimeWindowActive(
+  cond: Extract<ConditionDef, { type: 'timeWindow' }>,
+  now: Date
+): boolean {
+  let matches = true;
+
+  if (cond.daysOfWeek && cond.daysOfWeek.length > 0) {
+    matches = cond.daysOfWeek.includes(now.getDay());
+  }
+
+  if (matches) {
+    const startMin = parseTimeToMinutes(cond.startTime);
+    const endMin = parseTimeToMinutes(cond.endTime);
+    if (startMin !== null && endMin !== null) {
+      const curMin = now.getHours() * 60 + now.getMinutes();
+      if (startMin <= endMin) {
+        matches = curMin >= startMin && curMin <= endMin;
+      } else {
+        // Über Mitternacht (z. B. 20:00 – 06:00)
+        matches = curMin >= startMin || curMin <= endMin;
+      }
+    } else if (startMin !== null) {
+      matches = now.getHours() * 60 + now.getMinutes() >= startMin;
+    } else if (endMin !== null) {
+      matches = now.getHours() * 60 + now.getMinutes() <= endMin;
+    }
+  }
+
+  return cond.negated ? !matches : matches;
+}
+
 export function evaluateCondition(state: RuntimeState, condition: ConditionDef): boolean {
   switch (condition.type) {
     case 'variableCompare':
@@ -155,6 +213,16 @@ export function evaluateCondition(state: RuntimeState, condition: ConditionDef):
     case 'minigameSolved': {
       const solved = state.solvedMinigameIds.includes(condition.minigameId);
       return condition.negated ? !solved : solved;
+    }
+    case 'timeWindow': {
+      const now = state.simulatedNowIso ? new Date(state.simulatedNowIso) : new Date();
+      return isTimeWindowActive(condition, now);
+    }
+    case 'allZonesVisited': {
+      const allVisited =
+        condition.zoneIds.length > 0 &&
+        condition.zoneIds.every((zid) => state.visitedZoneIds.includes(zid));
+      return condition.negated ? !allVisited : allVisited;
     }
   }
 }
@@ -213,6 +281,12 @@ function triggersMatch(
         expected.minigameId === actual.minigameId &&
         expected.outcome === actual.outcome
       );
+    case 'onDialogEnd':
+      return (
+        actual.type === 'onDialogEnd' &&
+        expected.dialogId === actual.dialogId &&
+        (!expected.lastNodeId || expected.lastNodeId === actual.lastNodeId)
+      );
   }
 }
 
@@ -259,6 +333,65 @@ function executeAction(
             pendingMinigameQueue: [...state.pendingMinigameQueue, action.minigameId],
           };
       return appendLog(next, `Minispiel geöffnet: „${mgDef.name}“`);
+    }
+    case 'startDialog': {
+      const dialog = (game.dialogs ?? []).find((d) => d.id === action.dialogId);
+      if (!dialog || !dialog.startNodeId) {
+        return appendLog(state, `Unbekannter Dialog gestartet: ${action.dialogId}`);
+      }
+      return appendLog(
+        {
+          ...state,
+          activeDialog: { dialogId: dialog.id, currentNodeId: dialog.startNodeId },
+        },
+        `Gespräch gestartet: „${dialog.name}“`
+      );
+    }
+    case 'addNote': {
+      const exists = state.notes.some(
+        (n) => n.title === action.title && n.text === action.text
+      );
+      if (exists) {
+        return state;
+      }
+      const note: RuntimeNote = {
+        id: generateId('note'),
+        title: action.title,
+        text: action.text,
+        createdAt: new Date().toISOString(),
+        source: 'rule',
+      };
+      return appendLog(
+        { ...state, notes: [...state.notes, note] },
+        `Notiz gespeichert: „${action.title}“`
+      );
+    }
+    case 'activateRandomZone': {
+      const validIds = action.zoneIds.filter((zid) =>
+        game.zones.some((z) => z.id === zid)
+      );
+      if (validIds.length === 0) return state;
+      const pool =
+        action.mode === 'nextUnvisited'
+          ? validIds.filter((zid) => !state.visitedZoneIds.includes(zid))
+          : validIds;
+      const candidates = pool.length > 0 ? pool : validIds;
+      const chosenId = candidates[Math.floor(Math.random() * candidates.length)];
+
+      const zoneStates: Record<string, RuntimeZoneState> = { ...state.zoneStates };
+      for (const zid of validIds) {
+        const cur = zoneStates[zid] ?? { active: false, visible: false };
+        if (zid === chosenId) {
+          zoneStates[zid] = { active: true, visible: true };
+        } else if (action.deactivateOthers) {
+          zoneStates[zid] = { ...cur, active: false, visible: false };
+        }
+      }
+      const chosenName = game.zones.find((z) => z.id === chosenId)?.name ?? chosenId;
+      return appendLog(
+        { ...state, zoneStates },
+        `Zufällige Zone aktiviert: „${chosenName}“`
+      );
     }
     case 'setZoneState': {
       const current = state.zoneStates[action.zoneId] ?? { active: false, visible: false };
@@ -453,6 +586,7 @@ function executeAction(
         title: action.title,
         message: action.message,
         finalCoordinates: action.finalCoordinates || game.meta.defaultFinalCoordinates || undefined,
+        completionCode: state.finishInfo?.completionCode || generateCompletionCode(),
       };
       return appendLog(
         {
@@ -549,6 +683,8 @@ export function startGame(game: GameDefinition): RuntimeState {
     startedAt: new Date().toISOString(),
     status: 'playing',
     playerPosition: null,
+    playAnywhereAnchor: null,
+    simulatedNowIso: null,
     zoneStates,
     itemStates,
     characterStates,
@@ -557,12 +693,15 @@ export function startGame(game: GameDefinition): RuntimeState {
     variables,
     inventoryItemIds: syncInventoryIds(itemStates),
     insideZoneIds: [],
+    visitedZoneIds: [],
     scannedQrIds: [],
     firedOnceRuleIds: [],
     messageQueue: [],
     pendingInputQueue: [],
     pendingMinigameQueue: [],
     solvedMinigameIds: [],
+    activeDialog: null,
+    notes: [],
     lastInputAnswers: {},
     audioQueue: [],
     eventLog: [],
@@ -590,11 +729,18 @@ export function updatePosition(
 
   const exited = prevInside.filter((id) => !nextInside.includes(id));
   const entered = nextInside.filter((id) => !prevInside.includes(id));
+  const visitedZoneIds = [...currentState.visitedZoneIds];
+  for (const id of entered) {
+    if (!visitedZoneIds.includes(id)) {
+      visitedZoneIds.push(id);
+    }
+  }
 
   let state: RuntimeState = {
     ...currentState,
     playerPosition: position,
     insideZoneIds: nextInside,
+    visitedZoneIds,
   };
 
   for (const zoneId of exited) {
@@ -804,6 +950,100 @@ export function dismissCurrentMinigame(state: RuntimeState): RuntimeState {
     ...state,
     pendingMinigameQueue: state.pendingMinigameQueue.slice(1),
   };
+}
+
+export function addPlayerNote(
+  state: RuntimeState,
+  title: string,
+  text: string
+): RuntimeState {
+  const cleanTitle = title.trim();
+  const cleanText = text.trim();
+  if (!cleanTitle && !cleanText) return state;
+  const note: RuntimeNote = {
+    id: generateId('note'),
+    title: cleanTitle || 'Notiz',
+    text: cleanText,
+    createdAt: new Date().toISOString(),
+    source: 'player',
+  };
+  return { ...state, notes: [...state.notes, note] };
+}
+
+export function deletePlayerNote(state: RuntimeState, noteId: string): RuntimeState {
+  return { ...state, notes: state.notes.filter((n) => n.id !== noteId) };
+}
+
+export function advanceDialog(
+  game: GameDefinition,
+  currentState: RuntimeState,
+  choiceId: string
+): { state: RuntimeState; rulesTriggered: number } {
+  const active = currentState.activeDialog;
+  if (!active) return { state: currentState, rulesTriggered: 0 };
+
+  const dialog = (game.dialogs ?? []).find((d) => d.id === active.dialogId);
+  const node = dialog?.nodes.find((n) => n.id === active.currentNodeId);
+  const choice = node?.choices.find((c) => c.id === choiceId);
+  if (!dialog || !node || !choice) {
+    return { state: { ...currentState, activeDialog: null }, rulesTriggered: 0 };
+  }
+
+  let variables = currentState.variables;
+  if (choice.setVariableId && choice.setVariableValue !== undefined) {
+    variables = {
+      ...variables,
+      [choice.setVariableId]: choice.setVariableValue,
+    };
+  }
+
+  if (choice.nextNodeId && dialog.nodes.some((n) => n.id === choice.nextNodeId)) {
+    return {
+      state: appendLog(
+        {
+          ...currentState,
+          variables,
+          activeDialog: { dialogId: dialog.id, currentNodeId: choice.nextNodeId },
+        },
+        `Gespräch „${dialog.name}“: „${choice.label}“`
+      ),
+      rulesTriggered: 0,
+    };
+  }
+
+  const endedState = appendLog(
+    {
+      ...currentState,
+      variables,
+      activeDialog: null,
+    },
+    `Gespräch beendet: „${dialog.name}“`
+  );
+
+  return fireTrigger(game, endedState, {
+    type: 'onDialogEnd',
+    dialogId: dialog.id,
+    lastNodeId: node.id,
+  });
+}
+
+export function closeDialog(state: RuntimeState): RuntimeState {
+  if (!state.activeDialog) return state;
+  return { ...state, activeDialog: null };
+}
+
+export function setSimulatedClock(
+  state: RuntimeState,
+  isoString: string | null
+): RuntimeState {
+  return { ...state, simulatedNowIso: isoString };
+}
+
+export function setPlayAnywhereAnchor(
+  state: RuntimeState,
+  anchor: LatLng | null
+): RuntimeState {
+  return { ...state, playAnywhereAnchor: anchor };
 }
 
 export function tickTimers(

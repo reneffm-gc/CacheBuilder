@@ -1,9 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Html5Qrcode } from 'html5-qrcode';
 import {
   ArrowLeft,
   Backpack,
+  BookmarkPlus,
+  BookOpen,
   Camera,
   CameraOff,
   Check,
@@ -12,14 +14,18 @@ import {
   Compass,
   Copy,
   MapPin,
+  MessageSquare,
   Navigation,
+  Plus,
   QrCode,
   RotateCcw,
+  Trash2,
   Trophy,
   User,
   Volume2,
   VolumeX,
   Wrench,
+  X,
 } from 'lucide-react';
 import { LanguageSwitcher } from '../components/LanguageSwitcher';
 import { MapCanvas } from '../components/MapCanvas';
@@ -32,10 +38,17 @@ import {
   formatCoords,
   formatDistance,
   getZoneCenter,
+  relocateGameForPlayAnywhere,
 } from '../engine/geo';
+import { localizeGame } from '../engine/localizeGame';
+import { usePageSeo } from '../hooks/usePageSeo';
 import {
+  addPlayerNote,
+  advanceDialog,
+  closeDialog,
   completeMinigame,
   consumeAudioQueue,
+  deletePlayerNote,
   dismissCurrentInput,
   dismissCurrentMessage,
   dismissCurrentMinigame,
@@ -45,6 +58,7 @@ import {
   getVisibleCharactersInZone,
   getVisibleItemsInZone,
   scanQrCode,
+  setPlayAnywhereAnchor,
   startGame,
   submitInputAnswer,
   tickTimers,
@@ -67,8 +81,8 @@ const QR_READER_ID = 'cb-qr-reader';
 
 export function PlayerPage() {
   const { id } = useParams<{ id: string }>();
-  const { t } = useI18n();
-  const [game, setGame] = useState<GameDefinition | null>(null);
+  const { locale, t } = useI18n();
+  const [rawGame, setRawGame] = useState<GameDefinition | null>(null);
   const [state, setState] = useState<RuntimeState | null>(null);
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState<PlayerTab>('map');
@@ -79,6 +93,11 @@ export function PlayerPage() {
   const [muted, setMuted] = useState(false);
 
   const [inputText, setInputText] = useState('');
+  const [showNotebook, setShowNotebook] = useState(false);
+  const [noteTitle, setNoteTitle] = useState('');
+  const [noteText, setNoteText] = useState('');
+  const [noteSavedToast, setNoteSavedToast] = useState(false);
+  const [copiedCode, setCopiedCode] = useState(false);
   const [pendingTarget, setPendingTarget] = useState<{
     entityId: string;
     entityName: string;
@@ -86,25 +105,55 @@ export function PlayerPage() {
   } | null>(null);
 
   const scannerRef = useRef<Html5Qrcode | null>(null);
+  const prevInsideRef = useRef<string[]>([]);
+  const ambientAudioRef = useRef<HTMLAudioElement | null>(null);
+  const reportedCompleteRef = useRef<string | null>(null);
   const [scanning, setScanning] = useState(false);
   const [manualCode, setManualCode] = useState('');
   const [qrStatus, setQrStatus] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
   const [copiedCoords, setCopiedCoords] = useState(false);
+
+  const game = useMemo(() => {
+    if (!rawGame) return null;
+    const loc = localizeGame(rawGame, locale);
+    if (loc.meta.playAnywhere && state?.playAnywhereAnchor) {
+      return relocateGameForPlayAnywhere(loc, state.playAnywhereAnchor);
+    }
+    return loc;
+  }, [rawGame, locale, state?.playAnywhereAnchor]);
+
+  usePageSeo({
+    title: game ? `${game.meta.title} – CacheBuilder` : 'CacheBuilder',
+    description: game?.meta.description || t('seo.homeDescription'),
+    canonicalPath: game ? `/play/${game.slug || game.id}` : '/play',
+    robots: 'index, follow',
+  });
 
   useEffect(() => {
     if (!id) return;
     setLoading(true);
     gameRepository.getPublicGame(id).then((loaded) => {
       if (!loaded) {
-        setGame(null);
+        setRawGame(null);
         setState(null);
         setLoading(false);
         return;
       }
       const normalized = normalizeGameDefinition(loaded);
-      setGame(normalized);
+      setRawGame(normalized);
       const saved = loadRuntimeState(normalized.id);
-      setState(saved ?? startGame(normalized));
+      if (saved) {
+        setState(saved);
+        if (saved.status === 'finished') {
+          reportedCompleteRef.current = saved.gameId;
+        }
+      } else {
+        setState(startGame(localizeGame(normalized, locale)));
+        reportedCompleteRef.current = null;
+        void gameRepository.recordPlayEvent(normalized.slug || normalized.id, {
+          type: 'start',
+        });
+      }
       setLoading(false);
     });
   }, [id]);
@@ -145,6 +194,70 @@ export function PlayerPage() {
     setState((prev) => (prev ? consumeAudioQueue(prev) : prev));
   }, [game, state?.audioQueue, muted]);
 
+  // Anonymen Abschluss einmalig melden
+  useEffect(() => {
+    if (!rawGame || !state || state.status !== 'finished') return;
+    if (reportedCompleteRef.current === state.gameId) return;
+    reportedCompleteRef.current = state.gameId;
+    const durationSeconds = Math.max(
+      0,
+      Math.round((Date.now() - new Date(state.startedAt).getTime()) / 1000)
+    );
+    void gameRepository.recordPlayEvent(rawGame.slug || rawGame.id, {
+      type: 'complete',
+      completionCode: state.finishInfo?.completionCode,
+      durationSeconds,
+    });
+  }, [rawGame, state?.status, state?.gameId, state?.startedAt, state?.finishInfo?.completionCode]);
+
+  // Zonen-Vibration & Ambient-Audio
+  useEffect(() => {
+    if (!game || !state) return;
+    const prev = prevInsideRef.current;
+    const newlyEntered = state.insideZoneIds.filter((zid) => !prev.includes(zid));
+    prevInsideRef.current = state.insideZoneIds;
+
+    if (!muted) {
+      for (const zid of newlyEntered) {
+        const zone = game.zones.find((z) => z.id === zid);
+        if (zone && zone.vibrateOnEnter !== false) {
+          navigator.vibrate?.([90, 50, 90]);
+        }
+      }
+    }
+
+    const ambientZone = game.zones.find(
+      (z) => state.insideZoneIds.includes(z.id) && z.ambientAudioMediaId
+    );
+    const asset = ambientZone?.ambientAudioMediaId
+      ? game.media.find((m) => m.id === ambientZone.ambientAudioMediaId && m.kind === 'audio')
+      : undefined;
+
+    if (!asset || muted || state.status === 'finished') {
+      ambientAudioRef.current?.pause();
+      ambientAudioRef.current = null;
+      return;
+    }
+    if (ambientAudioRef.current?.dataset.src === asset.url) {
+      void ambientAudioRef.current.play().catch(() => {});
+      return;
+    }
+    ambientAudioRef.current?.pause();
+    const audio = new Audio(asset.url);
+    audio.loop = true;
+    audio.volume = 0.45;
+    audio.dataset.src = asset.url;
+    ambientAudioRef.current = audio;
+    void audio.play().catch(() => {});
+  }, [game, state?.insideZoneIds, state?.status, muted]);
+
+  useEffect(() => {
+    return () => {
+      ambientAudioRef.current?.pause();
+      ambientAudioRef.current = null;
+    };
+  }, []);
+
   useEffect(() => {
     if (!game || simulateMode) {
       setGpsActive(false);
@@ -164,7 +277,16 @@ export function PlayerPage() {
           lat: pos.coords.latitude,
           lng: pos.coords.longitude,
         };
-        setState((prev) => (prev ? updatePosition(game, prev, coords) : prev));
+        setState((prev) => {
+          if (!prev) return prev;
+          let nextState = prev;
+          let activeGame = game;
+          if (rawGame?.meta.playAnywhere && !prev.playAnywhereAnchor) {
+            nextState = setPlayAnywhereAnchor(prev, coords);
+            activeGame = relocateGameForPlayAnywhere(localizeGame(rawGame, locale), coords);
+          }
+          return updatePosition(activeGame, nextState, coords);
+        });
       },
       (err) => {
         setGpsActive(false);
@@ -257,13 +379,27 @@ export function PlayerPage() {
   };
 
   const handleRestart = () => {
-    if (!game) return;
+    if (!game || !rawGame) return;
     if (!window.confirm(t('player.restartConfirm'))) return;
     clearRuntimeState(game.id);
-    setState(startGame(game));
+    reportedCompleteRef.current = null;
+    setState(startGame(localizeGame(rawGame, locale)));
+    void gameRepository.recordPlayEvent(rawGame.slug || rawGame.id, { type: 'start' });
     setQrStatus(null);
     setPendingTarget(null);
     setInputText('');
+  };
+
+  const handleCopyCompletionCode = async () => {
+    const code = state?.finishInfo?.completionCode;
+    if (!code) return;
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopiedCode(true);
+      window.setTimeout(() => setCopiedCode(false), 2000);
+    } catch {
+      // Clipboard nicht verfügbar
+    }
   };
 
   const handleCopyFinalCoords = async () => {
@@ -319,6 +455,15 @@ export function PlayerPage() {
     ? game.minigames.find((m) => m.id === currentMinigameId) ?? null
     : null;
 
+  const activeDialogDef = state.activeDialog
+    ? game.dialogs.find((d) => d.id === state.activeDialog?.dialogId) ?? null
+    : null;
+  const activeDialogNode =
+    activeDialogDef && state.activeDialog
+      ? activeDialogDef.nodes.find((n) => n.id === state.activeDialog?.currentNodeId) ?? null
+      : null;
+  const activeDialogImg = getMediaUrl(activeDialogNode?.mediaId);
+
   const visibleZones = game.zones.filter((z) => state.zoneStates[z.id]?.visible ?? z.visible);
   const insideZones = game.zones.filter((z) => state.insideZoneIds.includes(z.id));
   const inventoryItems = getInventoryItems(game, state);
@@ -365,6 +510,19 @@ export function PlayerPage() {
               }`}
             >
               {simulateMode ? t('player.simButtonOn') : t('player.simButtonOff')}
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowNotebook(true)}
+              title={t('player.notebookTitle')}
+              className="relative rounded-lg border border-slate-300 bg-white p-1.5 text-slate-600 hover:bg-slate-100"
+            >
+              <BookOpen className="h-4 w-4" />
+              {state.notes.length > 0 && (
+                <span className="absolute -top-1.5 -right-1.5 rounded-full bg-amber-500 px-1 text-[9px] font-bold text-white leading-4">
+                  {state.notes.length}
+                </span>
+              )}
             </button>
             <button
               type="button"
@@ -435,12 +593,49 @@ export function PlayerPage() {
                 </button>
               </div>
             )}
+            {state.finishInfo.completionCode && (
+              <div className="mt-2 flex items-center justify-between gap-2 rounded-xl bg-black/15 px-3.5 py-2 text-xs backdrop-blur">
+                <span>
+                  {t('player.completionCodeLabel')}:{' '}
+                  <strong className="font-mono text-sm">{state.finishInfo.completionCode}</strong>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => void handleCopyCompletionCode()}
+                  className="inline-flex items-center gap-1 rounded-lg bg-white/20 px-2 py-1 text-[11px] font-semibold text-white hover:bg-white/30"
+                >
+                  {copiedCode ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
+                  {copiedCode ? t('common.copied') : t('common.copy')}
+                </button>
+              </div>
+            )}
           </div>
         )}
 
         {gpsError && !simulateMode && (
           <div className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900">
             {gpsError}
+          </div>
+        )}
+
+        {rawGame?.meta.playAnywhere && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-teal-200 bg-teal-50 px-3.5 py-2 text-xs text-teal-900">
+            <span>
+              {state.playAnywhereAnchor
+                ? t('player.playAnywhereActive')
+                : simulateMode
+                ? t('player.playAnywhereSimHint')
+                : t('player.playAnywhereWaiting')}
+            </span>
+            {state.playAnywhereAnchor && (
+              <button
+                type="button"
+                onClick={() => setState((prev) => (prev ? setPlayAnywhereAnchor(prev, null) : prev))}
+                className="font-semibold underline hover:text-teal-700"
+              >
+                {t('player.playAnywhereReset')}
+              </button>
+            )}
           </div>
         )}
 
@@ -460,7 +655,20 @@ export function PlayerPage() {
               startLocation={game.meta.startLocation}
               onMapClick={
                 simulateMode
-                  ? (pos) => setState((prev) => (prev ? updatePosition(game, prev, pos) : prev))
+                  ? (pos) =>
+                      setState((prev) => {
+                        if (!prev) return prev;
+                        let nextState = prev;
+                        let activeGame = game;
+                        if (rawGame?.meta.playAnywhere && !prev.playAnywhereAnchor) {
+                          nextState = setPlayAnywhereAnchor(prev, pos);
+                          activeGame = relocateGameForPlayAnywhere(
+                            localizeGame(rawGame, locale),
+                            pos
+                          );
+                        }
+                        return updatePosition(activeGame, nextState, pos);
+                      })
                   : undefined
               }
               className={`h-[340px] w-full rounded-2xl border border-slate-200 shadow-sm ${
@@ -905,7 +1113,49 @@ export function PlayerPage() {
         </div>
       )}
 
-      {!currentMessage && !currentMinigame && currentInput && (
+      {!currentMessage && !currentMinigame && activeDialogDef && activeDialogNode && (
+        <div className="fixed inset-0 z-[1100] flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs">
+          <div className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-xl space-y-3">
+            <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-fuchsia-600">
+              <MessageSquare className="h-3.5 w-3.5" />
+              {activeDialogNode.speaker || activeDialogDef.name}
+            </div>
+            {activeDialogImg && (
+              <img
+                src={activeDialogImg}
+                alt={activeDialogNode.speaker || activeDialogDef.name}
+                className="w-full max-h-44 object-cover rounded-xl border border-slate-200"
+              />
+            )}
+            <p className="text-sm leading-relaxed text-slate-900">{activeDialogNode.text}</p>
+            <div className="space-y-2">
+              {activeDialogNode.choices.map((ch) => (
+                <button
+                  key={ch.id}
+                  type="button"
+                  onClick={() =>
+                    setState((prev) =>
+                      prev ? advanceDialog(game, prev, ch.id).state : prev
+                    )
+                  }
+                  className="w-full rounded-xl bg-fuchsia-600 px-3.5 py-2.5 text-left text-sm font-semibold text-white hover:bg-fuchsia-700"
+                >
+                  {ch.label}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={() => setState((prev) => (prev ? closeDialog(prev) : prev))}
+              className="w-full rounded-xl border border-slate-200 py-2 text-xs font-medium text-slate-500"
+            >
+              {t('common.close')}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {!currentMessage && !currentMinigame && !activeDialogNode && currentInput && (
         <div className="fixed inset-0 z-[1100] flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs">
           <div className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-xl space-y-3">
             <div className="text-xs font-semibold uppercase tracking-wide text-violet-600">
@@ -994,11 +1244,106 @@ export function PlayerPage() {
             <p className="text-sm leading-relaxed text-slate-700">{currentMessage.text}</p>
             <button
               type="button"
+              onClick={() => {
+                setState((prev) =>
+                  prev ? addPlayerNote(prev, currentMessage.title, currentMessage.text) : prev
+                );
+                setNoteSavedToast(true);
+                window.setTimeout(() => setNoteSavedToast(false), 1800);
+              }}
+              className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 py-2 text-xs font-semibold text-amber-800 hover:bg-amber-100"
+            >
+              <BookmarkPlus className="h-3.5 w-3.5" />
+              {noteSavedToast ? t('player.savedNoteToast') : t('player.saveAsNote')}
+            </button>
+            <button
+              type="button"
               onClick={() => setState((prev) => (prev ? dismissCurrentMessage(prev) : prev))}
               className="w-full rounded-xl bg-emerald-600 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700"
             >
               {t('common.continue')}
             </button>
+          </div>
+        </div>
+      )}
+
+      {showNotebook && (
+        <div className="fixed inset-0 z-[1100] flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs">
+          <div className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-xl space-y-3 max-h-[85vh] flex flex-col">
+            <div className="flex items-center justify-between">
+              <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
+                <BookOpen className="h-4 w-4 text-amber-600" />
+                {t('player.notebookTitle')} ({state.notes.length})
+              </h2>
+              <button
+                type="button"
+                onClick={() => setShowNotebook(false)}
+                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto space-y-2 pr-1">
+              {state.notes.length === 0 ? (
+                <p className="rounded-xl bg-slate-50 p-4 text-center text-xs text-slate-500">
+                  {t('player.notebookEmpty')}
+                </p>
+              ) : (
+                state.notes.map((n) => (
+                  <div
+                    key={n.id}
+                    className="flex items-start justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50/70 p-3 text-xs"
+                  >
+                    <div className="min-w-0">
+                      <div className="font-bold text-slate-900">{n.title}</div>
+                      <p className="mt-0.5 text-slate-700 whitespace-pre-wrap">{n.text}</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setState((prev) => (prev ? deletePlayerNote(prev, n.id) : prev))
+                      }
+                      className="shrink-0 text-slate-400 hover:text-red-600"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                ))
+              )}
+            </div>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!noteTitle.trim() && !noteText.trim()) return;
+                setState((prev) => (prev ? addPlayerNote(prev, noteTitle, noteText) : prev));
+                setNoteTitle('');
+                setNoteText('');
+              }}
+              className="space-y-2 border-t border-slate-100 pt-3"
+            >
+              <input
+                type="text"
+                value={noteTitle}
+                onChange={(e) => setNoteTitle(e.target.value)}
+                placeholder={t('player.noteTitlePlaceholder')}
+                className="w-full rounded-xl border border-slate-300 px-3 py-1.5 text-xs"
+              />
+              <textarea
+                rows={2}
+                value={noteText}
+                onChange={(e) => setNoteText(e.target.value)}
+                placeholder={t('player.noteTextPlaceholder')}
+                className="w-full rounded-xl border border-slate-300 px-3 py-1.5 text-xs"
+              />
+              <button
+                type="submit"
+                className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-amber-600 py-2 text-xs font-semibold text-white hover:bg-amber-700"
+              >
+                <Plus className="h-3.5 w-3.5" /> {t('player.addNote')}
+              </button>
+            </form>
           </div>
         </div>
       )}

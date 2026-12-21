@@ -27,6 +27,13 @@ export function loadRuntimeState(gameId: string): RuntimeState | null {
         solvedMinigameIds: Array.isArray(parsed.solvedMinigameIds)
           ? parsed.solvedMinigameIds
           : [],
+        visitedZoneIds: Array.isArray(parsed.visitedZoneIds)
+          ? parsed.visitedZoneIds
+          : [],
+        notes: Array.isArray(parsed.notes) ? parsed.notes : [],
+        activeDialog: parsed.activeDialog ?? null,
+        playAnywhereAnchor: parsed.playAnywhereAnchor ?? null,
+        simulatedNowIso: parsed.simulatedNowIso ?? null,
       } as RuntimeState;
     }
     return null;

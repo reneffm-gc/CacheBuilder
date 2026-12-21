@@ -24,5 +24,10 @@ echo "==> Publishing frontend assets into backend/public"
 rm -rf "${ROOT_DIR}/backend/public/assets"
 cp -r "${ROOT_DIR}/frontend/dist/assets" "${ROOT_DIR}/backend/public/assets"
 cp "${ROOT_DIR}/frontend/dist/index.html" "${ROOT_DIR}/backend/public/app.html"
+for asset in favicon.svg og-image.png robots.txt sitemap.xml; do
+  if [ -f "${ROOT_DIR}/frontend/dist/${asset}" ]; then
+    cp "${ROOT_DIR}/frontend/dist/${asset}" "${ROOT_DIR}/backend/public/${asset}"
+  fi
+done
 
 echo "==> Deployment complete!"

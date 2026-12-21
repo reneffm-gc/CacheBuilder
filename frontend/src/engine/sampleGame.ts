@@ -131,6 +131,7 @@ export function createDemoGame(): GameDefinition {
         visible: true,
         showOnMap: true,
         color: '#059669',
+        vibrateOnEnter: true,
       },
       {
         id: 'zone_lichtung',
@@ -150,6 +151,7 @@ export function createDemoGame(): GameDefinition {
         visible: false,
         showOnMap: true,
         color: '#d97706',
+        vibrateOnEnter: true,
       },
     ],
     characters: [
@@ -162,7 +164,9 @@ export function createDemoGame(): GameDefinition {
         mediaId: 'media_eiche',
         commands: [
           { id: 'cmd_sprechen', label: 'Ansprechen', enabled: true },
+          { id: 'cmd_gespraech', label: 'Ausführlich unterhalten', enabled: true },
           { id: 'cmd_morse', label: 'Morse-Funkspruch anhören', enabled: true },
+          { id: 'cmd_kompass', label: 'Kompass-Peilung starten', enabled: true },
         ],
       },
     ],
@@ -175,6 +179,7 @@ export function createDemoGame(): GameDefinition {
         visible: true,
         commands: [
           { id: 'cmd_nehmen', label: 'Nehmen', enabled: true },
+          { id: 'cmd_schuetteln', label: 'Rost abschütteln', enabled: true },
           {
             id: 'cmd_benutzen_mit',
             label: 'Benutzen mit …',
@@ -255,6 +260,37 @@ export function createDemoGame(): GameDefinition {
         mediaId: 'media_eiche',
       },
     ],
+    dialogs: [
+      {
+        id: 'dlg_foerster',
+        name: 'Gespräch mit dem Förster',
+        startNodeId: 'dlg_n1',
+        nodes: [
+          {
+            id: 'dlg_n1',
+            speaker: 'Alter Förster',
+            text: 'Seit über vierzig Jahren hüte ich diese alte Eiche. Was möchtest du wissen?',
+            mediaId: 'media_eiche',
+            choices: [
+              { id: 'dlg_c1', label: 'Erzähl mir die Legende!', nextNodeId: 'dlg_n2' },
+              { id: 'dlg_c2', label: 'Wo finde ich die Truhe?', nextNodeId: 'dlg_n3' },
+            ],
+          },
+          {
+            id: 'dlg_n2',
+            speaker: 'Alter Förster',
+            text: 'Ein alter Geocacher versteckte hier einst ein Logbuch. Nur wer Morsezeichen, UV-Licht und den Kompass meistert, findet es!',
+            choices: [{ id: 'dlg_c3', label: 'Danke für die Geschichte!' }],
+          },
+          {
+            id: 'dlg_n3',
+            speaker: 'Alter Förster',
+            text: 'Peile nach Südosten (135°) zur Lichtung. Scanne die QR-Plakette und suche das Astloch im knorrigen Stamm!',
+            choices: [{ id: 'dlg_c4', label: 'Ich mache mich auf den Weg.' }],
+          },
+        ],
+      },
+    ],
     minigames: [
       {
         id: 'mg_morse',
@@ -316,6 +352,29 @@ export function createDemoGame(): GameDefinition {
           wheelMode: 'digits',
           solution: '427',
           hint: 'Schau mit der UV-Lampe auf die Alte Pergamentkarte.',
+        },
+      },
+      {
+        id: 'mg_compass',
+        name: 'Kompass-Peilung zur Eiche',
+        prompt: 'Richte dich genau nach Südosten (135°) aus, um das Signal der Lichtung aufzufangen.',
+        config: {
+          type: 'compass',
+          targetBearingDeg: 135,
+          toleranceDeg: 20,
+          holdSeconds: 2,
+          hint: 'Südosten liegt genau zwischen Osten (90°) und Süden (180°).',
+        },
+      },
+      {
+        id: 'mg_shake',
+        name: 'Rost abschütteln',
+        prompt: 'Schüttle dein Smartphone 6 Mal kräftig, um den alten Schlüssel gängig zu machen!',
+        config: {
+          type: 'shake',
+          targetShakes: 6,
+          sensitivity: 14,
+          hint: 'Am Computer kannst du einfach auf den Schüttel-Button tippen.',
         },
       },
     ],
@@ -457,9 +516,93 @@ export function createDemoGame(): GameDefinition {
         conditions: [],
         actions: [
           {
+            type: 'addNote',
+            title: 'UV-Geheimcode',
+            text: 'Zahlenschloss der Truhe: 427',
+          },
+          {
             type: 'showMessage',
             title: 'Geheimcode notiert!',
-            text: 'In leuchtender UV-Tinte stand „427“. Diesen Code wirst du beim Zahlenschloss auf der Lichtung brauchen!',
+            text: 'In leuchtender UV-Tinte stand „427“. Der Code liegt jetzt automatisch in deinem Notizbuch!',
+          },
+        ],
+      },
+      {
+        id: 'rule_dialog_open',
+        name: 'Förster-Gespräch starten',
+        enabled: true,
+        once: false,
+        trigger: {
+          type: 'onCommand',
+          entityId: 'char_foerster',
+          commandId: 'cmd_gespraech',
+        },
+        conditionMode: 'all',
+        conditions: [],
+        actions: [{ type: 'startDialog', dialogId: 'dlg_foerster' }],
+      },
+      {
+        id: 'rule_compass_open',
+        name: 'Kompass-Peilung starten',
+        enabled: true,
+        once: false,
+        trigger: {
+          type: 'onCommand',
+          entityId: 'char_foerster',
+          commandId: 'cmd_kompass',
+        },
+        conditionMode: 'all',
+        conditions: [],
+        actions: [{ type: 'openMinigame', minigameId: 'mg_compass' }],
+      },
+      {
+        id: 'rule_compass_solved',
+        name: 'Kompass-Peilung gelöst',
+        enabled: true,
+        once: true,
+        trigger: { type: 'onMinigameResult', minigameId: 'mg_compass', outcome: 'solved' },
+        conditionMode: 'all',
+        conditions: [],
+        actions: [
+          {
+            type: 'addNote',
+            title: 'Peilung Südosten',
+            text: 'Richtung 135° bestätigt – Lichtung liegt südöstlich!',
+          },
+          {
+            type: 'showMessage',
+            title: 'Richtung stimmt!',
+            text: 'Du hast genau 135° Südosten angepeilt! Der Hinweis wurde in deinem Notizbuch gespeichert.',
+          },
+        ],
+      },
+      {
+        id: 'rule_shake_open',
+        name: 'Schlüssel schütteln',
+        enabled: true,
+        once: false,
+        trigger: {
+          type: 'onCommand',
+          entityId: 'item_schluessel',
+          commandId: 'cmd_schuetteln',
+        },
+        conditionMode: 'all',
+        conditions: [],
+        actions: [{ type: 'openMinigame', minigameId: 'mg_shake' }],
+      },
+      {
+        id: 'rule_shake_solved',
+        name: 'Schlüssel gereinigt',
+        enabled: true,
+        once: true,
+        trigger: { type: 'onMinigameResult', minigameId: 'mg_shake', outcome: 'solved' },
+        conditionMode: 'all',
+        conditions: [],
+        actions: [
+          {
+            type: 'showMessage',
+            title: 'Blitzblank!',
+            text: 'Der alte Rost ist abgefallen – der Schlüssel passt jetzt perfekt ins Schloss der Holztruhe!',
           },
         ],
       },
@@ -700,5 +843,168 @@ export function createDemoGame(): GameDefinition {
         ],
       },
     ],
+    translations: {
+      en: {
+        meta: {
+          title: 'The Secret of the Old Oak',
+          description:
+            'Complete demo adventure featuring GPS zones, character & branching dialog, inventory, QR code, timer, notebook, and all 7 interactive minigames (Morse, UV light, signal detector, image hotspot, lock, compass & shake).',
+          defaultFinishMessage: 'You unlocked the secret of the old oak!',
+        },
+        zones: {
+          zone_wegweiser: {
+            name: 'Old Signpost',
+            description:
+              'Here stands the weathered wooden signpost. An old forester leans against it and a QR plaque gleams in the moss.',
+          },
+          zone_lichtung: {
+            name: 'Clearing of the Old Oak',
+            description:
+              'The quiet clearing behind the hill. In its center rises a gnarled oak trunk.',
+          },
+        },
+        characters: {
+          char_foerster: {
+            name: 'Old Forester',
+            description: 'He knows every trail around the old oak and seems mysterious.',
+            commands: {
+              cmd_sprechen: 'Talk',
+              cmd_gespraech: 'Have a chat',
+              cmd_morse: 'Listen to Morse broadcast',
+              cmd_kompass: 'Start compass bearing',
+            },
+          },
+        },
+        items: {
+          item_schluessel: {
+            name: 'Rusty Key',
+            description: 'A heavy iron key with an acorn shaped on its handle.',
+            commands: {
+              cmd_nehmen: 'Take',
+              cmd_schuetteln: 'Shake off rust',
+              cmd_benutzen_mit: 'Use with…',
+            },
+          },
+          item_pergament: {
+            name: 'Old Parchment Map',
+            description: 'A worn map. Could it hide invisible ink?',
+            commands: { cmd_uv: 'Shine UV light' },
+          },
+          item_detektor: {
+            name: 'Signal Detector',
+            description: 'A compact beacon that beeps faster as you approach the clearing.',
+            commands: { cmd_scan: 'Locate signal' },
+          },
+          item_stamm: {
+            name: 'Gnarled Oak Trunk',
+            description: 'Ancient bark full of grooves and shadows. Something is hidden here.',
+            commands: { cmd_absuchen: 'Search trunk' },
+          },
+          item_truhe: {
+            name: 'Old Wooden Chest',
+            description: 'A weatherproof chest with a combination lock and rusty keyhole.',
+            commands: {
+              cmd_untersuchen: 'Inspect',
+              cmd_schloss: 'Open combination lock',
+            },
+          },
+        },
+        tasks: {
+          task_wegweiser: {
+            title: 'Find the old signpost',
+            description: 'Walk into the green zone marked on the map.',
+          },
+          task_qr: {
+            title: 'Morse code, key & QR plaque',
+            description:
+              'Talk to the forester, decode the Morse message, pick up the key and scan the QR plaque (test code: EICHE-42).',
+          },
+          task_lichtung: {
+            title: 'Find & open the chest at the clearing',
+            description:
+              'Follow the signal detector to the clearing, inspect the oak trunk and open the chest lock (code from UV parchment).',
+          },
+        },
+        inputs: {
+          input_raetsel: {
+            name: 'The Oak Riddle',
+            prompt: 'Almost there! Which number is hidden on the signpost plaque?',
+          },
+        },
+        dialogs: {
+          dlg_foerster: {
+            name: 'Conversation with the Forester',
+            nodes: {
+              dlg_n1: {
+                speaker: 'Old Forester',
+                text: 'For over forty years I have watched over this old oak. What would you like to know?',
+                choices: {
+                  dlg_c1: 'Tell me the legend!',
+                  dlg_c2: 'Where is the chest?',
+                },
+              },
+              dlg_n2: {
+                speaker: 'Old Forester',
+                text: 'An old geocacher once hid a logbook here. Only those who master Morse code, UV light, and the compass find it!',
+                choices: { dlg_c3: 'Thanks for the story!' },
+              },
+              dlg_n3: {
+                speaker: 'Old Forester',
+                text: 'Aim southeast (135°) toward the clearing. Scan the QR plaque and search the knothole in the gnarled trunk!',
+                choices: { dlg_c4: 'I will head there now.' },
+              },
+            },
+          },
+        },
+        minigames: {
+          mg_morse: {
+            name: 'Morse Broadcast',
+            prompt: 'A Morse signal echoes from the forester’s radio. Which word is being sent?',
+          },
+          mg_uv: {
+            name: 'UV Secret Script',
+            prompt: 'Move the UV light over the old parchment to read the secret code.',
+          },
+          mg_hotcold: {
+            name: 'Signal Detector',
+            prompt: 'Follow the intensifying signal to the clearing of the old oak.',
+          },
+          mg_hotspot: {
+            name: 'Hidden Spot on the Trunk',
+            prompt: 'Tap directly on the dark hiding spot in the oak bark.',
+          },
+          mg_lock: {
+            name: 'Chest Combination Lock',
+            prompt: 'Turn the three digit wheels to the secret code from the UV script.',
+          },
+          mg_compass: {
+            name: 'Compass Bearing to the Oak',
+            prompt: 'Turn precisely southeast (135°) to catch the clearing signal.',
+          },
+          mg_shake: {
+            name: 'Shake off the Rust',
+            prompt: 'Shake your smartphone 6 times firmly to loosen the old key!',
+          },
+        },
+        ruleActions: {
+          'rule_start:0': {
+            title: 'Welcome to the trail!',
+            text: 'An old geocacher left final clues behind. First walk to the "Old Signpost" (green zone on the map).',
+          },
+          'rule_enter_wegweiser:0': {
+            title: 'You found the signpost!',
+            text: 'Check the "Here" tab: talk to the Old Forester, listen to his Morse broadcast, pick up the key and scan the QR plaque (test code: EICHE-42).',
+          },
+          'rule_uv_solved:0': {
+            title: 'UV secret code',
+            text: 'Chest combination lock: 427',
+          },
+          'rule_uv_solved:1': {
+            title: 'Secret code noted!',
+            text: 'Glowing UV ink revealed "427". The code has been saved to your notebook automatically!',
+          },
+        },
+      },
+    },
   };
 }

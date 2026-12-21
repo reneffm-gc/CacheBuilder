@@ -653,6 +653,161 @@ export const de = {
   'minigame.morse.wrong': 'Noch nicht ganz richtig – hör dir das Signal noch einmal an!',
   'minigame.morse.lampOn': 'SIGNAL',
   'minigame.morse.lampOff': 'BEREIT',
+
+  // Sensoren: Kompass & Schütteln
+  'editor.minigames.type.compass': 'Kompass & Himmelsrichtung',
+  'editor.minigames.type.shake': 'Schüttel-Geste',
+  'editor.minigames.compass.bearing': 'Ziel-Richtung (°)',
+  'editor.minigames.compass.tolerance': 'Toleranz (± °)',
+  'editor.minigames.compass.holdSeconds': 'Haltezeit (s)',
+  'editor.minigames.shake.target': 'Anzahl Schüttler',
+  'editor.minigames.shake.sensitivity': 'Empfindlichkeit',
+  'minigame.compass.holding': 'Super – Richtung kurz halten!',
+  'minigame.compass.targetLabel': 'Ziel: {deg}° (±{tol}°)',
+  'minigame.compass.enableSensor': 'Kompass-Sensor aktivieren',
+  'minigame.compass.manualFallback':
+    'Kein Live-Kompass aktiv? Nutze diesen Regler zum Ausrichten oder Testen:',
+  'minigame.shake.enableSensor': 'Bewegungssensor aktivieren',
+  'minigame.shake.button': 'Schütteln / Klopfen (Fallback)',
+
+  // Editor Zonen-Sensoren & neue Tabs
+  'editor.tab.flowchart': 'Ablauf-Graph',
+  'editor.tab.translations': 'Sprachen DE/EN',
+  'editor.zones.vibrateOnEnter': 'Bei Betreten vibrieren',
+  'editor.zones.ambientAudio': 'Ambient-Audio (Loop)',
+
+  // Verzweigende Dialoge
+  'inputs.subInputs': 'Fragen / Eingaben',
+  'inputs.subDialogs': 'Verzweigende Dialoge',
+  'dialogs.add': 'Dialog hinzufügen',
+  'dialogs.subtitle':
+    'Erstelle Gespräche mit mehreren Knoten, Antwortwegen und optionalen Übergängen.',
+  'dialogs.empty': 'Noch keine verzweigenden Dialoge angelegt.',
+  'dialogs.newName': 'Gespräch {n}',
+  'dialogs.defaultNodeText': 'Was möchtest du mich fragen?',
+  'dialogs.defaultChoice': 'Weiter',
+  'dialogs.startNode': 'Start: Knoten #{n}',
+  'dialogs.addNode': 'Knoten hinzufügen',
+  'dialogs.speakerPlaceholder': 'Sprecher (optional)',
+  'dialogs.textPlaceholder': 'Gesprächstext…',
+  'dialogs.choicesTitle': 'Antwort-Optionen',
+  'dialogs.addChoice': '+ Antwort',
+  'dialogs.endDialog': '→ Gespräch beenden',
+
+  // Regeln (Story-Tiefe & Dynamik)
+  'rules.trigDialogEnd': 'Wenn Gespräch endet',
+  'rules.selectBranchDialog': '— Gespräch wählen —',
+  'rules.condTimeWindow': 'Tageszeit / Wochentag',
+  'rules.condAllZonesVisited': 'Alle Zonen besucht',
+  'rules.actStartDialog': 'Gespräch starten',
+  'rules.actAddNote': 'Notiz speichern',
+  'rules.actActivateRandomZone': 'Zufällige Zone aktivieren',
+  'rules.noteTextPlaceholder': 'Text für das Notizbuch…',
+  'rules.randomNextUnvisited': 'Nächste unbesuchte Zone',
+  'rules.randomAny': 'Beliebige Zone aus Auswahl',
+  'rules.deactivateOthers': 'Andere ausblenden',
+
+  // Ablauf-Graph (Flowchart)
+  'flow.title': 'Visueller Ablauf-Graph',
+  'flow.subtitle':
+    'Prüfe Verbindungen zwischen Zonen, Regeln, Rätseln und Finale auf einen Blick.',
+  'flow.filterAll': 'Alle',
+  'flow.filterZones': 'Zonen',
+  'flow.filterRules': 'Regeln',
+  'flow.filterInteractive': 'Rätsel & Dialoge',
+  'flow.noIssues': 'Keine Logikfehler oder Sackgassen gefunden!',
+  'flow.issuesSummary': '{errors} Fehler, {warnings} Hinweise',
+  'flow.highlight': 'Anzeigen',
+  'flow.connectionsCount': '{count} direkte Verknüpfung(en)',
+  'flow.openInTab': 'Im Editor öffnen',
+  'flow.colSources': 'Auslöser & Orte',
+  'flow.colRules': 'Regeln (Wenn-Falls-Dann)',
+  'flow.colTargets': 'Dialoge, Minispiele & Ziel',
+  'flow.edgesFor': 'Verknüpfungen für „{name}“',
+  'flow.issue.missingRef': 'Regel „{rule}“ verweist auf fehlendes Element ({ref}).',
+  'flow.issue.noFinish': 'Es gibt noch keine aktive Regel mit „Spiel beenden“.',
+  'flow.issue.unreachableZone': 'Zone „{name}“ startet inaktiv & unsichtbar und wird von keiner Regel aktiviert.',
+  'flow.issue.unusedQr': 'QR-Code „{name}“ wird in keiner aktiven Regel verwendet.',
+  'flow.issue.unusedInput': 'Dialog „{name}“ wird in keiner aktiven Regel verwendet.',
+  'flow.issue.unusedDialog': 'Gespräch „{name}“ wird in keiner aktiven Regel verwendet.',
+  'flow.issue.unusedMinigame': 'Minispiel „{name}“ wird in keiner aktiven Regel verwendet.',
+
+  // Mehrsprachige Spielinhalte
+  'tr.title': 'Mehrsprachige Spielinhalte',
+  'tr.subtitle':
+    'Lege optionale Übersetzungen für dieses Spiel an – Spieler sehen automatisch ihre gewählte Sprache.',
+  'tr.sectionMeta': 'Titel, Beschreibung & Zieltext',
+  'tr.commandLabel': 'Befehl',
+  'tr.sectionRuleMessages': 'Nachrichten, Notizen & Final-Texte',
+
+  // Simulator Erweiterungen
+  'sim.previewLang': 'Sprache',
+  'sim.simClock': 'Uhrzeit',
+  'sim.realDay': 'Heute',
+  'sim.playAnywhereAnchor': 'Play-Anywhere Anker setzen',
+  'sim.playAnywhereReset': 'Anker zurücksetzen',
+
+  // Player Notizbuch, Abschluss-Code & Play-Anywhere
+  'player.completionCodeLabel': 'Abschluss-Code',
+  'player.notebookTitle': 'Notizbuch',
+  'player.notebookEmpty':
+    'Noch keine Notizen gespeichert. Hinweise kannst du aus Nachrichten merken oder selbst erfassen.',
+  'player.saveAsNote': 'Als Notiz speichern',
+  'player.savedNoteToast': 'Im Notizbuch gespeichert!',
+  'player.noteTitlePlaceholder': 'Titel (z. B. Code Station 1)',
+  'player.noteTextPlaceholder': 'Notiztext…',
+  'player.addNote': 'Notiz hinzufügen',
+  'player.playAnywhereWaiting':
+    'Play-Anywhere aktiv: Zonen werden beim ersten GPS-Signal an deinen Standort verschoben.',
+  'player.playAnywhereSimHint':
+    'Play-Anywhere aktiv: Tippe auf die Karte, um deinen Startpunkt festzulegen.',
+  'player.playAnywhereActive':
+    'Play-Anywhere aktiv: Alle Zonen liegen relativ zu deinem Startpunkt.',
+  'player.playAnywhereReset': 'Neu verankern',
+
+  // Dashboard Vorlagen & Statistiken
+  'dashboard.templatesBtn': 'Vorlage wählen',
+  'dashboard.templatesTitle': 'Fertige Spiel-Vorlage wählen',
+  'dashboard.templatesSubtitle':
+    'Starte in Sekunden mit einem kompletten Grundgerüst und passe Orte & Texte im Editor an.',
+  'dashboard.statsLabel': 'Statistik',
+  'dashboard.startsLabel': 'Starts',
+  'dashboard.completionsLabel': 'Abschlüsse',
+  'templates.qrMulti.title': 'QR-Multi',
+  'templates.qrMulti.desc':
+    '3 Stationen mit QR-Codes, automatischen Notizbuch-Hinweisen und Final-Koordinaten.',
+  'templates.qrMulti.badge': 'Einsteiger',
+  'templates.nightCache.title': 'Nachtcache',
+  'templates.nightCache.desc':
+    'Mit Tageszeit-Bedingung (20–06 Uhr), Kompass-Peilung, UV-Lampe und Zonen-Vibration.',
+  'templates.nightCache.badge': 'Sensoren',
+  'templates.escapeWalk.title': 'Escape-Walk mit Timer',
+  'templates.escapeWalk.desc':
+    '15-Minuten-Countdown, Play-Anywhere, verzweigender Dialog, Schüttel-Geste und Zahlenschloss.',
+  'templates.escapeWalk.badge': 'Dynamisch',
+
+  // SEO & FAQ auf der Startseite
+  'seo.homeTitle': 'CacheBuilder – Interaktive GPS-Abenteuer für Geocaches im Browser',
+  'seo.homeDescription':
+    'Erstelle interaktive GPS-Abenteuer für Geocaches ohne Programmierkenntnisse – mit Zonen, Minispielen, Sensoren & QR-Codes. Direkt im Browser ohne App-Store spielbar.',
+  'seo.dashboardTitle': 'Meine Spiele – CacheBuilder',
+  'seo.editorTitle': 'Editor – CacheBuilder',
+  'landing.navFaq': 'FAQ',
+  'landing.faqTitle': 'Häufige Fragen',
+  'landing.faqSubtitle':
+    'Alles Wichtige für Cache-Owner und Spieler rund um CacheBuilder.',
+  'landing.faq1Q': 'Brauchen Geocacher eine App oder ein Konto zum Spielen?',
+  'landing.faq1A':
+    'Nein. Spieler öffnen einfach den Spiel-Link aus dem Listing oder scannen den Start-QR-Code direkt im Smartphone-Browser – ganz ohne App-Store und ohne Registrierung.',
+  'landing.faq2Q': 'Muss ich programmieren können, um ein Abenteuer zu erstellen?',
+  'landing.faq2A':
+    'Nein. Mit dem visuellen Wenn-Falls-Dann-Editor, fertigen Vorlagen und dem integrierten Ablauf-Graphen klickst du Zonen, Rätsel, Dialoge und Regeln einfach zusammen.',
+  'landing.faq3Q': 'Welche interaktiven Funktionen und Sensoren unterstützt CacheBuilder?',
+  'landing.faq3A':
+    'Unter anderem GPS-Zonen mit Radar und Vibration, QR-Codes, Zahlenschloss, Heiß-Kalt-Detektor, virtuelle UV-Lampe, Bild-Hotspots, Morse-Rätsel, Kompass-Peilung, Schüttel-Gesten, Notizbuch, verzweigende Dialoge, Timer und Play-Anywhere.',
+  'landing.faq4Q': 'Kann ich mein Spiel vor der Veröffentlichung testen?',
+  'landing.faq4A':
+    'Ja. Der eingebaute Live-Simulator erlaubt es dir, GPS-Positionen per Klick auf die Karte zu setzen, QR-Scans, Uhrzeiten, Sprachen und alle Minispiele bequem am PC zu testen.',
 } as const;
 
 export type TranslationKey = keyof typeof de;
@@ -1303,6 +1458,161 @@ export const en: Record<TranslationKey, string> = {
   'minigame.morse.wrong': 'Not quite right — play the signal again!',
   'minigame.morse.lampOn': 'SIGNAL',
   'minigame.morse.lampOff': 'READY',
+
+  // Sensors: Compass & Shake
+  'editor.minigames.type.compass': 'Compass & bearing',
+  'editor.minigames.type.shake': 'Shake gesture',
+  'editor.minigames.compass.bearing': 'Target bearing (°)',
+  'editor.minigames.compass.tolerance': 'Tolerance (± °)',
+  'editor.minigames.compass.holdSeconds': 'Hold time (s)',
+  'editor.minigames.shake.target': 'Required shakes',
+  'editor.minigames.shake.sensitivity': 'Sensitivity',
+  'minigame.compass.holding': 'Great — hold steady!',
+  'minigame.compass.targetLabel': 'Target: {deg}° (±{tol}°)',
+  'minigame.compass.enableSensor': 'Enable compass sensor',
+  'minigame.compass.manualFallback':
+    'No live compass active? Use this slider to align or test:',
+  'minigame.shake.enableSensor': 'Enable motion sensor',
+  'minigame.shake.button': 'Shake / tap (fallback)',
+
+  // Editor zone sensors & new tabs
+  'editor.tab.flowchart': 'Flowchart',
+  'editor.tab.translations': 'Languages DE/EN',
+  'editor.zones.vibrateOnEnter': 'Vibrate on enter',
+  'editor.zones.ambientAudio': 'Ambient audio (loop)',
+
+  // Branching dialogs
+  'inputs.subInputs': 'Prompts / Inputs',
+  'inputs.subDialogs': 'Branching dialogs',
+  'dialogs.add': 'Add dialog',
+  'dialogs.subtitle':
+    'Build conversations with multiple nodes, branching choices, and optional transitions.',
+  'dialogs.empty': 'No branching dialogs yet.',
+  'dialogs.newName': 'Conversation {n}',
+  'dialogs.defaultNodeText': 'What would you like to ask me?',
+  'dialogs.defaultChoice': 'Continue',
+  'dialogs.startNode': 'Start: Node #{n}',
+  'dialogs.addNode': 'Add node',
+  'dialogs.speakerPlaceholder': 'Speaker (optional)',
+  'dialogs.textPlaceholder': 'Dialog text…',
+  'dialogs.choicesTitle': 'Answer choices',
+  'dialogs.addChoice': '+ Choice',
+  'dialogs.endDialog': '→ End dialog',
+
+  // Rules (story depth & dynamics)
+  'rules.trigDialogEnd': 'When conversation ends',
+  'rules.selectBranchDialog': '— Select conversation —',
+  'rules.condTimeWindow': 'Time of day / weekday',
+  'rules.condAllZonesVisited': 'All zones visited',
+  'rules.actStartDialog': 'Start conversation',
+  'rules.actAddNote': 'Save note',
+  'rules.actActivateRandomZone': 'Activate random zone',
+  'rules.noteTextPlaceholder': 'Text for the notebook…',
+  'rules.randomNextUnvisited': 'Next unvisited zone',
+  'rules.randomAny': 'Any zone from selection',
+  'rules.deactivateOthers': 'Hide others',
+
+  // Flowchart
+  'flow.title': 'Visual flowchart',
+  'flow.subtitle':
+    'Inspect connections between zones, rules, puzzles, and the ending at a glance.',
+  'flow.filterAll': 'All',
+  'flow.filterZones': 'Zones',
+  'flow.filterRules': 'Rules',
+  'flow.filterInteractive': 'Puzzles & dialogs',
+  'flow.noIssues': 'No logic errors or dead ends found!',
+  'flow.issuesSummary': '{errors} errors, {warnings} warnings',
+  'flow.highlight': 'Highlight',
+  'flow.connectionsCount': '{count} direct connection(s)',
+  'flow.openInTab': 'Open in editor',
+  'flow.colSources': 'Triggers & locations',
+  'flow.colRules': 'Rules (When-If-Then)',
+  'flow.colTargets': 'Dialogs, minigames & finish',
+  'flow.edgesFor': 'Connections for "{name}"',
+  'flow.issue.missingRef': 'Rule "{rule}" references a missing element ({ref}).',
+  'flow.issue.noFinish': 'No enabled rule currently contains a "Finish game" action.',
+  'flow.issue.unreachableZone': 'Zone "{name}" starts inactive & hidden and no rule activates it.',
+  'flow.issue.unusedQr': 'QR code "{name}" is not used by any enabled rule.',
+  'flow.issue.unusedInput': 'Prompt "{name}" is not used by any enabled rule.',
+  'flow.issue.unusedDialog': 'Conversation "{name}" is not used by any enabled rule.',
+  'flow.issue.unusedMinigame': 'Minigame "{name}" is not used by any enabled rule.',
+
+  // Multilingual game content
+  'tr.title': 'Multilingual game content',
+  'tr.subtitle':
+    'Add optional translations for this game — players automatically see their chosen language.',
+  'tr.sectionMeta': 'Title, description & finish message',
+  'tr.commandLabel': 'Command',
+  'tr.sectionRuleMessages': 'Messages, notes & finish texts',
+
+  // Simulator extras
+  'sim.previewLang': 'Language',
+  'sim.simClock': 'Clock',
+  'sim.realDay': 'Today',
+  'sim.playAnywhereAnchor': 'Set Play-Anywhere anchor',
+  'sim.playAnywhereReset': 'Reset anchor',
+
+  // Player notebook, completion code & Play-Anywhere
+  'player.completionCodeLabel': 'Completion code',
+  'player.notebookTitle': 'Notebook',
+  'player.notebookEmpty':
+    'No notes saved yet. Bookmark clues from messages or write your own notes.',
+  'player.saveAsNote': 'Save to notebook',
+  'player.savedNoteToast': 'Saved to notebook!',
+  'player.noteTitlePlaceholder': 'Title (e.g. Code stage 1)',
+  'player.noteTextPlaceholder': 'Note text…',
+  'player.addNote': 'Add note',
+  'player.playAnywhereWaiting':
+    'Play-Anywhere active: zones will shift to your location on the first GPS fix.',
+  'player.playAnywhereSimHint':
+    'Play-Anywhere active: tap the map to anchor your starting point.',
+  'player.playAnywhereActive':
+    'Play-Anywhere active: all zones are placed relative to your starting point.',
+  'player.playAnywhereReset': 'Re-anchor',
+
+  // Dashboard templates & stats
+  'dashboard.templatesBtn': 'Choose template',
+  'dashboard.templatesTitle': 'Choose a ready-made template',
+  'dashboard.templatesSubtitle':
+    'Start in seconds with a complete blueprint and customize locations & story in the editor.',
+  'dashboard.statsLabel': 'Stats',
+  'dashboard.startsLabel': 'starts',
+  'dashboard.completionsLabel': 'finishes',
+  'templates.qrMulti.title': 'QR Multi',
+  'templates.qrMulti.desc':
+    '3 stages with QR codes, automatic notebook clues, and final coordinates.',
+  'templates.qrMulti.badge': 'Starter',
+  'templates.nightCache.title': 'Night Cache',
+  'templates.nightCache.desc':
+    'With time-of-day window (20:00–06:00), compass bearing, UV light, and zone vibration.',
+  'templates.nightCache.badge': 'Sensors',
+  'templates.escapeWalk.title': 'Escape Walk with Timer',
+  'templates.escapeWalk.desc':
+    '15-minute countdown, Play-Anywhere, branching dialog, shake gesture, and combination lock.',
+  'templates.escapeWalk.badge': 'Dynamic',
+
+  // SEO & FAQ on landing page
+  'seo.homeTitle': 'CacheBuilder – Interactive GPS Adventures for Geocaches in the Browser',
+  'seo.homeDescription':
+    'Create interactive GPS adventures for geocaches with no coding required — zones, minigames, smartphone sensors & QR codes. Play directly in the browser with no app store.',
+  'seo.dashboardTitle': 'My Games – CacheBuilder',
+  'seo.editorTitle': 'Editor – CacheBuilder',
+  'landing.navFaq': 'FAQ',
+  'landing.faqTitle': 'Frequently Asked Questions',
+  'landing.faqSubtitle':
+    'Everything cache owners and players need to know about CacheBuilder.',
+  'landing.faq1Q': 'Do geocachers need an app or an account to play?',
+  'landing.faq1A':
+    'No. Players simply open the game link from the listing or scan the starting QR code right in their smartphone browser — no app store and no sign-up required.',
+  'landing.faq2Q': 'Do I need to know how to code to build an adventure?',
+  'landing.faq2A':
+    'No. With the visual When-If-Then editor, ready-made templates, and the built-in flowchart, you simply click together zones, puzzles, dialogs, and rules.',
+  'landing.faq3Q': 'Which interactive features and sensors does CacheBuilder support?',
+  'landing.faq3A':
+    'GPS zones with radar and vibration, QR codes, combination lock, hot-cold detector, virtual UV light, image hotspots, Morse puzzles, compass bearing, shake gestures, notebook, branching dialogs, timers, and Play-Anywhere.',
+  'landing.faq4Q': 'Can I test my game before publishing it?',
+  'landing.faq4A':
+    'Yes. The built-in live simulator lets you move GPS positions by clicking the map and test QR scans, time windows, languages, and all minigames comfortably on your desktop.',
 };
 
 export const translations: Record<Locale, Record<TranslationKey, string>> = {

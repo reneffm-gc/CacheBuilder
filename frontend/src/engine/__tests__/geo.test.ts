@@ -6,7 +6,10 @@ import {
   formatDistance,
   haversineDistanceMeters,
   isPointInZone,
+  relocateGameForPlayAnywhere,
+  shiftPointRelative,
 } from '../geo';
+import { createDemoGame } from '../sampleGame';
 import type { Zone } from '../schema';
 
 describe('geo helpers', () => {
@@ -80,5 +83,38 @@ describe('geo helpers', () => {
   it('formats meters and kilometers in German locale', () => {
     expect(formatDistance(42.4)).toBe('42 m');
     expect(formatDistance(1250)).toBe('1,3 km');
+  });
+
+  it('shifts coordinates relatively for Play-Anywhere and preserves distances', () => {
+    const origin = { lat: 51.3127, lng: 9.4797 };
+    const anchor = { lat: 48.1372, lng: 11.5755 }; // Munich
+    const target = { lat: 51.3137, lng: 9.4812 };
+
+    const shifted = shiftPointRelative(target, origin, anchor);
+    const origDist = haversineDistanceMeters(origin, target);
+    const shiftedDist = haversineDistanceMeters(anchor, shifted);
+    expect(Math.abs(origDist - shiftedDist)).toBeLessThan(2);
+
+    const demo = createDemoGame();
+    const origZ1 = demo.zones[0];
+    const relocated = relocateGameForPlayAnywhere(demo, anchor);
+    expect(relocated.meta.startLocation.lat).toBeCloseTo(anchor.lat, 5);
+    expect(relocated.meta.startLocation.lng).toBeCloseTo(anchor.lng, 5);
+    // Does not mutate original
+    expect(demo.meta.startLocation.lat).toBeCloseTo(origin.lat, 5);
+
+    if (origZ1.shape.type === 'circle' && relocated.zones[0].shape.type === 'circle') {
+      const dOrig = haversineDistanceMeters(demo.meta.startLocation, origZ1.shape.center);
+      const dNew = haversineDistanceMeters(
+        relocated.meta.startLocation,
+        relocated.zones[0].shape.center
+      );
+      expect(Math.abs(dOrig - dNew)).toBeLessThan(2);
+    }
+    // Polygon zone shifted too
+    expect(relocated.zones[1].shape.type).toBe('polygon');
+    if (relocated.zones[1].shape.type === 'polygon') {
+      expect(relocated.zones[1].shape.points[0].lat).toBeLessThan(49);
+    }
   });
 });

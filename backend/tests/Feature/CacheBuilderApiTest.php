@@ -192,4 +192,54 @@ class CacheBuilderApiTest extends TestCase
             'password_confirmation' => 'secret1234',
         ])->assertCreated();
     }
+
+    public function test_anonymous_play_events_increment_owner_stats(): void
+    {
+        $register = $this->postJson('/api/auth/register', [
+            'name' => 'StatOwner',
+            'email' => 'stats@cachebuilder.de',
+            'password' => 'secret1234',
+            'password_confirmation' => 'secret1234',
+        ]);
+        $token = $register->json('token');
+
+        // Entwurf: Ereignis muss 404 liefern
+        $this->withHeader('Authorization', "Bearer {$token}")
+            ->postJson('/api/games', $this->sampleGamePayload('Stat-Cache', 'draft'))
+            ->assertCreated();
+
+        $this->app['auth']->forgetGuards();
+        $this->postJson('/api/play/test-cache/events', ['type' => 'start'])
+            ->assertNotFound();
+
+        // Veröffentlichen
+        $this->app['auth']->forgetGuards();
+        $this->withHeader('Authorization', "Bearer {$token}")
+            ->putJson('/api/games/game_test_001', $this->sampleGamePayload('Stat-Cache', 'published'))
+            ->assertOk();
+
+        // Anonyme Events ohne Auth-Header
+        $this->app['auth']->forgetGuards();
+        $this->postJson('/api/play/test-cache/events', ['type' => 'start'])
+            ->assertOk()
+            ->assertJsonPath('stats.startsCount', 1)
+            ->assertJsonPath('stats.completionsCount', 0);
+
+        $this->postJson('/api/play/test-cache/events', [
+            'type' => 'complete',
+            'completionCode' => 'CB-TEST-99',
+            'durationSeconds' => 420,
+        ])
+            ->assertOk()
+            ->assertJsonPath('stats.startsCount', 1)
+            ->assertJsonPath('stats.completionsCount', 1);
+
+        // Owner sieht Statistik in /api/games
+        $this->app['auth']->forgetGuards();
+        $this->withHeader('Authorization', "Bearer {$token}")
+            ->getJson('/api/games')
+            ->assertOk()
+            ->assertJsonPath('0.stats.startsCount', 1)
+            ->assertJsonPath('0.stats.completionsCount', 1);
+    }
 }

@@ -14,6 +14,7 @@ Route::get('/settings/public', [SettingsController::class, 'publicSettings']);
 
 // Öffentlicher Player-Endpunkt (Spieler brauchen kein Konto)
 Route::get('/play/{slugOrId}', [PlayController::class, 'show']);
+Route::post('/play/{slugOrId}/events', [PlayController::class, 'recordEvent']);
 
 // Geschützte Owner-Endpunkte (Laravel Sanctum)
 Route::middleware('auth:sanctum')->group(function () {

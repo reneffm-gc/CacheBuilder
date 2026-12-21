@@ -2,10 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   Backpack,
+  BarChart3,
   CheckSquare,
   Download,
   Edit3,
   Gamepad2,
+  LayoutTemplate,
   MapPin,
   Play,
   Plus,
@@ -16,10 +18,12 @@ import {
   Upload,
   Users,
   Workflow,
+  X,
 } from 'lucide-react';
 import { ApiError, authClient } from '../auth/authClient';
 import { useAuth } from '../auth/AuthContext';
 import { Layout } from '../components/Layout';
+import { usePageSeo } from '../hooks/usePageSeo';
 import { createDemoGame } from '../engine/sampleGame';
 import {
   createEmptyGame,
@@ -27,17 +31,27 @@ import {
   normalizeGameDefinition,
   type GameDefinition,
 } from '../engine/schema';
+import { GAME_TEMPLATES, type GameTemplateMeta } from '../engine/templates';
 import { useI18n } from '../i18n/I18nContext';
+import type { TranslationKey } from '../i18n/translations';
 import { gameRepository } from '../storage/repository';
 
 export function DashboardPage() {
   const { user, apiMode } = useAuth();
   const { t } = useI18n();
   const navigate = useNavigate();
+
+  usePageSeo({
+    title: t('seo.dashboardTitle'),
+    description: t('seo.homeDescription'),
+    canonicalPath: '/',
+    robots: 'noindex, nofollow',
+  });
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [games, setGames] = useState<GameDefinition[]>([]);
   const [loading, setLoading] = useState(true);
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [showTemplates, setShowTemplates] = useState(false);
 
   const isAdmin = Boolean(apiMode && user?.isAdmin);
   const [registrationEnabled, setRegistrationEnabled] = useState<boolean | null>(null);
@@ -90,6 +104,13 @@ export function DashboardPage() {
   const handleCreate = async () => {
     const game = createEmptyGame(t('dashboard.newGameDefaultTitle'));
     await gameRepository.saveGame(game);
+    navigate(`/editor/${game.id}`);
+  };
+
+  const handleUseTemplate = async (tpl: GameTemplateMeta) => {
+    const game = tpl.create();
+    await gameRepository.saveGame(game);
+    setShowTemplates(false);
     navigate(`/editor/${game.id}`);
   };
 
@@ -180,6 +201,14 @@ export function DashboardPage() {
           >
             <Upload className="h-4 w-4" />
             <span className="hidden sm:inline">{t('common.import')}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowTemplates(true)}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+          >
+            <LayoutTemplate className="h-4 w-4" />
+            <span className="hidden sm:inline">{t('dashboard.templatesBtn')}</span>
           </button>
           <button
             type="button"
@@ -360,6 +389,16 @@ export function DashboardPage() {
                         : t('dashboard.minigamePlural')}
                     </div>
                   )}
+                  <div className="col-span-2 inline-flex items-center justify-between gap-2 rounded-lg bg-emerald-50/70 px-2.5 py-1.5 text-emerald-800">
+                    <span className="inline-flex items-center gap-1.5 font-medium">
+                      <BarChart3 className="h-3.5 w-3.5 text-emerald-600" />
+                      {t('dashboard.statsLabel')}
+                    </span>
+                    <span className="font-mono text-[11px] font-bold">
+                      {game.stats?.startsCount ?? 0} {t('dashboard.startsLabel')} ·{' '}
+                      {game.stats?.completionsCount ?? 0} {t('dashboard.completionsLabel')}
+                    </span>
+                  </div>
                 </div>
               </div>
 
@@ -397,6 +436,49 @@ export function DashboardPage() {
               </div>
             </article>
           ))}
+        </div>
+      )}
+
+      {showTemplates && (
+        <div className="fixed inset-0 z-[1100] flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs">
+          <div className="w-full max-w-2xl rounded-2xl bg-white p-6 shadow-xl space-y-4">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <h2 className="text-lg font-bold text-slate-900">
+                  {t('dashboard.templatesTitle')}
+                </h2>
+                <p className="text-xs text-slate-500">{t('dashboard.templatesSubtitle')}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowTemplates(false)}
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-3">
+              {GAME_TEMPLATES.map((tpl) => (
+                <button
+                  key={tpl.id}
+                  type="button"
+                  onClick={() => void handleUseTemplate(tpl)}
+                  className="flex flex-col items-start rounded-2xl border border-slate-200 bg-slate-50 p-4 text-left transition-all hover:border-emerald-400 hover:bg-emerald-50/50 hover:shadow-sm"
+                >
+                  <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold uppercase text-emerald-800">
+                    {t(tpl.badgeKey as TranslationKey)}
+                  </span>
+                  <h3 className="mt-2 text-sm font-bold text-slate-900">
+                    {t(tpl.titleKey as TranslationKey)}
+                  </h3>
+                  <p className="mt-1 text-xs text-slate-600 leading-relaxed">
+                    {t(tpl.descKey as TranslationKey)}
+                  </p>
+                </button>
+              ))}
+            </div>
+          </div>
         </div>
       )}
     </Layout>

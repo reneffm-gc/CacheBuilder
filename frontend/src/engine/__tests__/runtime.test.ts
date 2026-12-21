@@ -140,6 +140,9 @@ describe('game runtime (Stufe 2)', () => {
     expect(state.timerStates['timer_nebel'].running).toBe(false);
     expect(state.taskStates['task_lichtung']).toBe('completed');
     expect(state.finishInfo?.finalCoordinates).toBe('N 51° 18.842 E 009° 29.415');
+    expect(state.finishInfo?.completionCode).toMatch(/^CB-[A-Z0-9]{4}-[A-Z0-9]{2}$/);
+    expect(state.visitedZoneIds).toContain('zone_wegweiser');
+    expect(state.visitedZoneIds).toContain('zone_lichtung');
   });
 
   it('supports minigameSolved condition (incl. negated), failed outcome and dismissCurrentMinigame', () => {

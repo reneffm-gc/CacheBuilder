@@ -28,6 +28,8 @@ export interface Zone {
   showOnMap: boolean;
   color?: string;
   mediaId?: string;
+  vibrateOnEnter?: boolean;
+  ambientAudioMediaId?: string;
 }
 
 export type TaskStatus = 'inactive' | 'active' | 'completed' | 'failed';
@@ -163,18 +165,87 @@ export interface MorseMinigameConfig {
   showCheatSheet?: boolean;
 }
 
+export interface CompassMinigameConfig {
+  type: 'compass';
+  targetBearingDeg: number;
+  toleranceDeg: number;
+  holdSeconds?: number;
+  hint?: string;
+}
+
+export interface ShakeMinigameConfig {
+  type: 'shake';
+  targetShakes: number;
+  sensitivity?: number;
+  hint?: string;
+}
+
 export type MinigameConfig =
   | LockMinigameConfig
   | HotColdMinigameConfig
   | UvLightMinigameConfig
   | HotspotMinigameConfig
-  | MorseMinigameConfig;
+  | MorseMinigameConfig
+  | CompassMinigameConfig
+  | ShakeMinigameConfig;
 
 export interface MinigameDef {
   id: string;
   name: string;
   prompt: string;
   config: MinigameConfig;
+}
+
+// Verzweigende Dialoge
+export interface DialogChoiceDef {
+  id: string;
+  label: string;
+  nextNodeId?: string;
+  setVariableId?: string;
+  setVariableValue?: VariableValue;
+}
+
+export interface DialogNodeDef {
+  id: string;
+  speaker?: string;
+  text: string;
+  mediaId?: string;
+  choices: DialogChoiceDef[];
+}
+
+export interface DialogDef {
+  id: string;
+  name: string;
+  startNodeId: string;
+  nodes: DialogNodeDef[];
+}
+
+// Mehrsprachige Spielinhalte
+export interface GameContentTranslation {
+  meta?: { title?: string; description?: string; defaultFinishMessage?: string };
+  zones?: Record<string, { name?: string; description?: string }>;
+  items?: Record<
+    string,
+    { name?: string; description?: string; commands?: Record<string, string> }
+  >;
+  characters?: Record<
+    string,
+    { name?: string; description?: string; commands?: Record<string, string> }
+  >;
+  tasks?: Record<string, { title?: string; description?: string }>;
+  inputs?: Record<string, { name?: string; prompt?: string; choices?: string[] }>;
+  minigames?: Record<string, { name?: string; prompt?: string }>;
+  dialogs?: Record<
+    string,
+    {
+      name?: string;
+      nodes?: Record<
+        string,
+        { speaker?: string; text?: string; choices?: Record<string, string> }
+      >;
+    }
+  >;
+  ruleActions?: Record<string, { title?: string; text?: string; message?: string }>;
 }
 
 // Auslöser (Trigger)
@@ -191,7 +262,8 @@ export type TriggerDef =
       expectedAnswer?: string;
     }
   | { type: 'onTimerExpire'; timerId: string }
-  | { type: 'onMinigameResult'; minigameId: string; outcome: 'solved' | 'failed' };
+  | { type: 'onMinigameResult'; minigameId: string; outcome: 'solved' | 'failed' }
+  | { type: 'onDialogEnd'; dialogId: string; lastNodeId?: string };
 
 // Bedingungen
 export type ComparisonOperator = '==' | '!=' | '>' | '>=' | '<' | '<=';
@@ -208,13 +280,29 @@ export type ConditionDef =
   | { type: 'hasItem'; itemId: string; negated?: boolean }
   | { type: 'timerRunning'; timerId: string; running: boolean }
   | { type: 'characterInZone'; characterId: string; zoneId: string }
-  | { type: 'minigameSolved'; minigameId: string; negated?: boolean };
+  | { type: 'minigameSolved'; minigameId: string; negated?: boolean }
+  | {
+      type: 'timeWindow';
+      startTime?: string;
+      endTime?: string;
+      daysOfWeek?: number[];
+      negated?: boolean;
+    }
+  | { type: 'allZonesVisited'; zoneIds: string[]; negated?: boolean };
 
 // Aktionen
 export type ActionDef =
   | { type: 'showMessage'; title: string; text: string; mediaId?: string }
   | { type: 'showInput'; inputId: string }
   | { type: 'openMinigame'; minigameId: string }
+  | { type: 'startDialog'; dialogId: string }
+  | { type: 'addNote'; title: string; text: string }
+  | {
+      type: 'activateRandomZone';
+      zoneIds: string[];
+      mode: 'nextUnvisited' | 'any';
+      deactivateOthers?: boolean;
+    }
   | { type: 'setZoneState'; zoneId: string; active?: boolean; visible?: boolean }
   | { type: 'setTaskStatus'; taskId: string; status: TaskStatus }
   | {
@@ -269,12 +357,15 @@ export interface GameDefinition {
   characters: GameCharacter[];
   tasks: GameTask[];
   inputs: InputDef[];
+  dialogs: DialogDef[];
   minigames: MinigameDef[];
   qrCodes: QrCodeDef[];
   timers: TimerDef[];
   variables: VariableDef[];
   media: MediaAsset[];
   rules: GameRule[];
+  translations?: Partial<Record<'de' | 'en', GameContentTranslation>>;
+  stats?: { startsCount: number; completionsCount: number };
   extensions?: Record<string, unknown>;
 }
 
@@ -305,6 +396,18 @@ export function generateQrCodeValue(prefix = 'CB'): string {
   return `${prefix}-${part}`;
 }
 
+export function generateCompletionCode(): string {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const pick = (len: number) => {
+    let out = '';
+    for (let i = 0; i < len; i++) {
+      out += chars[Math.floor(Math.random() * chars.length)];
+    }
+    return out;
+  };
+  return `CB-${pick(4)}-${pick(2)}`;
+}
+
 export function normalizeGameDefinition(game: GameDefinition): GameDefinition {
   return {
     ...game,
@@ -314,12 +417,15 @@ export function normalizeGameDefinition(game: GameDefinition): GameDefinition {
     characters: game.characters ?? [],
     tasks: game.tasks ?? [],
     inputs: game.inputs ?? [],
+    dialogs: game.dialogs ?? [],
     minigames: game.minigames ?? [],
     qrCodes: game.qrCodes ?? [],
     timers: game.timers ?? [],
     variables: game.variables ?? [],
     media: game.media ?? [],
     rules: game.rules ?? [],
+    translations: game.translations ?? undefined,
+    stats: game.stats ?? undefined,
   };
 }
 
@@ -349,6 +455,7 @@ export function createEmptyGame(title = 'Neues Geocaching-Spiel'): GameDefinitio
     characters: [],
     tasks: [],
     inputs: [],
+    dialogs: [],
     minigames: [],
     qrCodes: [],
     timers: [],

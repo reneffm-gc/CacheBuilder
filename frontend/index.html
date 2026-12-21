@@ -2,12 +2,151 @@
 <html lang="de">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#059669" />
-    <title>CacheBuilder – Interaktive Geocaching-Spiele</title>
+
+    <title>CacheBuilder – Interaktive GPS-Abenteuer für Geocaches im Browser</title>
+    <meta
+      name="description"
+      content="Erstelle interaktive GPS-Abenteuer für Geocaches ohne Programmierkenntnisse – mit Zonen, Minispielen, Sensoren &amp; QR-Codes. Direkt im Browser ohne App-Store spielbar."
+    />
+    <meta
+      name="keywords"
+      content="Geocaching, GPS Abenteuer, interaktive Geocaches, CacheBuilder, QR-Code Cache, Nachtcache, Multi-Cache, GPS Spiel erstellen, WebApp"
+    />
+    <meta name="author" content="CacheBuilder" />
+    <meta name="robots" content="index, follow" />
+    <link rel="canonical" href="https://cachebuilder.de/" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/og-image.png" />
+
+    <!-- Open Graph (Facebook, WhatsApp, LinkedIn, Discord) -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="CacheBuilder" />
+    <meta property="og:locale" content="de_DE" />
+    <meta property="og:locale:alternate" content="en_US" />
+    <meta property="og:url" content="https://cachebuilder.de/" />
+    <meta
+      property="og:title"
+      content="CacheBuilder – Interaktive GPS-Abenteuer für Geocaches"
+    />
+    <meta
+      property="og:description"
+      content="Erstelle interaktive Geocaching-Spiele mit GPS-Zonen, Minispielen, Kompass, QR-Codes und verzweigenden Dialogen – ohne Programmierkenntnisse direkt im Browser spielbar."
+    />
+    <meta property="og:image" content="https://cachebuilder.de/og-image.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="CacheBuilder – Interaktive GPS-Abenteuer für Geocaches auf cachebuilder.de"
+    />
+
+    <!-- Twitter / X Cards -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta
+      name="twitter:title"
+      content="CacheBuilder – Interaktive GPS-Abenteuer für Geocaches"
+    />
+    <meta
+      name="twitter:description"
+      content="Interaktive Geocaching-Abenteuer mit GPS-Zonen, Minispielen, Sensoren &amp; QR-Codes – ohne App-Store und ohne Spieler-Login im Browser spielen."
+    />
+    <meta name="twitter:image" content="https://cachebuilder.de/og-image.png" />
+    <meta
+      name="twitter:image:alt"
+      content="CacheBuilder – Interaktive GPS-Abenteuer für Geocaches"
+    />
+
+    <!-- Structured Data (JSON-LD) -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebApplication",
+            "name": "CacheBuilder",
+            "url": "https://cachebuilder.de/",
+            "description": "Erstelle interaktive GPS-Abenteuer für Geocaches ohne Programmierkenntnisse – mit Zonen, Minispielen, Smartphone-Sensoren, verzweigenden Dialogen und QR-Codes. Direkt im Browser ohne App-Store spielbar.",
+            "applicationCategory": "GameApplication",
+            "operatingSystem": "Web, Android, iOS",
+            "inLanguage": ["de", "en"],
+            "isAccessibleForFree": true,
+            "offers": {
+              "@type": "Offer",
+              "price": "0",
+              "priceCurrency": "EUR"
+            },
+            "image": "https://cachebuilder.de/og-image.png",
+            "featureList": [
+              "GPS-Zonen (Kreise & Polygone) mit Radar und Zonen-Vibration",
+              "Interaktive Minispiele: Zahlenschloss, Heiß-Kalt-Detektor, UV-Lampe, Bild-Hotspots & Morse-Rätsel",
+              "Moderne Smartphone-Sensoren: Kompass-Peilung & Schüttel-Geste",
+              "QR-Code-Scanner mit Druckbogen & Play-Anywhere-Modus",
+              "Visueller Wenn-Falls-Dann-Regel-Editor, Ablauf-Graph & Vorlagen",
+              "Integrierter GPS-Simulator & zweisprachige Spiele (DE/EN)"
+            ]
+          },
+          {
+            "@type": "FAQPage",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "Brauchen Geocacher eine App oder ein Konto zum Spielen?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Nein. Spieler öffnen einfach den Spiel-Link aus dem Listing oder scannen den Start-QR-Code direkt im Smartphone-Browser – ganz ohne App-Store und ohne Registrierung."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Muss ich programmieren können, um ein Abenteuer zu erstellen?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Nein. Mit dem visuellen Wenn-Falls-Dann-Editor, fertigen Vorlagen und dem integrierten Ablauf-Graphen klickst du Zonen, Rätsel, Dialoge und Regeln einfach zusammen."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Welche interaktiven Funktionen und Sensoren unterstützt CacheBuilder?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Unter anderem GPS-Zonen mit Radar und Vibration, QR-Codes, Zahlenschloss, Heiß-Kalt-Detektor, virtuelle UV-Lampe, Bild-Hotspots, Morse-Rätsel, Kompass-Peilung, Schüttel-Gesten, Notizbuch, verzweigende Dialoge, Timer und Play-Anywhere."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Kann ich mein Spiel vor der Veröffentlichung testen?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Ja. Der eingebaute Live-Simulator erlaubt es dir, GPS-Positionen per Klick auf die Karte zu setzen, QR-Scans, Uhrzeiten, Sprachen und alle Minispiele bequem am PC zu testen."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    </script>
   </head>
   <body class="bg-slate-50 text-slate-900 antialiased">
     <div id="root"></div>
+    <noscript>
+      <main style="max-width:720px;margin:0 auto;padding:2rem;font-family:system-ui,sans-serif;line-height:1.6;">
+        <h1>CacheBuilder – Interaktive GPS-Abenteuer für Geocaches</h1>
+        <p>
+          Mit CacheBuilder entwickelst du interaktive Geocaching-Spiele ohne Programmierkenntnisse –
+          mit GPS-Zonen, Gegenständen, Charakteren, verzweigenden Dialogen, Timern, Minispielen,
+          Smartphone-Sensoren und QR-Codes. Deine Spieler starten direkt im Smartphone-Browser ohne
+          App-Store und ohne Login.
+        </p>
+        <p>Bitte aktiviere JavaScript, um den Editor oder Player zu nutzen.</p>
+        <p>
+          <a href="https://reneffm-gc.de/de/impressum">Impressum</a> |
+          <a href="https://reneffm-gc.de/de/datenschutzerklaerung">Datenschutzerklärung</a>
+        </p>
+      </main>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
