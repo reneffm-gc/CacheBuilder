@@ -62,6 +62,8 @@ export const de = {
   'common.label': 'Bezeichnung',
   'common.optional': 'optional',
   'common.languageSwitch': 'Sprache wechseln',
+  'common.switchToDark': 'Dunkles Design aktivieren',
+  'common.switchToLight': 'Helles Design aktivieren',
 
   // Task-Status
   'taskStatus.inactive': 'Inaktiv',
@@ -998,6 +1000,8 @@ export const en: Record<TranslationKey, string> = {
   'common.label': 'Label',
   'common.optional': 'optional',
   'common.languageSwitch': 'Switch language',
+  'common.switchToDark': 'Switch to dark mode',
+  'common.switchToLight': 'Switch to light mode',
 
   // Task status
   'taskStatus.inactive': 'Inactive',

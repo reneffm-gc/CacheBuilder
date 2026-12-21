@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { ArrowLeft, Compass, ShieldCheck } from 'lucide-react';
 import { LanguageSwitcher } from '../components/LanguageSwitcher';
+import { ThemeToggle } from '../components/ThemeToggle';
 import { ProtectedContact } from '../components/ProtectedContact';
 import { usePageSeo } from '../hooks/usePageSeo';
 import { useI18n } from '../i18n/I18nContext';
@@ -48,6 +49,7 @@ export function PrivacyPage() {
           </Link>
           <div className="flex items-center gap-2 sm:gap-3">
             <LanguageSwitcher />
+            <ThemeToggle />
             <Link
               to={homePath}
               className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
@@ -160,8 +162,9 @@ function GermanPrivacyContent() {
           </li>
           <li>
             <strong>Lokale Speicherung (<code>localStorage</code>):</strong> Aktueller Spielstand,
-            eigene Notizbuch-Einträge, ein optionaler Play-Anywhere-Startanker sowie die gewählte
-            Sprache (DE/EN) werden ausschließlich lokal in Ihrem Browser gespeichert. Sie können
+            eigene Notizbuch-Einträge, ein optionaler Play-Anywhere-Startanker, die gewählte
+            Sprache (DE/EN) sowie das gewählte Farbschema (Hell/Dunkel) werden ausschließlich lokal
+            in Ihrem Browser gespeichert. Sie können
             diese Daten jederzeit im Browser löschen oder ein Spiel neu starten.
           </li>
           <li>
@@ -352,8 +355,9 @@ function EnglishPrivacyContent() {
           </li>
           <li>
             <strong>Local browser storage (<code>localStorage</code>):</strong> Game progress,
-            notebook entries, optional Play-Anywhere anchor coordinates, and your chosen language
-            (DE/EN) remain solely in your browser and can be cleared at any time.
+            notebook entries, optional Play-Anywhere anchor coordinates, your chosen language
+            (DE/EN), and your chosen color theme (light/dark) remain solely in your browser and can
+            be cleared at any time.
           </li>
           <li>
             <strong>Anonymous play statistics:</strong> When starting and finishing a published

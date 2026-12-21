@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './auth/AuthContext';
 import { I18nProvider, useI18n } from './i18n/I18nContext';
+import { ThemeProvider } from './theme/ThemeContext';
 import { AuthPage } from './pages/AuthPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { EditorPage } from './pages/EditorPage';
@@ -71,32 +72,34 @@ function PublicAuthRoute() {
 
 export function App() {
   return (
-    <I18nProvider>
-      <AuthProvider>
-        <Routes>
-          <Route path="/login" element={<PublicAuthRoute />} />
-          <Route path="/register" element={<PublicAuthRoute />} />
-          <Route path="/verify-email" element={<PublicAuthRoute />} />
-          <Route path="/reset-password" element={<PublicAuthRoute />} />
-          <Route path="/datenschutz" element={<PrivacyPage />} />
-          <Route path="/privacy" element={<PrivacyPage />} />
-          <Route path="/impressum" element={<ImprintPage />} />
-          <Route path="/legal-notice" element={<ImprintPage />} />
-          <Route path="/en" element={<HomeRoute />} />
-          <Route path="/" element={<HomeRoute />} />
-          <Route
-            path="/editor/:id"
-            element={
-              <RequireAuth>
-                <EditorPage />
-              </RequireAuth>
-            }
-          />
-          {/* Öffentlich ohne Login spielbar */}
-          <Route path="/play/:id" element={<PlayerPage />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-      </AuthProvider>
-    </I18nProvider>
+    <ThemeProvider>
+      <I18nProvider>
+        <AuthProvider>
+          <Routes>
+            <Route path="/login" element={<PublicAuthRoute />} />
+            <Route path="/register" element={<PublicAuthRoute />} />
+            <Route path="/verify-email" element={<PublicAuthRoute />} />
+            <Route path="/reset-password" element={<PublicAuthRoute />} />
+            <Route path="/datenschutz" element={<PrivacyPage />} />
+            <Route path="/privacy" element={<PrivacyPage />} />
+            <Route path="/impressum" element={<ImprintPage />} />
+            <Route path="/legal-notice" element={<ImprintPage />} />
+            <Route path="/en" element={<HomeRoute />} />
+            <Route path="/" element={<HomeRoute />} />
+            <Route
+              path="/editor/:id"
+              element={
+                <RequireAuth>
+                  <EditorPage />
+                </RequireAuth>
+              }
+            />
+            {/* Öffentlich ohne Login spielbar */}
+            <Route path="/play/:id" element={<PlayerPage />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </AuthProvider>
+      </I18nProvider>
+    </ThemeProvider>
   );
 }

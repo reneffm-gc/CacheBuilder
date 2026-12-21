@@ -236,7 +236,7 @@ function LockView({
             >
               <ChevronUp className="h-4 w-4" />
             </button>
-            <div className="flex h-14 w-11 items-center justify-center rounded-xl border-2 border-amber-400/70 bg-gradient-to-b from-slate-100 via-white to-slate-200 font-mono text-2xl font-bold text-slate-900 shadow-inner">
+            <div className="flex h-14 w-11 items-center justify-center rounded-xl border-2 border-amber-400/70 bg-gradient-to-b from-slate-100 via-white to-slate-200 font-mono text-2xl font-bold text-slate-900 shadow-inner dark:from-slate-700 dark:via-slate-800 dark:to-slate-900 dark:text-amber-200">
               {alphabet[val]}
             </div>
             <button
@@ -861,7 +861,7 @@ function MorseView({
         <div
           className={`flex h-20 w-20 items-center justify-center rounded-full border-4 transition-all duration-75 ${
             lampOn
-              ? 'border-amber-200 bg-amber-400 text-slate-900 shadow-[0_0_32px_#fbbf24]'
+              ? 'border-amber-200 bg-amber-400 text-slate-900 dark:text-slate-900 shadow-[0_0_32px_#fbbf24]'
               : 'border-slate-700 bg-slate-800 text-slate-500'
           }`}
         >

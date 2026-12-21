@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, Copy, Mail } from 'lucide-react';
 import { useI18n } from '../i18n/I18nContext';
+import { useTheme } from '../theme/ThemeContext';
 
 const XOR_KEY = 0x5a;
 
@@ -23,6 +24,7 @@ interface ProtectedContactProps {
 
 export function ProtectedContact({ mode }: ProtectedContactProps) {
   const { locale } = useI18n();
+  const { isDark } = useTheme();
   const isEn = locale === 'en';
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [copied, setCopied] = useState(false);
@@ -48,8 +50,9 @@ export function ProtectedContact({ mode }: ProtectedContactProps) {
       canvas.style.height = `${height}px`;
 
       ctx.scale(dpr, dpr);
+      ctx.clearRect(0, 0, width, height);
       ctx.font = font;
-      ctx.fillStyle = '#047857';
+      ctx.fillStyle = isDark ? '#34d399' : '#047857';
       ctx.textBaseline = 'middle';
       ctx.fillText(text, 2, height / 2 + 1);
       return;
@@ -85,10 +88,21 @@ export function ProtectedContact({ mode }: ProtectedContactProps) {
         idx === 0
           ? '700 16px ui-sans-serif, system-ui, -apple-system, sans-serif'
           : '500 14px ui-sans-serif, system-ui, -apple-system, sans-serif';
-      ctx.fillStyle = idx === 0 ? '#0f172a' : idx === 5 ? '#047857' : '#334155';
+      ctx.fillStyle =
+        idx === 0
+          ? isDark
+            ? '#f8fafc'
+            : '#0f172a'
+          : idx === 5
+            ? isDark
+              ? '#34d399'
+              : '#047857'
+            : isDark
+              ? '#cbd5e1'
+              : '#334155';
       ctx.fillText(line, padX, padY + idx * lineHeight);
     });
-  }, [mode, isEn]);
+  }, [mode, isEn, isDark]);
 
   const handleOpenMail = () => {
     const scheme = ['mai', 'lto', ':'].join('');

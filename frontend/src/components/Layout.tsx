@@ -5,6 +5,7 @@ import { useAuth } from '../auth/AuthContext';
 import { useI18n } from '../i18n/I18nContext';
 import { AccountModal } from './AccountModal';
 import { LanguageSwitcher } from './LanguageSwitcher';
+import { ThemeToggle } from './ThemeToggle';
 
 interface LayoutProps {
   title?: string;
@@ -57,6 +58,7 @@ export function Layout({
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             {actions}
             <LanguageSwitcher />
+            <ThemeToggle />
             {apiMode && user ? (
               <div className="flex items-center gap-1.5 sm:gap-2 lg:border-l lg:border-slate-200 lg:pl-3 lg:ml-1">
                 <button

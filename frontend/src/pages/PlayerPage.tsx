@@ -28,6 +28,7 @@ import {
   X,
 } from 'lucide-react';
 import { LanguageSwitcher } from '../components/LanguageSwitcher';
+import { ThemeToggle } from '../components/ThemeToggle';
 import { MapCanvas } from '../components/MapCanvas';
 import { MinigameView } from '../components/MinigameView';
 import { formatTimerSeconds } from '../components/editor/TimersTab';
@@ -500,6 +501,7 @@ export function PlayerPage() {
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
             <LanguageSwitcher compact />
+            <ThemeToggle compact />
             <button
               type="button"
               onClick={() => setSimulateMode((m) => !m)}

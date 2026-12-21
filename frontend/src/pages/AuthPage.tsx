@@ -20,6 +20,7 @@ import {
 import { ApiError, authClient, type PowSolution } from '../auth/authClient';
 import { useAuth } from '../auth/AuthContext';
 import { LanguageSwitcher } from '../components/LanguageSwitcher';
+import { ThemeToggle } from '../components/ThemeToggle';
 import { PowCaptcha } from '../components/PowCaptcha';
 import { usePageSeo } from '../hooks/usePageSeo';
 import { useI18n } from '../i18n/I18nContext';
@@ -341,6 +342,7 @@ export function AuthPage() {
               {t('landing.navFaq')}
             </a>
             <LanguageSwitcher />
+            <ThemeToggle />
             <a
               href="#auth-card"
               onClick={(e) => {
@@ -356,7 +358,7 @@ export function AuthPage() {
       </header>
 
       <main className="flex-1">
-      <section className="relative overflow-hidden border-b border-slate-200 bg-gradient-to-br from-emerald-50 via-white to-teal-50">
+      <section className="relative overflow-hidden border-b border-slate-200 bg-gradient-to-br from-emerald-50 via-white to-teal-50 dark:from-slate-900 dark:via-slate-950 dark:to-emerald-950/60">
         <div className="mx-auto grid max-w-6xl items-center gap-10 px-4 py-12 lg:grid-cols-12 lg:py-16">
           <div className="lg:col-span-7 space-y-6">
             <div className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-white px-3 py-1 text-xs font-semibold text-emerald-700 shadow-xs">
