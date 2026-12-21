@@ -240,7 +240,17 @@ export function MapCanvas({
     showHiddenZones,
   ]);
 
-  return <div ref={containerRef} className={className} />;
+  const isCrosshair = className.includes('cursor-crosshair');
+
+  return (
+    <div
+      className={`relative isolate z-0 overflow-hidden ${
+        isCrosshair ? 'cb-map-crosshair' : ''
+      } ${className}`}
+    >
+      <div ref={containerRef} className="h-full w-full" />
+    </div>
+  );
 }
 
 function escapeHtml(raw: string): string {

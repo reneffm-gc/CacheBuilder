@@ -11,6 +11,11 @@ body,
   z-index: 0;
 }
 
+.cb-map-crosshair .leaflet-grab,
+.cb-map-crosshair .leaflet-container {
+  cursor: crosshair !important;
+}
+
 .cb-player-marker {
   background: transparent;
   border: none;

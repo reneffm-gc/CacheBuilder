@@ -53,7 +53,7 @@ export function ShareGameModal({ game, onPublish, onClose }: ShareGameModalProps
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs">
+    <div className="fixed inset-0 z-[1100] flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs">
       <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl space-y-4">
         <div className="flex items-start justify-between gap-2">
           <div>

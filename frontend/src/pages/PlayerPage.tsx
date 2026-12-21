@@ -850,7 +850,7 @@ export function PlayerPage() {
 
       {/* „Benutzen mit …“-Modal */}
       {pendingTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs">
+        <div className="fixed inset-0 z-[1100] flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs">
           <div className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-xl space-y-3">
             <div className="text-xs font-semibold uppercase tracking-wide text-emerald-600">
               {pendingTarget.entityName}
@@ -898,7 +898,7 @@ export function PlayerPage() {
 
       {/* Interaktives Frage-/Eingabe-Modal */}
       {!currentMessage && currentInput && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs">
+        <div className="fixed inset-0 z-[1100] flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs">
           <div className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-xl space-y-3">
             <div className="text-xs font-semibold uppercase tracking-wide text-violet-600">
               {currentInput.name}
@@ -970,7 +970,7 @@ export function PlayerPage() {
 
       {/* Nachrichten-Modal mit Bild */}
       {currentMessage && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs">
+        <div className="fixed inset-0 z-[1100] flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs">
           <div className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-xl space-y-3">
             <div className="text-xs font-semibold uppercase tracking-wide text-emerald-600">
               Nachricht
