@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { ApiError, authClient } from '../auth/authClient';
 import { useAuth } from '../auth/AuthContext';
+import { AdminUsersPanel } from '../components/AdminUsersPanel';
 import { Layout } from '../components/Layout';
 import { usePageSeo } from '../hooks/usePageSeo';
 import { createDemoGame } from '../engine/sampleGame';
@@ -56,6 +57,7 @@ export function DashboardPage() {
   const isAdmin = Boolean(apiMode && user?.isAdmin);
   const [registrationEnabled, setRegistrationEnabled] = useState<boolean | null>(null);
   const [savingSetting, setSavingSetting] = useState(false);
+  const [showUserAdmin, setShowUserAdmin] = useState(false);
 
   const loadGames = async () => {
     setLoading(true);
@@ -228,42 +230,62 @@ export function DashboardPage() {
       )}
 
       {isAdmin && (
-        <section className="mb-6 flex flex-col gap-3 rounded-2xl border border-amber-200 bg-amber-50/70 p-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-start gap-3">
-            <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-500 text-white shadow-xs">
-              <Shield className="h-5 w-5" />
-            </span>
-            <div>
-              <h2 className="text-sm font-bold text-slate-900">{t('dashboard.adminTitle')}</h2>
-              <p className="text-xs text-slate-700">
-                {t('dashboard.adminRegLabel')}{' '}
-                <strong>
-                  {registrationEnabled === null
-                    ? t('dashboard.adminRegLoading')
-                    : registrationEnabled
-                    ? t('dashboard.adminRegActive')
-                    : t('dashboard.adminRegDisabled')}
-                </strong>
-                {registrationEnabled === false && t('dashboard.adminRegDisabledHint')}
-              </p>
+        <section className="mb-6 rounded-2xl border border-amber-200 bg-amber-50/70 p-4">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-3">
+              <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-500 text-white shadow-xs">
+                <Shield className="h-5 w-5" />
+              </span>
+              <div>
+                <h2 className="text-sm font-bold text-slate-900">{t('dashboard.adminTitle')}</h2>
+                <p className="text-xs text-slate-700">
+                  {t('dashboard.adminRegLabel')}{' '}
+                  <strong>
+                    {registrationEnabled === null
+                      ? t('dashboard.adminRegLoading')
+                      : registrationEnabled
+                      ? t('dashboard.adminRegActive')
+                      : t('dashboard.adminRegDisabled')}
+                  </strong>
+                  {registrationEnabled === false && t('dashboard.adminRegDisabledHint')}
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setShowUserAdmin((open) => !open)}
+                className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold transition-colors ${
+                  showUserAdmin
+                    ? 'border-amber-400 bg-amber-200 text-amber-950'
+                    : 'border-amber-300 bg-white text-slate-800 hover:bg-amber-100'
+                }`}
+              >
+                <Users className="h-3.5 w-3.5" />
+                {t('admin.users.toggleBtn')}
+              </button>
+              <button
+                type="button"
+                disabled={registrationEnabled === null || savingSetting}
+                onClick={() => void handleToggleRegistration()}
+                className={`shrink-0 rounded-xl px-4 py-2 text-xs font-semibold text-white transition-colors disabled:opacity-50 ${
+                  registrationEnabled
+                    ? 'bg-red-600 hover:bg-red-700'
+                    : 'bg-emerald-600 hover:bg-emerald-700'
+                }`}
+              >
+                {savingSetting
+                  ? t('dashboard.adminSaving')
+                  : registrationEnabled
+                  ? t('dashboard.adminRegDisable')
+                  : t('dashboard.adminRegEnable')}
+              </button>
             </div>
           </div>
-          <button
-            type="button"
-            disabled={registrationEnabled === null || savingSetting}
-            onClick={() => void handleToggleRegistration()}
-            className={`shrink-0 rounded-xl px-4 py-2 text-xs font-semibold text-white transition-colors disabled:opacity-50 ${
-              registrationEnabled
-                ? 'bg-red-600 hover:bg-red-700'
-                : 'bg-emerald-600 hover:bg-emerald-700'
-            }`}
-          >
-            {savingSetting
-              ? t('dashboard.adminSaving')
-              : registrationEnabled
-              ? t('dashboard.adminRegDisable')
-              : t('dashboard.adminRegEnable')}
-          </button>
+
+          {showUserAdmin && user && (
+            <AdminUsersPanel currentUserId={user.id} onToast={flash} />
+          )}
         </section>
       )}
 

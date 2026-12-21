@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\AdminUserController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\GameController;
 use App\Http\Controllers\Api\MediaController;
@@ -31,4 +32,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::delete('/games/{gameId}/media/{mediaId}', [MediaController::class, 'destroy']);
 
     Route::put('/admin/settings', [SettingsController::class, 'updateAdminSettings']);
+    Route::get('/admin/users', [AdminUserController::class, 'index']);
+    Route::post('/admin/users', [AdminUserController::class, 'store']);
+    Route::put('/admin/users/{id}', [AdminUserController::class, 'update']);
+    Route::delete('/admin/users/{id}', [AdminUserController::class, 'destroy']);
 });

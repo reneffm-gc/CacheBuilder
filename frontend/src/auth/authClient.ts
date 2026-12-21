@@ -3,6 +3,19 @@ export interface AuthUser {
   name: string;
   email: string;
   isAdmin?: boolean;
+  isBlocked?: boolean;
+}
+
+export interface AdminUser {
+  id: number;
+  name: string;
+  email: string;
+  isAdmin: boolean;
+  isSuperAdmin: boolean;
+  isBlocked: boolean;
+  blockedAt: string | null;
+  gamesCount: number;
+  createdAt: string | null;
 }
 
 export interface PublicSettings {
@@ -153,6 +166,43 @@ export const authClient = {
     return authRequest<PublicSettings>('/admin/settings', {
       method: 'PUT',
       body: JSON.stringify(settings),
+    });
+  },
+
+  async listAdminUsers(): Promise<AdminUser[]> {
+    return authRequest<AdminUser[]>('/admin/users');
+  },
+
+  async createAdminUser(payload: {
+    name: string;
+    email: string;
+    password: string;
+    isAdmin: boolean;
+  }): Promise<AdminUser> {
+    return authRequest<AdminUser>('/admin/users', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async updateAdminUser(
+    id: number,
+    payload: {
+      name?: string;
+      isAdmin?: boolean;
+      isBlocked?: boolean;
+      password?: string;
+    }
+  ): Promise<AdminUser> {
+    return authRequest<AdminUser>(`/admin/users/${encodeURIComponent(String(id))}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async deleteAdminUser(id: number): Promise<void> {
+    await authRequest<void>(`/admin/users/${encodeURIComponent(String(id))}`, {
+      method: 'DELETE',
     });
   },
 };

@@ -16,6 +16,9 @@ class User extends Authenticatable
         'name',
         'email',
         'password',
+        'is_admin',
+        'is_blocked',
+        'blocked_at',
     ];
 
     protected $hidden = [
@@ -28,6 +31,9 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'is_admin' => 'boolean',
+            'is_blocked' => 'boolean',
+            'blocked_at' => 'datetime',
         ];
     }
 
@@ -36,11 +42,16 @@ class User extends Authenticatable
         return $this->hasMany(Game::class, 'owner_id');
     }
 
-    public function isAdmin(): bool
+    public function isSuperAdmin(): bool
     {
         $adminEmails = config('cachebuilder.admin_emails', ['mail@renebretz.de']);
 
         return in_array(strtolower((string) $this->email), $adminEmails, true);
+    }
+
+    public function isAdmin(): bool
+    {
+        return (bool) $this->is_admin || $this->isSuperAdmin();
     }
 
     public function toFrontendArray(): array
@@ -50,6 +61,22 @@ class User extends Authenticatable
             'name' => $this->name,
             'email' => $this->email,
             'isAdmin' => $this->isAdmin(),
+            'isBlocked' => (bool) $this->is_blocked,
+        ];
+    }
+
+    public function toAdminArray(): array
+    {
+        return [
+            'id' => $this->id,
+            'name' => $this->name,
+            'email' => $this->email,
+            'isAdmin' => $this->isAdmin(),
+            'isSuperAdmin' => $this->isSuperAdmin(),
+            'isBlocked' => (bool) $this->is_blocked,
+            'blockedAt' => $this->blocked_at?->toIso8601String(),
+            'gamesCount' => (int) ($this->games_count ?? 0),
+            'createdAt' => $this->created_at?->toIso8601String(),
         ];
     }
 }

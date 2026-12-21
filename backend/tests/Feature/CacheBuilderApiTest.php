@@ -267,4 +267,109 @@ class CacheBuilderApiTest extends TestCase
         $this->assertIsArray($decoded);
         $this->assertCount(2, $decoded['@graph'] ?? []);
     }
+
+    public function test_admin_can_manage_users_roles_and_blocking(): void
+    {
+        // Super-Admin registrieren (mail@renebretz.de)
+        $superRegister = $this->postJson('/api/auth/register', [
+            'name' => 'Rene',
+            'email' => 'mail@renebretz.de',
+            'password' => 'secret1234',
+            'password_confirmation' => 'secret1234',
+        ])->assertCreated();
+        $superId = $superRegister->json('user.id');
+        $superToken = $superRegister->json('token');
+
+        // Öffentliche Registrierung deaktivieren
+        $this->app['auth']->forgetGuards();
+        $this->withHeader('Authorization', "Bearer {$superToken}")
+            ->putJson('/api/admin/settings', ['registrationEnabled' => false])
+            ->assertOk();
+
+        // Manuelles Anlegen klappt trotzdem (Beta-Tester)
+        $this->app['auth']->forgetGuards();
+        $created = $this->withHeader('Authorization', "Bearer {$superToken}")
+            ->postJson('/api/admin/users', [
+                'name' => 'Beta Tester',
+                'email' => 'tester@cachebuilder.de',
+                'password' => 'tester1234',
+                'isAdmin' => false,
+            ])
+            ->assertCreated()
+            ->assertJsonPath('isAdmin', false)
+            ->assertJsonPath('isBlocked', false);
+        $testerId = $created->json('id');
+
+        // Login als normaler Owner
+        $this->app['auth']->forgetGuards();
+        $testerLogin = $this->postJson('/api/auth/login', [
+            'email' => 'tester@cachebuilder.de',
+            'password' => 'tester1234',
+        ])->assertOk();
+        $testerToken = $testerLogin->json('token');
+
+        // Normaler Owner darf nicht auf /api/admin/users zugreifen
+        $this->app['auth']->forgetGuards();
+        $this->withHeader('Authorization', "Bearer {$testerToken}")
+            ->getJson('/api/admin/users')
+            ->assertForbidden();
+
+        // Rolle auf Admin hochstufen -> Zugriff klappt nun
+        $this->app['auth']->forgetGuards();
+        $this->withHeader('Authorization', "Bearer {$superToken}")
+            ->putJson("/api/admin/users/{$testerId}", ['isAdmin' => true])
+            ->assertOk()
+            ->assertJsonPath('isAdmin', true);
+
+        $this->app['auth']->forgetGuards();
+        $this->withHeader('Authorization', "Bearer {$testerToken}")
+            ->getJson('/api/admin/users')
+            ->assertOk();
+
+        // Selbstschutz & Super-Admin-Schutz prüfen (422)
+        $this->app['auth']->forgetGuards();
+        $this->withHeader('Authorization', "Bearer {$superToken}")
+            ->putJson("/api/admin/users/{$superId}", ['isBlocked' => true])
+            ->assertUnprocessable();
+
+        $this->app['auth']->forgetGuards();
+        $this->withHeader('Authorization', "Bearer {$testerToken}")
+            ->putJson("/api/admin/users/{$superId}", ['isAdmin' => false])
+            ->assertUnprocessable();
+
+        $this->app['auth']->forgetGuards();
+        $this->withHeader('Authorization', "Bearer {$testerToken}")
+            ->deleteJson("/api/admin/users/{$superId}")
+            ->assertUnprocessable();
+
+        // Sperren widerruft bestehendes Token sofort und blockiert Login
+        $this->app['auth']->forgetGuards();
+        $this->withHeader('Authorization', "Bearer {$superToken}")
+            ->putJson("/api/admin/users/{$testerId}", ['isBlocked' => true])
+            ->assertOk()
+            ->assertJsonPath('isBlocked', true);
+
+        $this->app['auth']->forgetGuards();
+        $this->withHeader('Authorization', "Bearer {$testerToken}")
+            ->getJson('/api/auth/me')
+            ->assertUnauthorized();
+
+        $this->app['auth']->forgetGuards();
+        $this->postJson('/api/auth/login', [
+            'email' => 'tester@cachebuilder.de',
+            'password' => 'tester1234',
+        ])->assertForbidden();
+
+        // Entsperren & Löschen
+        $this->app['auth']->forgetGuards();
+        $this->withHeader('Authorization', "Bearer {$superToken}")
+            ->putJson("/api/admin/users/{$testerId}", ['isBlocked' => false])
+            ->assertOk()
+            ->assertJsonPath('isBlocked', false);
+
+        $this->app['auth']->forgetGuards();
+        $this->withHeader('Authorization', "Bearer {$superToken}")
+            ->deleteJson("/api/admin/users/{$testerId}")
+            ->assertNoContent();
+    }
 }

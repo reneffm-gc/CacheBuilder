@@ -158,4 +158,50 @@ describe('authClient & ApiGameRepository', () => {
     expect(fetchMock.mock.calls[0][1].method).toBe('POST');
     expect(fetchMock.mock.calls[0][1].headers.Authorization).toBeUndefined();
   });
+
+  it('calls admin user management endpoints with Bearer token', async () => {
+    setAuthToken('tok_admin');
+    const sampleUser = {
+      id: 2,
+      name: 'Tester',
+      email: 'tester@cachebuilder.de',
+      isAdmin: false,
+      isSuperAdmin: false,
+      isBlocked: false,
+      blockedAt: null,
+      gamesCount: 1,
+      createdAt: '2026-12-21T20:00:00Z',
+    };
+
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(mockJsonResponse(200, [sampleUser]))
+      .mockResolvedValueOnce(mockJsonResponse(201, sampleUser))
+      .mockResolvedValueOnce(mockJsonResponse(200, { ...sampleUser, isAdmin: true }))
+      .mockResolvedValueOnce(mockJsonResponse(204));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const list = await authClient.listAdminUsers();
+    expect(list).toHaveLength(1);
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/admin/users');
+    expect(fetchMock.mock.calls[0][1].headers.Authorization).toBe('Bearer tok_admin');
+
+    const created = await authClient.createAdminUser({
+      name: 'Tester',
+      email: 'tester@cachebuilder.de',
+      password: 'password123',
+      isAdmin: false,
+    });
+    expect(created.email).toBe('tester@cachebuilder.de');
+    expect(fetchMock.mock.calls[1][1].method).toBe('POST');
+
+    const updated = await authClient.updateAdminUser(2, { isAdmin: true });
+    expect(updated.isAdmin).toBe(true);
+    expect(fetchMock.mock.calls[2][0]).toBe('/api/admin/users/2');
+    expect(fetchMock.mock.calls[2][1].method).toBe('PUT');
+
+    await authClient.deleteAdminUser(2);
+    expect(fetchMock.mock.calls[3][0]).toBe('/api/admin/users/2');
+    expect(fetchMock.mock.calls[3][1].method).toBe('DELETE');
+  });
 });

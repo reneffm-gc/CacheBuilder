@@ -74,6 +74,12 @@ class AuthController extends Controller
             ], 422);
         }
 
+        if ($user->is_blocked) {
+            return response()->json([
+                'message' => 'Dieses Konto wurde von einem Administrator gesperrt.',
+            ], 403);
+        }
+
         $token = $user->createToken('web')->plainTextToken;
 
         return response()->json([
@@ -92,6 +98,14 @@ class AuthController extends Controller
     public function me(Request $request): JsonResponse
     {
         $user = $request->user();
+
+        if ($user->is_blocked) {
+            $user->tokens()->delete();
+
+            return response()->json([
+                'message' => 'Dieses Konto wurde gesperrt.',
+            ], 403);
+        }
 
         return response()->json([
             'user' => $user->toFrontendArray(),
