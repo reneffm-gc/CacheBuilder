@@ -11,6 +11,8 @@ import {
   Check,
   CheckSquare,
   Clock,
+  CloudDownload,
+  CloudOff,
   Compass,
   Copy,
   MapPin,
@@ -24,9 +26,11 @@ import {
   User,
   Volume2,
   VolumeX,
+  WifiOff,
   Wrench,
   X,
 } from 'lucide-react';
+import { useAuth } from '../auth/AuthContext';
 import { LanguageSwitcher } from '../components/LanguageSwitcher';
 import { ThemeToggle } from '../components/ThemeToggle';
 import { MapCanvas } from '../components/MapCanvas';
@@ -74,6 +78,13 @@ import {
 } from '../engine/schema';
 import { useI18n } from '../i18n/I18nContext';
 import { gameRepository } from '../storage/repository';
+import {
+  downloadGameForOffline,
+  getOfflineGame,
+  removeOfflineGame,
+  type OfflineDownloadProgress,
+  type OfflineGameRecord,
+} from '../storage/offlineManager';
 import { clearRuntimeState, loadRuntimeState, saveRuntimeState } from '../storage/saveState';
 
 type PlayerTab = 'map' | 'here' | 'inventory' | 'tasks' | 'qr';
@@ -82,6 +93,7 @@ const QR_READER_ID = 'cb-qr-reader';
 
 export function PlayerPage() {
   const { id } = useParams<{ id: string }>();
+  const { user, apiMode } = useAuth();
   const { locale, t } = useI18n();
   const [rawGame, setRawGame] = useState<GameDefinition | null>(null);
   const [state, setState] = useState<RuntimeState | null>(null);
@@ -113,6 +125,25 @@ export function PlayerPage() {
   const [manualCode, setManualCode] = useState('');
   const [qrStatus, setQrStatus] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
   const [copiedCoords, setCopiedCoords] = useState(false);
+  const [isOnline, setIsOnline] = useState<boolean>(() =>
+    typeof navigator !== 'undefined' ? navigator.onLine : true
+  );
+  const [offlineRecord, setOfflineRecord] = useState<OfflineGameRecord | null>(null);
+  const [showOfflinePanel, setShowOfflinePanel] = useState(false);
+  const [offlineBusy, setOfflineBusy] = useState(false);
+  const [offlineProgress, setOfflineProgress] = useState<OfflineDownloadProgress | null>(null);
+  const [offlineFeedback, setOfflineFeedback] = useState<string | null>(null);
+
+  useEffect(() => {
+    const onOnline = () => setIsOnline(true);
+    const onOffline = () => setIsOnline(false);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+    };
+  }, []);
 
   const game = useMemo(() => {
     if (!rawGame) return null;
@@ -142,6 +173,7 @@ export function PlayerPage() {
       }
       const normalized = normalizeGameDefinition(loaded);
       setRawGame(normalized);
+      setOfflineRecord(getOfflineGame(normalized.id));
       const saved = loadRuntimeState(normalized.id);
       if (saved) {
         setState(saved);
@@ -259,8 +291,23 @@ export function PlayerPage() {
     };
   }, []);
 
+  const canAccessOverview = !apiMode || Boolean(user);
+  const isOwnerOrAdmin =
+    !apiMode ||
+    Boolean(
+      user && (user.isAdmin || (rawGame?.ownerId !== undefined && rawGame.ownerId === user.id))
+    );
+  const canSimulate = isOwnerOrAdmin || Boolean(rawGame?.meta.allowPlayerSimulation);
+  const effectiveSimMode = canSimulate && simulateMode;
+
   useEffect(() => {
-    if (!game || simulateMode) {
+    if (!canSimulate && simulateMode) {
+      setSimulateMode(false);
+    }
+  }, [canSimulate, simulateMode]);
+
+  useEffect(() => {
+    if (!game || effectiveSimMode) {
       setGpsActive(false);
       return;
     }
@@ -303,7 +350,7 @@ export function PlayerPage() {
     return () => {
       navigator.geolocation.clearWatch(watchId);
     };
-  }, [game, simulateMode, t]);
+  }, [game, effectiveSimMode, t]);
 
   const stopScanner = async () => {
     const instance = scannerRef.current;
@@ -427,12 +474,14 @@ export function PlayerPage() {
     return (
       <div className="min-h-full flex flex-col items-center justify-center bg-slate-50 p-6 text-center">
         <p className="text-base font-semibold text-slate-800">{t('common.gameNotFound')}</p>
-        <Link
-          to="/"
-          className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white"
-        >
-          <ArrowLeft className="h-4 w-4" /> {t('common.backToOverview')}
-        </Link>
+        {canAccessOverview && (
+          <Link
+            to="/"
+            className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white"
+          >
+            <ArrowLeft className="h-4 w-4" /> {t('common.backToOverview')}
+          </Link>
+        )}
       </div>
     );
   }
@@ -481,17 +530,26 @@ export function PlayerPage() {
       <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
         <div className="mx-auto flex max-w-2xl items-center justify-between gap-2 px-3 py-2.5">
           <div className="flex items-center gap-2 min-w-0">
-            <Link
-              to="/"
-              className="rounded-lg p-1.5 text-slate-600 hover:bg-slate-100 shrink-0"
-              title={t('common.backToOverview')}
-            >
-              <ArrowLeft className="h-5 w-5" />
-            </Link>
+            {canAccessOverview ? (
+              <Link
+                to="/"
+                className="rounded-lg p-1.5 text-slate-600 hover:bg-slate-100 shrink-0"
+                title={t('common.backToOverview')}
+              >
+                <ArrowLeft className="h-5 w-5" />
+              </Link>
+            ) : (
+              <span
+                aria-hidden="true"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-600 text-white"
+              >
+                <Compass className="h-4 w-4" />
+              </span>
+            )}
             <div className="min-w-0">
               <h1 className="truncate text-sm font-bold text-slate-900">{game.meta.title}</h1>
               <p className="text-[11px] text-slate-500">
-                {simulateMode
+                {effectiveSimMode
                   ? t('player.simModeStatus')
                   : gpsActive
                   ? t('player.gpsActive')
@@ -502,16 +560,34 @@ export function PlayerPage() {
           <div className="flex items-center gap-1.5 shrink-0">
             <LanguageSwitcher compact />
             <ThemeToggle compact />
+            {canSimulate && (
+              <button
+                type="button"
+                onClick={() => setSimulateMode((m) => !m)}
+                className={`rounded-lg px-2 py-1.5 text-[11px] font-semibold transition-colors ${
+                  effectiveSimMode
+                    ? 'bg-blue-600 text-white'
+                    : 'border border-slate-300 bg-white text-slate-700'
+                }`}
+              >
+                {effectiveSimMode ? t('player.simButtonOn') : t('player.simButtonOff')}
+              </button>
+            )}
             <button
               type="button"
-              onClick={() => setSimulateMode((m) => !m)}
-              className={`rounded-lg px-2 py-1.5 text-[11px] font-semibold transition-colors ${
-                simulateMode
-                  ? 'bg-blue-600 text-white'
-                  : 'border border-slate-300 bg-white text-slate-700'
+              onClick={() => setShowOfflinePanel((open) => !open)}
+              title={t('player.offline.buttonTooltip')}
+              aria-label={t('player.offline.buttonTooltip')}
+              className={`relative rounded-lg border p-1.5 transition-colors ${
+                offlineRecord
+                  ? 'border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                  : 'border-slate-300 bg-white text-slate-600 hover:bg-slate-100'
               }`}
             >
-              {simulateMode ? t('player.simButtonOn') : t('player.simButtonOff')}
+              <CloudDownload className="h-4 w-4" />
+              {offlineRecord && (
+                <span className="absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-slate-900" />
+              )}
             </button>
             <button
               type="button"
@@ -566,6 +642,161 @@ export function PlayerPage() {
       </header>
 
       <main className="mx-auto w-full max-w-2xl flex-1 p-3 space-y-3">
+        {!isOnline && (
+          <div
+            className={`flex items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-medium ${
+              offlineRecord
+                ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+                : 'border-amber-200 bg-amber-50 text-amber-900'
+            }`}
+          >
+            <WifiOff className="h-4 w-4 shrink-0" />
+            <span>
+              {offlineRecord
+                ? t('player.offline.bannerSaved')
+                : t('player.offline.bannerUnsaved')}
+            </span>
+          </div>
+        )}
+
+        {showOfflinePanel && (
+          <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm space-y-3">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <CloudDownload className="h-4 w-4 text-emerald-600 shrink-0" />
+                  <h2 className="text-sm font-bold text-slate-900">
+                    {t('player.offline.title')}
+                  </h2>
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
+                      offlineRecord
+                        ? 'bg-emerald-100 text-emerald-700'
+                        : 'bg-slate-100 text-slate-500'
+                    }`}
+                  >
+                    {offlineRecord
+                      ? t('player.offline.readyStatus')
+                      : t('player.offline.notSavedStatus')}
+                  </span>
+                </div>
+                <p className="mt-1 text-xs text-slate-600 leading-relaxed">
+                  {t('player.offline.hint')}
+                  {game.meta.playAnywhere ? ` ${t('player.offline.playAnywhereHint')}` : ''}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowOfflinePanel(false)}
+                aria-label={t('common.close')}
+                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {offlineRecord && (
+              <div className="rounded-xl bg-emerald-50/70 border border-emerald-200 px-3 py-2 text-xs text-emerald-900">
+                {t('player.offline.statsSummary', {
+                  date: new Date(offlineRecord.savedAt).toLocaleString(
+                    locale === 'en' ? 'en-US' : 'de-DE',
+                    { dateStyle: 'short', timeStyle: 'short' }
+                  ),
+                  media: offlineRecord.mediaCount,
+                  tiles: offlineRecord.tileCount,
+                })}
+              </div>
+            )}
+
+            {offlineBusy && offlineProgress && (
+              <div className="space-y-1">
+                <div className="flex justify-between text-[11px] font-medium text-slate-600">
+                  <span>
+                    {t('player.offline.downloading', {
+                      phase: offlineProgress.phase,
+                    })}
+                  </span>
+                  <span className="font-mono">
+                    {offlineProgress.done}/{offlineProgress.total}
+                  </span>
+                </div>
+                <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
+                  <div
+                    className="h-full rounded-full bg-emerald-500 transition-all"
+                    style={{
+                      width: `${
+                        offlineProgress.total > 0
+                          ? Math.round((offlineProgress.done / offlineProgress.total) * 100)
+                          : 100
+                      }%`,
+                    }}
+                  />
+                </div>
+              </div>
+            )}
+
+            {offlineFeedback && (
+              <div className="rounded-xl bg-slate-50 border border-slate-200 px-3 py-2 text-xs font-medium text-slate-700">
+                {offlineFeedback}
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={offlineBusy || !rawGame}
+                onClick={() => {
+                  if (!rawGame) return;
+                  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+                    setOfflineFeedback(t('player.offline.needOnlineError'));
+                    return;
+                  }
+                  setOfflineBusy(true);
+                  setOfflineFeedback(null);
+                  void downloadGameForOffline(rawGame, {
+                    anchor: state.playAnywhereAnchor ?? null,
+                    onProgress: (p) => setOfflineProgress(p),
+                  })
+                    .then((rec) => {
+                      setOfflineRecord(rec);
+                      setOfflineFeedback(t('player.offline.savedToast'));
+                    })
+                    .catch(() => {
+                      setOfflineFeedback(t('player.offline.errorToast'));
+                    })
+                    .finally(() => {
+                      setOfflineBusy(false);
+                      setOfflineProgress(null);
+                    });
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+              >
+                <CloudDownload className="h-3.5 w-3.5" />
+                {offlineRecord
+                  ? t('player.offline.updateBtn')
+                  : t('player.offline.downloadBtn')}
+              </button>
+
+              {offlineRecord && (
+                <button
+                  type="button"
+                  disabled={offlineBusy}
+                  onClick={() => {
+                    void removeOfflineGame(offlineRecord.game.id).then(() => {
+                      setOfflineRecord(null);
+                      setOfflineFeedback(t('player.offline.removedToast'));
+                    });
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                >
+                  <CloudOff className="h-3.5 w-3.5" />
+                  {t('player.offline.removeBtn')}
+                </button>
+              )}
+            </div>
+          </section>
+        )}
+
         {state.status === 'finished' && state.finishInfo && (
           <div className="rounded-2xl border border-emerald-300 bg-gradient-to-br from-emerald-600 to-teal-600 p-5 text-white shadow-md">
             <div className="flex items-center gap-2 text-emerald-100 text-xs font-semibold uppercase tracking-wider">
@@ -614,7 +845,7 @@ export function PlayerPage() {
           </div>
         )}
 
-        {gpsError && !simulateMode && (
+        {gpsError && !effectiveSimMode && (
           <div className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900">
             {gpsError}
           </div>
@@ -625,7 +856,7 @@ export function PlayerPage() {
             <span>
               {state.playAnywhereAnchor
                 ? t('player.playAnywhereActive')
-                : simulateMode
+                : effectiveSimMode
                 ? t('player.playAnywhereSimHint')
                 : t('player.playAnywhereWaiting')}
             </span>
@@ -643,7 +874,7 @@ export function PlayerPage() {
 
         {tab === 'map' && (
           <div className="space-y-3">
-            {simulateMode && (
+            {effectiveSimMode && (
               <div className="rounded-xl border border-blue-200 bg-blue-50 px-3.5 py-2 text-xs text-blue-800">
                 {t('player.simMapHint')}
               </div>
@@ -656,7 +887,7 @@ export function PlayerPage() {
               playerPosition={state.playerPosition}
               startLocation={game.meta.startLocation}
               onMapClick={
-                simulateMode
+                effectiveSimMode
                   ? (pos) =>
                       setState((prev) => {
                         if (!prev) return prev;
@@ -674,7 +905,7 @@ export function PlayerPage() {
                   : undefined
               }
               className={`h-[340px] w-full rounded-2xl border border-slate-200 shadow-sm ${
-                simulateMode ? 'cursor-crosshair' : ''
+                effectiveSimMode ? 'cursor-crosshair' : ''
               }`}
             />
 
@@ -1101,7 +1332,7 @@ export function PlayerPage() {
             game={game}
             state={state}
             muted={muted}
-            simulateMode={simulateMode}
+            simulateMode={effectiveSimMode}
             onMoveSimulatedPosition={(pos) =>
               setState((prev) => (prev ? updatePosition(game, prev, pos) : prev))
             }

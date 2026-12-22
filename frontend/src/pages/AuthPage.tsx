@@ -16,6 +16,7 @@ import {
   Smartphone,
   Sparkles,
   UserPlus,
+  WifiOff,
 } from 'lucide-react';
 import { ApiError, authClient, type PowSolution } from '../auth/authClient';
 import { useAuth } from '../auth/AuthContext';
@@ -721,6 +722,31 @@ export function AuthPage() {
               </article>
             );
           })}
+        </div>
+
+        <div className="mt-6 rounded-2xl border border-emerald-200 bg-emerald-50/70 p-6 sm:flex sm:items-center sm:justify-between gap-6">
+          <div className="space-y-2 max-w-2xl">
+            <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 border border-emerald-200 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-emerald-800">
+              <WifiOff className="h-3.5 w-3.5" />
+              {t('landing.offlineBadge')}
+            </div>
+            <h3 className="text-lg font-bold text-slate-900">{t('landing.offlineTitle')}</h3>
+            <p className="text-sm leading-relaxed text-slate-700">{t('landing.offlineText')}</p>
+          </div>
+          <ul className="mt-4 sm:mt-0 space-y-2 text-xs font-medium text-slate-800 shrink-0">
+            <li className="flex items-center gap-2">
+              <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+              <span>{t('landing.offlinePoint1')}</span>
+            </li>
+            <li className="flex items-center gap-2">
+              <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+              <span>{t('landing.offlinePoint2')}</span>
+            </li>
+            <li className="flex items-center gap-2">
+              <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+              <span>{t('landing.offlinePoint3')}</span>
+            </li>
+          </ul>
         </div>
       </section>
 

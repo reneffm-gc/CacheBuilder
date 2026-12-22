@@ -162,7 +162,8 @@ function GermanPrivacyContent() {
           </li>
           <li>
             <strong>Lokale Speicherung (<code>localStorage</code>):</strong> Aktueller Spielstand,
-            eigene Notizbuch-Einträge, ein optionaler Play-Anywhere-Startanker, die gewählte
+            eigene Notizbuch-Einträge, ein optionaler Play-Anywhere-Startanker, optionale
+            Offline-Spieldaten (inkl. zwischengespeicherter Abschluss-Ereignisse), die gewählte
             Sprache (DE/EN) sowie das gewählte Farbschema (Hell/Dunkel) werden ausschließlich lokal
             in Ihrem Browser gespeichert. Sie können
             diese Daten jederzeit im Browser löschen oder ein Spiel neu starten.
@@ -365,7 +366,8 @@ function EnglishPrivacyContent() {
           </li>
           <li>
             <strong>Local browser storage (<code>localStorage</code>):</strong> Game progress,
-            notebook entries, optional Play-Anywhere anchor coordinates, your chosen language
+            notebook entries, optional Play-Anywhere anchor coordinates, optional offline game data
+            (including queued completion events), your chosen language
             (DE/EN), and your chosen color theme (light/dark) remain solely in your browser and can
             be cleared at any time.
           </li>

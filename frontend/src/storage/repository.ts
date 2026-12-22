@@ -7,6 +7,8 @@ import {
 } from '../auth/authClient';
 import { createDemoGame } from '../engine/sampleGame';
 import { normalizeGameDefinition, type GameDefinition, type MediaAsset } from '../engine/schema';
+import { getOfflineGame, updateCachedOfflineGameJson } from './offlineManager';
+import { enqueueOfflinePlayEvent } from './offlineQueue';
 
 export interface PlayEventPayload {
   type: 'start' | 'complete';
@@ -244,12 +246,18 @@ export class ApiGameRepository implements GameRepository {
 
   async getPublicGame(slugOrId: string): Promise<GameDefinition | null> {
     try {
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        const offline = getOfflineGame(slugOrId);
+        return offline ? normalizeGameDefinition(offline.game) : null;
+      }
       const game = await this.request<GameDefinition>(
         `/play/${encodeURIComponent(slugOrId)}`,
         {},
         false
       );
-      return normalizeGameDefinition(game);
+      const normalized = normalizeGameDefinition(game);
+      updateCachedOfflineGameJson(normalized);
+      return normalized;
     } catch (err) {
       if (err instanceof ApiError && err.status === 404) {
         // Fallback: falls der eingeloggte Owner seinen eigenen Entwurf im Player testet
@@ -257,6 +265,12 @@ export class ApiGameRepository implements GameRepository {
           return this.getGame(slugOrId);
         }
         return null;
+      }
+      if (!(err instanceof ApiError)) {
+        const offline = getOfflineGame(slugOrId);
+        if (offline) {
+          return normalizeGameDefinition(offline.game);
+        }
       }
       throw err;
     }
@@ -307,6 +321,10 @@ export class ApiGameRepository implements GameRepository {
   }
 
   async recordPlayEvent(slugOrId: string, event: PlayEventPayload): Promise<void> {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      enqueueOfflinePlayEvent(slugOrId, event);
+      return;
+    }
     try {
       await this.request<void>(
         `/play/${encodeURIComponent(slugOrId)}/events`,
@@ -316,8 +334,11 @@ export class ApiGameRepository implements GameRepository {
         },
         false
       );
-    } catch {
-      // Statistik-Fehler dürfen das Spielen vor Ort niemals blockieren
+    } catch (err) {
+      // Bei Netzwerkfehler/5xx später automatisch nachsenden; das Spielen darf nie blockieren
+      if (!(err instanceof ApiError && err.status >= 400 && err.status < 500)) {
+        enqueueOfflinePlayEvent(slugOrId, event);
+      }
     }
   }
 

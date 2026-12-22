@@ -85,7 +85,8 @@ class CacheBuilderApiTest extends TestCase
 
         $this->getJson('/api/play/test-cache')
             ->assertOk()
-            ->assertJsonPath('meta.title', 'Waldrunde');
+            ->assertJsonPath('meta.title', 'Waldrunde')
+            ->assertJsonStructure(['ownerId']);
 
         // Zweiter Nutzer darf fremdes Spiel weder lesen noch löschen (403)
         $this->app['auth']->forgetGuards();

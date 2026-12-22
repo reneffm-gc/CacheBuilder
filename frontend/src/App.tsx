@@ -1,8 +1,10 @@
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { isApiMode } from './auth/authClient';
 import { AuthProvider, useAuth } from './auth/AuthContext';
 import { useVisitTracker } from './hooks/useVisitTracker';
 import { I18nProvider, useI18n } from './i18n/I18nContext';
+import { flushOfflinePlayEvents } from './storage/offlineQueue';
 import { ThemeProvider } from './theme/ThemeContext';
 import { AuthPage } from './pages/AuthPage';
 import { DashboardPage } from './pages/DashboardPage';
@@ -76,12 +78,28 @@ function VisitTracker() {
   return null;
 }
 
+function OfflineSync() {
+  useEffect(() => {
+    if (!isApiMode()) return;
+    if (typeof navigator === 'undefined' || navigator.onLine !== false) {
+      void flushOfflinePlayEvents();
+    }
+    const handleOnline = () => {
+      void flushOfflinePlayEvents();
+    };
+    window.addEventListener('online', handleOnline);
+    return () => window.removeEventListener('online', handleOnline);
+  }, []);
+  return null;
+}
+
 export function App() {
   return (
     <ThemeProvider>
       <I18nProvider>
         <AuthProvider>
           <VisitTracker />
+          <OfflineSync />
           <Routes>
             <Route path="/login" element={<PublicAuthRoute />} />
             <Route path="/register" element={<PublicAuthRoute />} />

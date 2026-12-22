@@ -97,7 +97,8 @@ class SeoHtmlRenderer
               "Modern smartphone sensors: compass bearing & shake gesture",
               "QR code scanner with printable sheets & Play-Anywhere mode",
               "Visual When-If-Then rule editor, flowchart & ready-made templates",
-              "Built-in GPS simulator & bilingual games (DE/EN)"
+              "Built-in GPS simulator & bilingual games (DE/EN)",
+              "Offline mode (PWA) with pre-cached media & OpenStreetMap map tiles"
             ]
           },
           {

@@ -339,6 +339,7 @@ export interface GameMeta {
   startLocation: LatLng;
   playAnywhere: boolean;
   completionCodeEnabled?: boolean;
+  allowPlayerSimulation?: boolean;
   defaultFinalCoordinates?: string;
   defaultFinishMessage?: string;
   createdAt: string;
@@ -349,6 +350,7 @@ export type GameStatus = 'draft' | 'published';
 
 export interface GameDefinition {
   id: string;
+  ownerId?: number;
   slug: string;
   status?: GameStatus;
   schemaVersion: typeof SCHEMA_VERSION;
@@ -447,6 +449,7 @@ export function createEmptyGame(title = 'Neues Geocaching-Spiel'): GameDefinitio
       startLocation: { lat: 51.3127, lng: 9.4797 },
       playAnywhere: false,
       completionCodeEnabled: true,
+      allowPlayerSimulation: false,
       defaultFinalCoordinates: '',
       defaultFinishMessage: 'Herzlichen Glückwunsch! Du hast das Spiel abgeschlossen.',
       createdAt: now,

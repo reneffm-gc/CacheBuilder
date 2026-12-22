@@ -56,6 +56,7 @@ class Game extends Model
         $meta['createdAt'] = $this->created_at?->toIso8601String() ?? ($meta['createdAt'] ?? now()->toIso8601String());
 
         $def['id'] = $this->id;
+        $def['ownerId'] = (int) $this->owner_id;
         $def['slug'] = $this->slug;
         $def['status'] = $this->status;
         $def['schemaVersion'] = $this->schema_version;
