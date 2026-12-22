@@ -5,11 +5,17 @@ import {
   distanceToZoneMeters,
   formatDistance,
   formatGcCoordinates,
+  getZoneCenter,
   haversineDistanceMeters,
+  insertPolygonVertex,
   isPointInZone,
+  moveZoneToCenter,
+  parseCoordinates,
   projectPoint,
   relocateGameForPlayAnywhere,
+  removePolygonVertex,
   shiftPointRelative,
+  updatePolygonVertex,
 } from '../geo';
 import { createDemoGame } from '../sampleGame';
 import type { Zone } from '../schema';
@@ -132,5 +138,151 @@ describe('geo helpers', () => {
     expect(formatGcCoordinates({ lat: -33.8688, lng: -70.6693 })).toMatch(
       /^S 33° \d{2}\.\d{3} W 070° \d{2}\.\d{3}$/
     );
+  });
+
+  it('parses Geocaching DDM, DMS, and decimal coordinate formats', () => {
+    // Geocaching DDM without symbols
+    const gcPlain = parseCoordinates('N 50 00.033 E 008 40.272');
+    expect(gcPlain).not.toBeNull();
+    expect(gcPlain!.lat).toBeCloseTo(50.00055, 5);
+    expect(gcPlain!.lng).toBeCloseTo(8.6712, 5);
+
+    // DDM with degree/minute symbols
+    const gcSymbols = parseCoordinates("N 50° 00.033' E 008° 40.272'");
+    expect(gcSymbols).toEqual(gcPlain);
+
+    // German O hemisphere and comma decimals
+    const gcGerman = parseCoordinates('N50 00,033 O008 40,272');
+    expect(gcGerman).toEqual(gcPlain);
+
+    // Southern/Western hemispheres
+    const sw = parseCoordinates('S 33° 52.128 W 151° 12.558');
+    expect(sw).not.toBeNull();
+    expect(sw!.lat).toBeCloseTo(-33.8688, 4);
+    expect(sw!.lng).toBeCloseTo(-151.2093, 4);
+
+    // DDM hemisphere trailing
+    const trailing = parseCoordinates('50° 00.033 N 008° 40.272 E');
+    expect(trailing).toEqual(gcPlain);
+
+    // DMS hemisphere first & last
+    const dms1 = parseCoordinates(`N 50° 00' 02.0" E 008° 40' 16.3"`);
+    expect(dms1).not.toBeNull();
+    expect(dms1!.lat).toBeCloseTo(50.000556, 4);
+    expect(dms1!.lng).toBeCloseTo(8.671194, 4);
+
+    const dms2 = parseCoordinates(`50°00'02"N 8°40'16"E`);
+    expect(dms2).not.toBeNull();
+    expect(dms2!.lat).toBeCloseTo(50.000556, 4);
+    expect(dms2!.lng).toBeCloseTo(8.671111, 4);
+
+    // Decimal degrees variants
+    expect(parseCoordinates('50.00055, 8.67120')).toEqual({ lat: 50.00055, lng: 8.6712 });
+    expect(parseCoordinates('50.00055 8.67120')).toEqual({ lat: 50.00055, lng: 8.6712 });
+    expect(parseCoordinates('-33.8688 / 151.2093')).toEqual({ lat: -33.8688, lng: 151.2093 });
+    expect(parseCoordinates('50,00055; 8,67120')).toEqual({ lat: 50.00055, lng: 8.6712 });
+    expect(parseCoordinates('N 50.00055 E 8.67120')).toEqual({ lat: 50.00055, lng: 8.6712 });
+
+    // Invalid / out-of-range inputs
+    expect(parseCoordinates('')).toBeNull();
+    expect(parseCoordinates('   ')).toBeNull();
+    expect(parseCoordinates('not coordinates')).toBeNull();
+    expect(parseCoordinates('91.0, 8.0')).toBeNull();
+    expect(parseCoordinates('50.0, 181.0')).toBeNull();
+    expect(parseCoordinates('N 50 60.000 E 008 40.000')).toBeNull();
+    expect(parseCoordinates("N 50° 00' 60.0\" E 008° 40' 00.0\"")).toBeNull();
+  });
+
+  it('moves circle and polygon zones while preserving polygon shape', () => {
+    const circleZone: Zone = {
+      id: 'zc',
+      name: 'Kreis',
+      description: '',
+      shape: { type: 'circle', center: { lat: 50.0, lng: 8.0 }, radiusMeters: 30 },
+      active: true,
+      visible: true,
+      showOnMap: true,
+    };
+    const movedCircle = moveZoneToCenter(circleZone, { lat: 50.01234567, lng: 8.09876543 });
+    expect(movedCircle.shape.type).toBe('circle');
+    if (movedCircle.shape.type === 'circle') {
+      expect(movedCircle.shape.center).toEqual({ lat: 50.012346, lng: 8.098765 });
+      expect(movedCircle.shape.radiusMeters).toBe(30);
+    }
+
+    const polyZone: Zone = {
+      id: 'zp',
+      name: 'Polygon',
+      description: '',
+      shape: {
+        type: 'polygon',
+        points: [
+          { lat: 50.0, lng: 8.0 },
+          { lat: 50.0, lng: 8.002 },
+          { lat: 50.002, lng: 8.002 },
+          { lat: 50.002, lng: 8.0 },
+        ],
+      },
+      active: true,
+      visible: true,
+      showOnMap: true,
+    };
+    const target = { lat: 48.1372, lng: 11.5755 };
+    const movedPoly = moveZoneToCenter(polyZone, target);
+    const newCenter = getZoneCenter(movedPoly);
+    expect(Math.abs(newCenter.lat - target.lat)).toBeLessThan(0.00001);
+    expect(Math.abs(newCenter.lng - target.lng)).toBeLessThan(0.00001);
+
+    if (polyZone.shape.type === 'polygon' && movedPoly.shape.type === 'polygon') {
+      const origEdge = haversineDistanceMeters(polyZone.shape.points[0], polyZone.shape.points[1]);
+      const newEdge = haversineDistanceMeters(movedPoly.shape.points[0], movedPoly.shape.points[1]);
+      expect(Math.abs(origEdge - newEdge)).toBeLessThan(1);
+    }
+  });
+
+  it('updates, inserts, and removes polygon vertices with 3-vertex minimum guard', () => {
+    const polyZone: Zone = {
+      id: 'zp',
+      name: 'Triangle',
+      description: '',
+      shape: {
+        type: 'polygon',
+        points: [
+          { lat: 50.0, lng: 8.0 },
+          { lat: 50.0, lng: 8.002 },
+          { lat: 50.002, lng: 8.001 },
+        ],
+      },
+      active: true,
+      visible: true,
+      showOnMap: true,
+    };
+
+    // Guard prevents dropping below 3 vertices
+    const unchanged = removePolygonVertex(polyZone, 0);
+    expect(unchanged).toBe(polyZone);
+
+    // Update vertex
+    const updated = updatePolygonVertex(polyZone, 1, { lat: 50.0005123, lng: 8.0031234 });
+    expect(updated.shape.type === 'polygon' && updated.shape.points[1]).toEqual({
+      lat: 50.000512,
+      lng: 8.003123,
+    });
+
+    // Insert vertex after index 0
+    const inserted = insertPolygonVertex(updated, 0, { lat: 50.0001, lng: 8.001 });
+    expect(inserted.shape.type === 'polygon' && inserted.shape.points.length).toBe(4);
+    expect(inserted.shape.type === 'polygon' && inserted.shape.points[1]).toEqual({
+      lat: 50.0001,
+      lng: 8.001,
+    });
+
+    // Now deleting vertex 1 works (4 -> 3)
+    const removed = removePolygonVertex(inserted, 1);
+    expect(removed.shape.type === 'polygon' && removed.shape.points.length).toBe(3);
+    expect(removed.shape.type === 'polygon' && removed.shape.points[1]).toEqual({
+      lat: 50.000512,
+      lng: 8.003123,
+    });
   });
 });

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
+import { getZoneCenter, shiftPointRelative } from '../engine/geo';
 import type { LatLng, Zone } from '../engine/schema';
 import type { RuntimeZoneState } from '../engine/runtime';
 import { useI18n } from '../i18n/I18nContext';
@@ -39,6 +40,7 @@ function readInitialLayer(): MapLayerId {
 interface MapCanvasProps {
   center: LatLng;
   zoom?: number;
+  panTarget?: { pos: LatLng; seq: number } | null;
   zones: Zone[];
   zoneStates?: Record<string, RuntimeZoneState>;
   playerPosition?: LatLng | null;
@@ -48,6 +50,10 @@ interface MapCanvasProps {
   showHiddenZones?: boolean;
   onMapClick?: (pos: LatLng) => void;
   onZoneClick?: (zoneId: string) => void;
+  onZoneMove?: (zoneId: string, newCenter: LatLng) => void;
+  onZoneVertexMove?: (zoneId: string, vertexIndex: number, pos: LatLng) => void;
+  onZoneVertexInsert?: (zoneId: string, afterIndex: number, pos: LatLng) => void;
+  onZoneVertexDelete?: (zoneId: string, vertexIndex: number) => void;
   className?: string;
 }
 
@@ -72,9 +78,49 @@ const vertexIcon = L.divIcon({
   iconAnchor: [6, 6],
 });
 
+const zoneMoveIcon = L.divIcon({
+  className: 'cb-zone-move-marker',
+  html: '<div class="cb-zone-move-handle"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="5 9 2 12 5 15"/><polyline points="9 5 12 2 15 5"/><polyline points="15 19 12 22 9 19"/><polyline points="19 9 22 12 19 15"/><line x1="2" y1="12" x2="22" y2="12"/><line x1="12" y1="2" x2="12" y2="22"/></svg></div>',
+  iconSize: [24, 24],
+  iconAnchor: [12, 12],
+});
+
+const zoneVertexIcon = L.divIcon({
+  className: 'cb-zone-vertex-marker',
+  html: '<div class="cb-zone-vertex-handle"></div>',
+  iconSize: [14, 14],
+  iconAnchor: [7, 7],
+});
+
+const zoneMidpointIcon = L.divIcon({
+  className: 'cb-zone-midpoint-marker',
+  html: '<div class="cb-zone-midpoint-handle"></div>',
+  iconSize: [12, 12],
+  iconAnchor: [6, 6],
+});
+
+function roundLatLng(latlng: L.LatLng): LatLng {
+  return {
+    lat: Number(latlng.lat.toFixed(6)),
+    lng: Number(latlng.lng.toFixed(6)),
+  };
+}
+
+function computeCentroid(points: LatLng[]): LatLng {
+  const sum = points.reduce(
+    (acc, pt) => ({ lat: acc.lat + pt.lat, lng: acc.lng + pt.lng }),
+    { lat: 0, lng: 0 }
+  );
+  return {
+    lat: sum.lat / points.length,
+    lng: sum.lng / points.length,
+  };
+}
+
 export function MapCanvas({
   center,
   zoom = 16,
+  panTarget,
   zones,
   zoneStates,
   playerPosition,
@@ -84,6 +130,10 @@ export function MapCanvas({
   showHiddenZones = false,
   onMapClick,
   onZoneClick,
+  onZoneMove,
+  onZoneVertexMove,
+  onZoneVertexInsert,
+  onZoneVertexDelete,
   className = 'h-[420px] w-full rounded-xl border border-slate-200',
 }: MapCanvasProps) {
   const { t } = useI18n();
@@ -94,9 +144,22 @@ export function MapCanvas({
   const [mapLayer, setMapLayer] = useState<MapLayerId>(() => readInitialLayer());
   const onMapClickRef = useRef(onMapClick);
   const onZoneClickRef = useRef(onZoneClick);
+  const onZoneMoveRef = useRef(onZoneMove);
+  const onZoneVertexMoveRef = useRef(onZoneVertexMove);
+  const onZoneVertexInsertRef = useRef(onZoneVertexInsert);
+  const onZoneVertexDeleteRef = useRef(onZoneVertexDelete);
 
   onMapClickRef.current = onMapClick;
   onZoneClickRef.current = onZoneClick;
+  onZoneMoveRef.current = onZoneMove;
+  onZoneVertexMoveRef.current = onZoneVertexMove;
+  onZoneVertexInsertRef.current = onZoneVertexInsert;
+  onZoneVertexDeleteRef.current = onZoneVertexDelete;
+
+  const canMoveZone = Boolean(onZoneMove);
+  const canEditVertices = Boolean(onZoneVertexMove);
+  const canInsertVertex = Boolean(onZoneVertexInsert);
+  const canDeleteVertex = Boolean(onZoneVertexDelete);
 
   // Map initialisieren
   useEffect(() => {
@@ -183,6 +246,13 @@ export function MapCanvas({
     }
   }, [center.lat, center.lng, zoom]);
 
+  // Explizites Zentrieren (z. B. nach Koordinaten-Eingabe oder „Auf Karte zeigen“)
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !panTarget) return;
+    map.panTo([panTarget.pos.lat, panTarget.pos.lng], { animate: true });
+  }, [panTarget?.seq]);
+
   // Zonen, Marker & Entwurfs-Polygon neu zeichnen
   useEffect(() => {
     const group = layerGroupRef.current;
@@ -228,13 +298,29 @@ export function MapCanvas({
           if (onZoneClickRef.current) {
             onZoneClickRef.current(zone.id);
           } else if (onMapClickRef.current) {
-            onMapClickRef.current({
-              lat: Number(evt.latlng.lat.toFixed(6)),
-              lng: Number(evt.latlng.lng.toFixed(6)),
-            });
+            onMapClickRef.current(roundLatLng(evt.latlng));
           }
         });
         layer.addTo(group);
+
+        if (isSelected && canMoveZone) {
+          const centerMarker = L.marker([zone.shape.center.lat, zone.shape.center.lng], {
+            draggable: true,
+            icon: zoneMoveIcon,
+            zIndexOffset: 900,
+          });
+          centerMarker.bindTooltip(t('map.dragZoneCenter'), { direction: 'top', offset: [0, -10] });
+          centerMarker.on('click', (evt) => {
+            L.DomEvent.stopPropagation(evt);
+          });
+          centerMarker.on('drag', () => {
+            layer.setLatLng(centerMarker.getLatLng());
+          });
+          centerMarker.on('dragend', () => {
+            onZoneMoveRef.current?.(zone.id, roundLatLng(centerMarker.getLatLng()));
+          });
+          centerMarker.addTo(group);
+        }
       } else if (zone.shape.points.length >= 3) {
         const latlngs = zone.shape.points.map((p): [number, number] => [p.lat, p.lng]);
         const layer = L.polygon(latlngs, style);
@@ -244,13 +330,115 @@ export function MapCanvas({
           if (onZoneClickRef.current) {
             onZoneClickRef.current(zone.id);
           } else if (onMapClickRef.current) {
-            onMapClickRef.current({
-              lat: Number(evt.latlng.lat.toFixed(6)),
-              lng: Number(evt.latlng.lng.toFixed(6)),
-            });
+            onMapClickRef.current(roundLatLng(evt.latlng));
           }
         });
         layer.addTo(group);
+
+        if (isSelected && (canMoveZone || canEditVertices || canInsertVertex)) {
+          const livePoints: LatLng[] = zone.shape.points.map((p) => ({ ...p }));
+          const vertexMarkers: L.Marker[] = [];
+          let centerMarker: L.Marker | null = null;
+          let dragStartPoints: LatLng[] = livePoints;
+          let dragStartCenter: LatLng = getZoneCenter(zone);
+
+          if (canMoveZone) {
+            const originCenter = getZoneCenter(zone);
+            centerMarker = L.marker([originCenter.lat, originCenter.lng], {
+              draggable: true,
+              icon: zoneMoveIcon,
+              zIndexOffset: 900,
+            });
+            centerMarker.bindTooltip(t('map.dragZoneCenter'), {
+              direction: 'top',
+              offset: [0, -10],
+            });
+            centerMarker.on('click', (evt) => {
+              L.DomEvent.stopPropagation(evt);
+            });
+            centerMarker.on('dragstart', () => {
+              dragStartPoints = livePoints.map((p) => ({ ...p }));
+              dragStartCenter = roundLatLng(centerMarker!.getLatLng());
+            });
+            centerMarker.on('drag', () => {
+              const cur = centerMarker!.getLatLng();
+              const anchor: LatLng = { lat: cur.lat, lng: cur.lng };
+              const shifted = dragStartPoints.map((pt) =>
+                shiftPointRelative(pt, dragStartCenter, anchor)
+              );
+              layer.setLatLngs(shifted.map((p): [number, number] => [p.lat, p.lng]));
+              shifted.forEach((pt, idx) => {
+                livePoints[idx] = pt;
+                vertexMarkers[idx]?.setLatLng([pt.lat, pt.lng]);
+              });
+            });
+            centerMarker.on('dragend', () => {
+              onZoneMoveRef.current?.(zone.id, roundLatLng(centerMarker!.getLatLng()));
+            });
+            centerMarker.addTo(group);
+          }
+
+          if (canEditVertices) {
+            const canDeleteThisPolygon = canDeleteVertex && zone.shape.points.length > 3;
+            const vertexTooltip = canDeleteThisPolygon
+              ? t('map.dragVertexWithDelete')
+              : t('map.dragVertex');
+            zone.shape.points.forEach((pt, i) => {
+              const vm = L.marker([pt.lat, pt.lng], {
+                draggable: true,
+                icon: zoneVertexIcon,
+                zIndexOffset: 950,
+              });
+              vm.bindTooltip(vertexTooltip, { direction: 'top', offset: [0, -8] });
+              vm.on('click', (evt) => {
+                L.DomEvent.stopPropagation(evt);
+              });
+              vm.on('drag', () => {
+                const ll = vm.getLatLng();
+                livePoints[i] = { lat: ll.lat, lng: ll.lng };
+                layer.setLatLngs(livePoints.map((p): [number, number] => [p.lat, p.lng]));
+                if (centerMarker) {
+                  const centroid = computeCentroid(livePoints);
+                  centerMarker.setLatLng([centroid.lat, centroid.lng]);
+                }
+              });
+              vm.on('dragend', () => {
+                onZoneVertexMoveRef.current?.(zone.id, i, roundLatLng(vm.getLatLng()));
+              });
+              vm.on('contextmenu', (evt) => {
+                L.DomEvent.stopPropagation(evt);
+                L.DomEvent.preventDefault(evt.originalEvent);
+                if (canDeleteThisPolygon) {
+                  onZoneVertexDeleteRef.current?.(zone.id, i);
+                }
+              });
+              vm.addTo(group);
+              vertexMarkers.push(vm);
+            });
+          }
+
+          if (canInsertVertex) {
+            const pts = zone.shape.points;
+            for (let i = 0; i < pts.length; i++) {
+              const a = pts[i];
+              const b = pts[(i + 1) % pts.length];
+              const mid: LatLng = {
+                lat: Number(((a.lat + b.lat) / 2).toFixed(6)),
+                lng: Number(((a.lng + b.lng) / 2).toFixed(6)),
+              };
+              const mm = L.marker([mid.lat, mid.lng], {
+                icon: zoneMidpointIcon,
+                zIndexOffset: 880,
+              });
+              mm.bindTooltip(t('map.addVertex'), { direction: 'top', offset: [0, -6] });
+              mm.on('click', (evt) => {
+                L.DomEvent.stopPropagation(evt);
+                onZoneVertexInsertRef.current?.(zone.id, i, mid);
+              });
+              mm.addTo(group);
+            }
+          }
+        }
       }
     }
 
@@ -302,6 +490,10 @@ export function MapCanvas({
     selectedZoneId,
     draftPolygonPoints,
     showHiddenZones,
+    canMoveZone,
+    canEditVertices,
+    canInsertVertex,
+    canDeleteVertex,
     t,
   ]);
 

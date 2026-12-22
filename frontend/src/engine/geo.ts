@@ -233,3 +233,282 @@ export function relocateGameForPlayAnywhere(
     minigames,
   };
 }
+
+function roundCoord(value: number): number {
+  return Number(value.toFixed(6));
+}
+
+function normalizeDecimalString(raw: string): number {
+  return Number(raw.trim().replace(',', '.'));
+}
+
+function isValidLatLng(lat: number, lng: number): boolean {
+  return (
+    Number.isFinite(lat) &&
+    Number.isFinite(lng) &&
+    lat >= -90 &&
+    lat <= 90 &&
+    lng >= -180 &&
+    lng <= 180
+  );
+}
+
+export function parseCoordinates(raw: string): LatLng | null {
+  const input = raw.trim();
+  if (!input) return null;
+
+  // 1) DMS with hemisphere before or after: e.g. N 50° 00' 02.0" E 008° 40' 16.3" or 50°00'02"N 8°40'16"E
+  const dmsHemiFirst =
+    /^([NSns])\s*(\d{1,2})\s*[°ºd:\s]\s*(\d{1,2})\s*['′m:\s]\s*(\d{1,2}(?:[.,]\d+)?)\s*["″s]?\s*[,;/\s]+\s*([EOWOeow])\s*(\d{1,3})\s*[°ºd:\s]\s*(\d{1,2})\s*['′m:\s]\s*(\d{1,2}(?:[.,]\d+)?)\s*["″s]?$/;
+  const mDmsFirst = input.match(dmsHemiFirst);
+  if (mDmsFirst) {
+    const latDeg = Number(mDmsFirst[2]);
+    const latMin = Number(mDmsFirst[3]);
+    const latSec = normalizeDecimalString(mDmsFirst[4]);
+    const lngDeg = Number(mDmsFirst[6]);
+    const lngMin = Number(mDmsFirst[7]);
+    const lngSec = normalizeDecimalString(mDmsFirst[8]);
+    if (
+      latDeg >= 0 &&
+      latDeg <= 90 &&
+      lngDeg >= 0 &&
+      lngDeg <= 180 &&
+      latMin >= 0 &&
+      latMin < 60 &&
+      lngMin >= 0 &&
+      lngMin < 60 &&
+      latSec >= 0 &&
+      latSec < 60 &&
+      lngSec >= 0 &&
+      lngSec < 60
+    ) {
+      const latSign = mDmsFirst[1].toUpperCase() === 'S' ? -1 : 1;
+      const lngSign = mDmsFirst[5].toUpperCase() === 'W' ? -1 : 1;
+      const lat = latSign * (latDeg + latMin / 60 + latSec / 3600);
+      const lng = lngSign * (lngDeg + lngMin / 60 + lngSec / 3600);
+      if (isValidLatLng(lat, lng)) {
+        return { lat: roundCoord(lat), lng: roundCoord(lng) };
+      }
+    }
+    return null;
+  }
+
+  const dmsHemiLast =
+    /^(\d{1,2})\s*[°ºd:\s]\s*(\d{1,2})\s*['′m:\s]\s*(\d{1,2}(?:[.,]\d+)?)\s*["″s]?\s*([NSns])\s*[,;/\s]+\s*(\d{1,3})\s*[°ºd:\s]\s*(\d{1,2})\s*['′m:\s]\s*(\d{1,2}(?:[.,]\d+)?)\s*["″s]?\s*([EOWOeow])$/;
+  const mDmsLast = input.match(dmsHemiLast);
+  if (mDmsLast) {
+    const latDeg = Number(mDmsLast[1]);
+    const latMin = Number(mDmsLast[2]);
+    const latSec = normalizeDecimalString(mDmsLast[3]);
+    const lngDeg = Number(mDmsLast[5]);
+    const lngMin = Number(mDmsLast[6]);
+    const lngSec = normalizeDecimalString(mDmsLast[7]);
+    if (
+      latDeg >= 0 &&
+      latDeg <= 90 &&
+      lngDeg >= 0 &&
+      lngDeg <= 180 &&
+      latMin >= 0 &&
+      latMin < 60 &&
+      lngMin >= 0 &&
+      lngMin < 60 &&
+      latSec >= 0 &&
+      latSec < 60 &&
+      lngSec >= 0 &&
+      lngSec < 60
+    ) {
+      const latSign = mDmsLast[4].toUpperCase() === 'S' ? -1 : 1;
+      const lngSign = mDmsLast[8].toUpperCase() === 'W' ? -1 : 1;
+      const lat = latSign * (latDeg + latMin / 60 + latSec / 3600);
+      const lng = lngSign * (lngDeg + lngMin / 60 + lngSec / 3600);
+      if (isValidLatLng(lat, lng)) {
+        return { lat: roundCoord(lat), lng: roundCoord(lng) };
+      }
+    }
+    return null;
+  }
+
+  // 2) Geocaching DDM: e.g. N 50 00.033 E 008 40.272 / N 50° 00.033' E 008° 40.272' / N50 00,033 O008 40,272
+  const ddmHemiFirst =
+    /^([NSns])\s*(\d{1,2})\s*[°ºd\s]\s*(\d{1,2}(?:[.,]\d+)?)\s*['′m]?\s*[,;/\s]*\s*([EOWOeow])\s*(\d{1,3})\s*[°ºd\s]\s*(\d{1,2}(?:[.,]\d+)?)\s*['′m]?$/;
+  const mDdmFirst = input.match(ddmHemiFirst);
+  if (mDdmFirst) {
+    const latDeg = Number(mDdmFirst[2]);
+    const latMin = normalizeDecimalString(mDdmFirst[3]);
+    const lngDeg = Number(mDdmFirst[5]);
+    const lngMin = normalizeDecimalString(mDdmFirst[6]);
+    if (
+      latDeg >= 0 &&
+      latDeg <= 90 &&
+      lngDeg >= 0 &&
+      lngDeg <= 180 &&
+      latMin >= 0 &&
+      latMin < 60 &&
+      lngMin >= 0 &&
+      lngMin < 60
+    ) {
+      const latSign = mDdmFirst[1].toUpperCase() === 'S' ? -1 : 1;
+      const lngSign = mDdmFirst[4].toUpperCase() === 'W' ? -1 : 1;
+      const lat = latSign * (latDeg + latMin / 60);
+      const lng = lngSign * (lngDeg + lngMin / 60);
+      if (isValidLatLng(lat, lng)) {
+        return { lat: roundCoord(lat), lng: roundCoord(lng) };
+      }
+    }
+    return null;
+  }
+
+  const ddmHemiLast =
+    /^(\d{1,2})\s*[°ºd\s]\s*(\d{1,2}(?:[.,]\d+)?)\s*['′m]?\s*([NSns])\s*[,;/\s]*\s*(\d{1,3})\s*[°ºd\s]\s*(\d{1,2}(?:[.,]\d+)?)\s*['′m]?\s*([EOWOeow])$/;
+  const mDdmLast = input.match(ddmHemiLast);
+  if (mDdmLast) {
+    const latDeg = Number(mDdmLast[1]);
+    const latMin = normalizeDecimalString(mDdmLast[2]);
+    const lngDeg = Number(mDdmLast[4]);
+    const lngMin = normalizeDecimalString(mDdmLast[5]);
+    if (
+      latDeg >= 0 &&
+      latDeg <= 90 &&
+      lngDeg >= 0 &&
+      lngDeg <= 180 &&
+      latMin >= 0 &&
+      latMin < 60 &&
+      lngMin >= 0 &&
+      lngMin < 60
+    ) {
+      const latSign = mDdmLast[3].toUpperCase() === 'S' ? -1 : 1;
+      const lngSign = mDdmLast[6].toUpperCase() === 'W' ? -1 : 1;
+      const lat = latSign * (latDeg + latMin / 60);
+      const lng = lngSign * (lngDeg + lngMin / 60);
+      if (isValidLatLng(lat, lng)) {
+        return { lat: roundCoord(lat), lng: roundCoord(lng) };
+      }
+    }
+    return null;
+  }
+
+  // 3) Decimal degrees with hemisphere letters: e.g. N 50.00055 E 8.67120
+  const decHemi =
+    /^([NSns])\s*(\d{1,2}(?:[.,]\d+)?)\s*[°º]?\s*[,;/\s]+\s*([EOWOeow])\s*(\d{1,3}(?:[.,]\d+)?)\s*[°º]?$/;
+  const mDecHemi = input.match(decHemi);
+  if (mDecHemi) {
+    const latAbs = normalizeDecimalString(mDecHemi[2]);
+    const lngAbs = normalizeDecimalString(mDecHemi[4]);
+    const lat = (mDecHemi[1].toUpperCase() === 'S' ? -1 : 1) * latAbs;
+    const lng = (mDecHemi[3].toUpperCase() === 'W' ? -1 : 1) * lngAbs;
+    if (isValidLatLng(lat, lng)) {
+      return { lat: roundCoord(lat), lng: roundCoord(lng) };
+    }
+    return null;
+  }
+
+  // 4) Plain decimal degrees: e.g. "50.00055, 8.67120", "50.00055 8.67120", "-33.8688 / 151.2093", "50,00055; 8,67120"
+  let decParts: string[] | null = null;
+  if (/[;/]/.test(input)) {
+    decParts = input.split(/[;/]/).map((s) => s.trim().replace(',', '.'));
+  } else {
+    const mCommaSep = input.match(/^([+-]?\d+(?:\.\d+)?)\s*,\s*([+-]?\d+(?:\.\d+)?)$/);
+    if (mCommaSep) {
+      decParts = [mCommaSep[1], mCommaSep[2]];
+    } else {
+      const mWsSep = input.match(/^([+-]?\d+(?:[.,]\d+)?)\s+([+-]?\d+(?:[.,]\d+)?)$/);
+      if (mWsSep) {
+        decParts = [mWsSep[1].replace(',', '.'), mWsSep[2].replace(',', '.')];
+      }
+    }
+  }
+
+  if (decParts && decParts.length === 2) {
+    const lat = Number(decParts[0]);
+    const lng = Number(decParts[1]);
+    if (isValidLatLng(lat, lng)) {
+      return { lat: roundCoord(lat), lng: roundCoord(lng) };
+    }
+  }
+
+  return null;
+}
+
+export function moveZoneToCenter(zone: Zone, targetCenter: LatLng): Zone {
+  const nextCenter: LatLng = {
+    lat: roundCoord(targetCenter.lat),
+    lng: roundCoord(targetCenter.lng),
+  };
+  if (zone.shape.type === 'circle') {
+    return {
+      ...zone,
+      shape: {
+        ...zone.shape,
+        center: nextCenter,
+      },
+    };
+  }
+  const origin = getZoneCenter(zone);
+  return {
+    ...zone,
+    shape: {
+      ...zone.shape,
+      points: zone.shape.points.map((pt) => shiftPointRelative(pt, origin, nextCenter)),
+    },
+  };
+}
+
+export function updatePolygonVertex(zone: Zone, index: number, pos: LatLng): Zone {
+  if (
+    zone.shape.type !== 'polygon' ||
+    index < 0 ||
+    index >= zone.shape.points.length
+  ) {
+    return zone;
+  }
+  const rounded: LatLng = { lat: roundCoord(pos.lat), lng: roundCoord(pos.lng) };
+  return {
+    ...zone,
+    shape: {
+      ...zone.shape,
+      points: zone.shape.points.map((pt, i) => (i === index ? rounded : pt)),
+    },
+  };
+}
+
+export function insertPolygonVertex(
+  zone: Zone,
+  afterIndex: number,
+  pos: LatLng
+): Zone {
+  if (
+    zone.shape.type !== 'polygon' ||
+    afterIndex < 0 ||
+    afterIndex >= zone.shape.points.length
+  ) {
+    return zone;
+  }
+  const rounded: LatLng = { lat: roundCoord(pos.lat), lng: roundCoord(pos.lng) };
+  const nextPoints = [...zone.shape.points];
+  nextPoints.splice(afterIndex + 1, 0, rounded);
+  return {
+    ...zone,
+    shape: {
+      ...zone.shape,
+      points: nextPoints,
+    },
+  };
+}
+
+export function removePolygonVertex(zone: Zone, index: number): Zone {
+  if (
+    zone.shape.type !== 'polygon' ||
+    zone.shape.points.length <= 3 ||
+    index < 0 ||
+    index >= zone.shape.points.length
+  ) {
+    return zone;
+  }
+  return {
+    ...zone,
+    shape: {
+      ...zone.shape,
+      points: zone.shape.points.filter((_, i) => i !== index),
+    },
+  };
+}

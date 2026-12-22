@@ -286,6 +286,10 @@ export const de = {
   'map.layerSatellite': 'Satellit',
   'map.inactive': '(inaktiv)',
   'map.hidden': '(unsichtbar)',
+  'map.dragZoneCenter': 'Ziehen, um Zone zu verschieben',
+  'map.dragVertex': 'Ziehen, um Eckpunkt zu verschieben',
+  'map.dragVertexWithDelete': 'Ziehen zum Verschieben · Rechtsklick zum Löschen',
+  'map.addVertex': 'Klicken, um Eckpunkt einzufügen',
 
   // Editor Kopf & Tabs
   'editor.title': 'Editor',
@@ -351,6 +355,21 @@ export const de = {
   'editor.zones.initialActive': 'Initial aktiv (löst Ereignisse aus)',
   'editor.zones.initialVisible': 'Initial sichtbar für Spieler',
   'editor.zones.showOnMap': 'Auf Karte anzeigen',
+  'editor.zones.positionTitle': 'Position',
+  'editor.zones.moveOnMap': 'Auf Karte verschieben',
+  'editor.zones.moveActive': 'Ziel auf Karte anklicken…',
+  'editor.zones.moveHint':
+    'Klicke auf die Karte, um „{name}“ an die neue Position zu verschieben.',
+  'editor.zones.centerOnMap': 'Auf Karte zeigen',
+  'editor.zones.coordPasteLabel': 'Koordinaten einfügen (GC / Dezimal)',
+  'editor.zones.coordPastePlaceholder': 'z. B. N 50 00.033 E 008 40.272',
+  'editor.zones.coordApply': 'Übernehmen',
+  'editor.zones.coordParseError':
+    'Koordinatenformat nicht erkannt (z. B. N 50 00.033 E 008 40.272 oder 50.00055, 8.67120).',
+  'editor.zones.dragHintCircle':
+    'Tipp: Du kannst den blauen Mittelpunkt direkt auf der Karte ziehen.',
+  'editor.zones.dragHintPolygon':
+    'Tipp: Ziehe den blauen Mittelpunkt zum Verschieben, orange Eckpunkte zum Anpassen (Rechtsklick löscht) oder kleine Kantenpunkte zum Einfügen.',
 
   // Editor Aufgaben
   'editor.tasks.title': 'Aufgaben (Tasks)',
@@ -1715,6 +1734,10 @@ export const en: Record<TranslationKey, string> = {
   'map.layerSatellite': 'Satellite',
   'map.inactive': '(inactive)',
   'map.hidden': '(hidden)',
+  'map.dragZoneCenter': 'Drag to move zone',
+  'map.dragVertex': 'Drag to move corner',
+  'map.dragVertexWithDelete': 'Drag to move · Right-click to delete',
+  'map.addVertex': 'Click to insert corner',
 
   // Editor header & tabs
   'editor.title': 'Editor',
@@ -1779,6 +1802,21 @@ export const en: Record<TranslationKey, string> = {
   'editor.zones.initialActive': 'Initially active (triggers events)',
   'editor.zones.initialVisible': 'Initially visible to players',
   'editor.zones.showOnMap': 'Show on map',
+  'editor.zones.positionTitle': 'Position',
+  'editor.zones.moveOnMap': 'Move on map',
+  'editor.zones.moveActive': 'Click target on map…',
+  'editor.zones.moveHint':
+    'Click on the map to move "{name}" to the new position.',
+  'editor.zones.centerOnMap': 'Center on map',
+  'editor.zones.coordPasteLabel': 'Paste coordinates (GC / Decimal)',
+  'editor.zones.coordPastePlaceholder': 'e.g. N 50 00.033 E 008 40.272',
+  'editor.zones.coordApply': 'Apply',
+  'editor.zones.coordParseError':
+    'Unrecognized coordinate format (e.g. N 50 00.033 E 008 40.272 or 50.00055, 8.67120).',
+  'editor.zones.dragHintCircle':
+    'Tip: You can drag the blue center handle directly on the map.',
+  'editor.zones.dragHintPolygon':
+    'Tip: Drag the blue center handle to move, orange corners to reshape (right-click deletes), or edge midpoints to insert corners.',
 
   // Editor Tasks
   'editor.tasks.title': 'Tasks',

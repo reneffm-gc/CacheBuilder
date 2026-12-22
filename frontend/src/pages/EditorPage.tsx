@@ -7,6 +7,7 @@ import {
   CheckSquare,
   Clock,
   Code2,
+  Crosshair,
   Download,
   FileText,
   Gamepad2,
@@ -16,6 +17,7 @@ import {
   Languages,
   MapPin,
   MessageSquare,
+  Move,
   Play,
   Plus,
   Printer,
@@ -47,7 +49,15 @@ import { RulesTab } from '../components/editor/RulesTab';
 import { SimulatorTab } from '../components/editor/SimulatorTab';
 import { TimersTab } from '../components/editor/TimersTab';
 import { TranslationsTab } from '../components/editor/TranslationsTab';
-import { getZoneCenter } from '../engine/geo';
+import {
+  formatGcCoordinates,
+  getZoneCenter,
+  insertPolygonVertex,
+  moveZoneToCenter,
+  parseCoordinates,
+  removePolygonVertex,
+  updatePolygonVertex,
+} from '../engine/geo';
 import { usePageSeo } from '../hooks/usePageSeo';
 import {
   generateId,
@@ -106,8 +116,13 @@ export function EditorPage() {
   const [showReviewerModal, setShowReviewerModal] = useState(false);
 
   const [selectedZoneId, setSelectedZoneId] = useState<string | null>(null);
-  const [zoneDrawMode, setZoneDrawMode] = useState<'none' | 'circle' | 'polygon'>('none');
+  const [zoneDrawMode, setZoneDrawMode] = useState<'none' | 'circle' | 'polygon' | 'move'>('none');
   const [draftPolygonPoints, setDraftPolygonPoints] = useState<LatLng[]>([]);
+  const [zoneLatInput, setZoneLatInput] = useState('');
+  const [zoneLngInput, setZoneLngInput] = useState('');
+  const [zoneCoordPaste, setZoneCoordPaste] = useState('');
+  const [zoneCoordError, setZoneCoordError] = useState<string | null>(null);
+  const [zonePanTarget, setZonePanTarget] = useState<{ pos: LatLng; seq: number } | null>(null);
 
   const taskStatusLabels: Record<TaskStatus, string> = {
     inactive: t('taskStatus.inactive'),
@@ -164,8 +179,98 @@ export function EditorPage() {
     [game, selectedZoneId]
   );
 
+  const selectedZoneCenter = useMemo(
+    () => (selectedZone ? getZoneCenter(selectedZone) : null),
+    [selectedZone]
+  );
+
+  useEffect(() => {
+    setZoneCoordError(null);
+    if (!selectedZoneId && zoneDrawMode === 'move') {
+      setZoneDrawMode('none');
+    }
+  }, [selectedZoneId, zoneDrawMode]);
+
+  useEffect(() => {
+    if (!selectedZoneCenter) {
+      setZoneLatInput('');
+      setZoneLngInput('');
+      return;
+    }
+    setZoneLatInput((prev) => {
+      const parsed = Number(prev.trim().replace(',', '.'));
+      if (prev.trim() !== '' && Number.isFinite(parsed) && Math.abs(parsed - selectedZoneCenter.lat) < 1e-9) {
+        return prev;
+      }
+      return selectedZoneCenter.lat.toFixed(6);
+    });
+    setZoneLngInput((prev) => {
+      const parsed = Number(prev.trim().replace(',', '.'));
+      if (prev.trim() !== '' && Number.isFinite(parsed) && Math.abs(parsed - selectedZoneCenter.lng) < 1e-9) {
+        return prev;
+      }
+      return selectedZoneCenter.lng.toFixed(6);
+    });
+  }, [selectedZoneId, selectedZoneCenter?.lat, selectedZoneCenter?.lng]);
+
+  const panZoneMapTo = (pos: LatLng) => {
+    setZonePanTarget((prev) => ({ pos, seq: (prev?.seq ?? 0) + 1 }));
+  };
+
+  const handleZoneMove = (zoneId: string, newCenter: LatLng) => {
+    updateGame((g) => ({
+      ...g,
+      zones: g.zones.map((z) => (z.id === zoneId ? moveZoneToCenter(z, newCenter) : z)),
+    }));
+  };
+
+  const handleZoneVertexMove = (zoneId: string, vertexIndex: number, pos: LatLng) => {
+    updateGame((g) => ({
+      ...g,
+      zones: g.zones.map((z) =>
+        z.id === zoneId ? updatePolygonVertex(z, vertexIndex, pos) : z
+      ),
+    }));
+  };
+
+  const handleZoneVertexInsert = (zoneId: string, afterIndex: number, pos: LatLng) => {
+    updateGame((g) => ({
+      ...g,
+      zones: g.zones.map((z) =>
+        z.id === zoneId ? insertPolygonVertex(z, afterIndex, pos) : z
+      ),
+    }));
+  };
+
+  const handleZoneVertexDelete = (zoneId: string, vertexIndex: number) => {
+    updateGame((g) => ({
+      ...g,
+      zones: g.zones.map((z) =>
+        z.id === zoneId ? removePolygonVertex(z, vertexIndex) : z
+      ),
+    }));
+  };
+
+  const handleApplyCoordPaste = () => {
+    if (!selectedZone) return;
+    const parsed = parseCoordinates(zoneCoordPaste);
+    if (!parsed) {
+      setZoneCoordError(t('editor.zones.coordParseError'));
+      return;
+    }
+    handleZoneMove(selectedZone.id, parsed);
+    panZoneMapTo(parsed);
+    setZoneCoordPaste('');
+    setZoneCoordError(null);
+  };
+
   const handleZoneMapClick = (pos: LatLng) => {
     if (!game) return;
+    if (zoneDrawMode === 'move' && selectedZone) {
+      handleZoneMove(selectedZone.id, pos);
+      setZoneDrawMode('none');
+      return;
+    }
     if (zoneDrawMode === 'circle') {
       const newZone: Zone = {
         id: generateId('zone'),
@@ -786,6 +891,19 @@ export function EditorPage() {
                 </div>
               )}
 
+              {zoneDrawMode === 'move' && selectedZone && (
+                <div className="mb-3 flex items-center justify-between gap-2 rounded-lg bg-blue-50 border border-blue-200 px-3 py-2 text-xs text-blue-900">
+                  <span>{t('editor.zones.moveHint', { name: selectedZone.name })}</span>
+                  <button
+                    type="button"
+                    onClick={() => setZoneDrawMode('none')}
+                    className="shrink-0 rounded-md px-2 py-0.5 font-semibold text-blue-800 hover:bg-blue-100"
+                  >
+                    {t('common.cancel')}
+                  </button>
+                </div>
+              )}
+
               {zoneDrawMode === 'polygon' && (
                 <div className="mb-3 space-y-2 rounded-lg bg-amber-50 border border-amber-200 px-3 py-2.5 text-xs text-amber-900">
                   <p>
@@ -915,6 +1033,145 @@ export function EditorPage() {
                     className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
                   />
                 </div>
+
+                {selectedZoneCenter && (
+                  <div className="space-y-2.5 rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-slate-700">
+                        {t('editor.zones.positionTitle')}
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setDraftPolygonPoints([]);
+                            setZoneDrawMode(zoneDrawMode === 'move' ? 'none' : 'move');
+                          }}
+                          className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold transition-colors ${
+                            zoneDrawMode === 'move'
+                              ? 'bg-blue-600 text-white'
+                              : 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-100'
+                          }`}
+                        >
+                          <Move className="h-3 w-3" />
+                          {zoneDrawMode === 'move'
+                            ? t('editor.zones.moveActive')
+                            : t('editor.zones.moveOnMap')}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => panZoneMapTo(selectedZoneCenter)}
+                          title={t('editor.zones.centerOnMap')}
+                          className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100"
+                        >
+                          <Crosshair className="h-3 w-3" />
+                          {t('editor.zones.centerOnMap')}
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="font-mono text-[11px] text-slate-600">
+                      {formatGcCoordinates(selectedZoneCenter)}
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-600 mb-0.5">
+                          {t('editor.overview.lat')}
+                        </label>
+                        <input
+                          type="text"
+                          inputMode="decimal"
+                          value={zoneLatInput}
+                          onChange={(e) => {
+                            const raw = e.target.value;
+                            setZoneLatInput(raw);
+                            const lat = Number(raw.trim().replace(',', '.'));
+                            if (
+                              raw.trim() !== '' &&
+                              Number.isFinite(lat) &&
+                              lat >= -90 &&
+                              lat <= 90
+                            ) {
+                              handleZoneMove(selectedZone.id, {
+                                lat,
+                                lng: selectedZoneCenter.lng,
+                              });
+                            }
+                          }}
+                          className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-mono"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-600 mb-0.5">
+                          {t('editor.overview.lng')}
+                        </label>
+                        <input
+                          type="text"
+                          inputMode="decimal"
+                          value={zoneLngInput}
+                          onChange={(e) => {
+                            const raw = e.target.value;
+                            setZoneLngInput(raw);
+                            const lng = Number(raw.trim().replace(',', '.'));
+                            if (
+                              raw.trim() !== '' &&
+                              Number.isFinite(lng) &&
+                              lng >= -180 &&
+                              lng <= 180
+                            ) {
+                              handleZoneMove(selectedZone.id, {
+                                lat: selectedZoneCenter.lat,
+                                lng,
+                              });
+                            }
+                          }}
+                          className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-mono"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-600 mb-0.5">
+                        {t('editor.zones.coordPasteLabel')}
+                      </label>
+                      <div className="flex gap-1.5">
+                        <input
+                          type="text"
+                          value={zoneCoordPaste}
+                          onChange={(e) => {
+                            setZoneCoordPaste(e.target.value);
+                            if (zoneCoordError) setZoneCoordError(null);
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              handleApplyCoordPaste();
+                            }
+                          }}
+                          placeholder={t('editor.zones.coordPastePlaceholder')}
+                          className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-mono"
+                        />
+                        <button
+                          type="button"
+                          onClick={handleApplyCoordPaste}
+                          className="shrink-0 rounded-lg bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-emerald-700"
+                        >
+                          {t('editor.zones.coordApply')}
+                        </button>
+                      </div>
+                      {zoneCoordError && (
+                        <p className="mt-1 text-[11px] text-red-600">{zoneCoordError}</p>
+                      )}
+                    </div>
+
+                    <p className="text-[11px] leading-snug text-slate-500">
+                      {selectedZone.shape.type === 'circle'
+                        ? t('editor.zones.dragHintCircle')
+                        : t('editor.zones.dragHintPolygon')}
+                    </p>
+                  </div>
+                )}
 
                 {selectedZone.shape.type === 'circle' && (
                   <div>
@@ -1071,19 +1328,22 @@ export function EditorPage() {
 
           <div className="lg:col-span-7">
             <MapCanvas
-              center={selectedZone ? getZoneCenter(selectedZone) : game.meta.startLocation}
+              center={selectedZoneCenter ?? game.meta.startLocation}
               zoom={16}
+              panTarget={zonePanTarget}
               zones={game.zones}
               selectedZoneId={selectedZoneId}
               startLocation={game.meta.startLocation}
               draftPolygonPoints={draftPolygonPoints}
               showHiddenZones
               onMapClick={handleZoneMapClick}
-              onZoneClick={(zoneId) => {
-                if (zoneDrawMode === 'none') {
-                  setSelectedZoneId(zoneId);
-                }
-              }}
+              onZoneClick={
+                zoneDrawMode === 'none' ? (zoneId) => setSelectedZoneId(zoneId) : undefined
+              }
+              onZoneMove={zoneDrawMode === 'none' ? handleZoneMove : undefined}
+              onZoneVertexMove={zoneDrawMode === 'none' ? handleZoneVertexMove : undefined}
+              onZoneVertexInsert={zoneDrawMode === 'none' ? handleZoneVertexInsert : undefined}
+              onZoneVertexDelete={zoneDrawMode === 'none' ? handleZoneVertexDelete : undefined}
               className={`h-[560px] w-full rounded-2xl border border-slate-200 shadow-sm ${
                 zoneDrawMode !== 'none' ? 'cursor-crosshair' : ''
               }`}
