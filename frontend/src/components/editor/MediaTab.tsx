@@ -82,7 +82,10 @@ export function MediaTab({ game, updateGame }: MediaTabProps) {
     try {
       const isImage = file.type.startsWith('image/');
       const isAudio = file.type.startsWith('audio/');
-      if (!isImage && !isAudio) {
+      const isSvg =
+        file.type.toLowerCase() === 'image/svg+xml' ||
+        file.name.toLowerCase().endsWith('.svg');
+      if ((!isImage && !isAudio) || isSvg) {
         setNotice(t('media.invalidType'));
         return;
       }
@@ -159,7 +162,7 @@ export function MediaTab({ game, updateGame }: MediaTabProps) {
           <input
             ref={fileRef}
             type="file"
-            accept="image/*,audio/*"
+            accept="image/jpeg,image/png,image/webp,image/gif,audio/*"
             onChange={handleFileChange}
             className="hidden"
           />

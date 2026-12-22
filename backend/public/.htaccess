@@ -5,6 +5,9 @@
 
     RewriteEngine On
 
+    # Script-Ausführung im Upload-Verzeichnis (/storage/) blockieren
+    RewriteRule ^storage/.*\.(php|phtml|phar|php[0-9])$ - [F,L,NC]
+
     # Authorization-Header für Bearer-Tokens (Laravel Sanctum) an PHP weitergeben
     RewriteCond %{HTTP:Authorization} .
     RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
@@ -16,4 +19,18 @@
 
     # Alles andere (API, Healthcheck & React-SPA-Routen) an Laravel index.php
     RewriteRule ^ index.php [L]
+</IfModule>
+
+<IfModule mod_headers.c>
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set X-Frame-Options "SAMEORIGIN"
+    Header always set Referrer-Policy "strict-origin-when-cross-origin"
+    Header always set Permissions-Policy "geolocation=(self), camera=(self), microphone=(), payment=(), usb=()"
+    <If "%{HTTPS} == 'on'">
+        Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains"
+    </If>
+    # Hochgeladene Mediendateien in /storage/ isolieren (verhindert Script-Ausführung)
+    <If "%{REQUEST_URI} =~ m#^/storage/#">
+        Header always set Content-Security-Policy "sandbox"
+    </If>
 </IfModule>

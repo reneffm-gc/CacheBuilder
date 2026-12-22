@@ -30,13 +30,19 @@ class MediaController extends Controller
                 'required',
                 'file',
                 'max:10240',
-                'mimes:jpg,jpeg,png,webp,gif,svg,mp3,wav,ogg,m4a',
+                'mimes:jpg,jpeg,png,webp,gif,mp3,wav,ogg,m4a',
             ],
             'label' => ['nullable', 'string', 'max:200'],
         ]);
 
         $file = $request->file('file');
         $mimeType = (string) ($file->getMimeType() ?? 'application/octet-stream');
+        $extension = strtolower((string) $file->getClientOriginalExtension());
+        if (str_contains(strtolower($mimeType), 'svg') || $extension === 'svg') {
+            return response()->json([
+                'message' => 'SVG-Dateien sind aus Sicherheitsgründen nicht erlaubt. Bitte nutze JPG, PNG, WebP oder GIF.',
+            ], 422);
+        }
         $kind = str_starts_with($mimeType, 'audio/') ? 'audio' : 'image';
         $originalName = $file->getClientOriginalName();
         $label = $request->input('label') ?: pathinfo($originalName, PATHINFO_FILENAME);

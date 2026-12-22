@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Support\DynamicMailService;
 use App\Support\SeoHtmlRenderer;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Mail;
 use Tests\TestCase;
 
@@ -840,5 +841,50 @@ class CacheBuilderApiTest extends TestCase
 
         $this->app['auth']->forgetGuards();
         $this->getJson("/api/play/test-cache?beta={$betaToken}")->assertNotFound();
+    }
+
+    public function test_security_hardening_blocks_svg_oversized_game_and_brute_force_login(): void
+    {
+        $owner = User::create([
+            'name' => 'SecOwner',
+            'email' => 'sec-owner@cachebuilder.de',
+            'password' => 'secret1234',
+        ]);
+        $token = $owner->createToken('test')->plainTextToken;
+
+        $this->withHeader('Authorization', "Bearer {$token}")
+            ->postJson('/api/games', $this->sampleGamePayload('Sec-Cache', 'draft'))
+            ->assertCreated();
+
+        // 1. SVG-Upload wird blockiert (Stored-XSS-Schutz)
+        $svg = UploadedFile::fake()->createWithContent(
+            'xss.svg',
+            '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>'
+        );
+        $this->app['auth']->forgetGuards();
+        $this->withHeader('Authorization', "Bearer {$token}")
+            ->post('/api/games/game_test_001/media', ['file' => $svg], ['Accept' => 'application/json'])
+            ->assertUnprocessable();
+
+        // 2. Übergroßes Spiel-JSON (>2 MB) wird mit 413 abgelehnt
+        $hugePayload = $this->sampleGamePayload('Huge-Cache', 'draft');
+        $hugePayload['meta']['description'] = str_repeat('A', 2_200_000);
+        $this->app['auth']->forgetGuards();
+        $this->withHeader('Authorization', "Bearer {$token}")
+            ->postJson('/api/games', $hugePayload)
+            ->assertStatus(413);
+
+        // 3. Rate-Limiting auf Login (max. 10/min -> 11. Request = 429)
+        $this->app['auth']->forgetGuards();
+        for ($i = 0; $i < 10; $i++) {
+            $this->postJson('/api/auth/login', [
+                'email' => 'sec-owner@cachebuilder.de',
+                'password' => 'wrong-password',
+            ])->assertUnprocessable();
+        }
+        $this->postJson('/api/auth/login', [
+            'email' => 'sec-owner@cachebuilder.de',
+            'password' => 'wrong-password',
+        ])->assertStatus(429);
     }
 }

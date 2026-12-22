@@ -15,6 +15,13 @@ use Illuminate\Validation\Rule;
 
 class GameController extends Controller
 {
+    private const MAX_GAME_PAYLOAD_BYTES = 2_097_152; // 2 MB
+
+    private function isPayloadTooLarge(Request $request): bool
+    {
+        return strlen((string) $request->getContent()) > self::MAX_GAME_PAYLOAD_BYTES;
+    }
+
     public function index(Request $request): JsonResponse
     {
         $games = Game::where('owner_id', $request->user()->id)
@@ -98,6 +105,12 @@ class GameController extends Controller
 
     public function store(Request $request): JsonResponse
     {
+        if ($this->isPayloadTooLarge($request)) {
+            return response()->json([
+                'message' => 'Das Spiel-JSON ist zu groß (max. 2 MB). Bitte lade Bilder und Audio-Dateien über den Medien-Tab hoch.',
+            ], 413);
+        }
+
         $validated = $this->validateGamePayload($request);
         $payload = $request->all();
 
@@ -134,6 +147,12 @@ class GameController extends Controller
 
         if ($game->owner_id !== $request->user()->id) {
             return response()->json(['message' => 'Kein Zugriff auf dieses Spiel.'], 403);
+        }
+
+        if ($this->isPayloadTooLarge($request)) {
+            return response()->json([
+                'message' => 'Das Spiel-JSON ist zu groß (max. 2 MB). Bitte lade Bilder und Audio-Dateien über den Medien-Tab hoch.',
+            ], 413);
         }
 
         $validated = $this->validateGamePayload($request);

@@ -12,17 +12,17 @@ use Illuminate\Support\Facades\Route;
 
 // Öffentliche Auth-Endpunkte (Selbstregistrierung & Login für Cache-Owner)
 Route::get('/captcha/challenge', [AuthController::class, 'captchaChallenge'])->middleware('throttle:30,1');
-Route::post('/auth/register', [AuthController::class, 'register']);
-Route::post('/auth/login', [AuthController::class, 'login']);
-Route::post('/auth/verify-email', [AuthController::class, 'verifyEmail']);
+Route::post('/auth/register', [AuthController::class, 'register'])->middleware('throttle:10,1');
+Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
+Route::post('/auth/verify-email', [AuthController::class, 'verifyEmail'])->middleware('throttle:15,1');
 Route::post('/auth/resend-verification', [AuthController::class, 'resendVerification'])->middleware('throttle:5,5');
 Route::post('/auth/forgot-password', [AuthController::class, 'forgotPassword'])->middleware('throttle:5,5');
-Route::post('/auth/reset-password', [AuthController::class, 'resetPassword']);
+Route::post('/auth/reset-password', [AuthController::class, 'resetPassword'])->middleware('throttle:10,1');
 Route::get('/settings/public', [SettingsController::class, 'publicSettings']);
 
 // Öffentlicher Player-Endpunkt (Spieler brauchen kein Konto)
 Route::get('/play/{slugOrId}', [PlayController::class, 'show']);
-Route::post('/play/{slugOrId}/events', [PlayController::class, 'recordEvent']);
+Route::post('/play/{slugOrId}/events', [PlayController::class, 'recordEvent'])->middleware('throttle:30,1');
 
 // Cookie-freie anonyme Reichweitenmessung
 Route::post('/analytics/visit', [AnalyticsController::class, 'recordVisit'])->middleware('throttle:120,1');
