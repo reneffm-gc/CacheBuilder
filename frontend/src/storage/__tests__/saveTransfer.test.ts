@@ -103,4 +103,24 @@ describe('saveTransfer (.cbb & QR token)', () => {
     expect(extractSaveTokenFromHash('#other=1')).toBeNull();
     expect(extractSaveTokenFromHash('')).toBeNull();
   });
+
+  it('compresses and decompresses large save states without stream deadlock', async () => {
+    const game = createDemoGame();
+    const initial = startGame(game);
+    const largeNotes = Array.from({ length: 200 }, (_, i) => ({
+      id: `note_${i}`,
+      title: `Station ${i} Hinweis`,
+      text: `Dies ist ein ausführlicher Notiztext Nummer ${i} mit Koordinaten und Rätsel-Code ABC-${i}.`,
+      createdAt: '2026-12-22T01:45:00Z',
+    }));
+
+    const token = await encodeSaveState({ ...initial, notes: largeNotes });
+    expect(token).toMatch(/^CBS[01]-.+-[a-z0-9]{4}$/);
+
+    const decoded = await decodeSaveState(token, game.id);
+    expect(decoded.ok).toBe(true);
+    if (!decoded.ok) return;
+    expect(decoded.state.notes).toHaveLength(200);
+    expect(decoded.state.notes[199].title).toBe('Station 199 Hinweis');
+  });
 });

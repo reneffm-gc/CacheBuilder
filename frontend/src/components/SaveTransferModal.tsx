@@ -87,16 +87,22 @@ export function SaveTransferModal({
       : t('player.transfer.errorCorrupt');
 
   const handleDownloadCbb = async () => {
-    const content = await createBackupFileContent(game, state);
-    const filename = buildBackupFilename(game.meta.title);
-    const blob = new Blob([content], { type: 'application/octet-stream' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
-    a.click();
-    URL.revokeObjectURL(url);
-    setExportFeedback(t('player.transfer.downloadedToast', { file: filename }));
+    try {
+      const content = await createBackupFileContent(game, state);
+      const filename = buildBackupFilename(game.meta.title);
+      const blob = new Blob([content], { type: 'application/octet-stream' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setExportFeedback(t('player.transfer.downloadedToast', { file: filename }));
+    } catch {
+      setExportFeedback(t('player.transfer.errorCorrupt'));
+    }
   };
 
   const handleFileChange = async (e: ChangeEvent<HTMLInputElement>) => {
