@@ -617,6 +617,23 @@ export function EditorPage() {
                 {t('editor.overview.allowPlayerSimulationHint')}
               </span>
             </label>
+            <label className="flex items-center gap-2.5 rounded-xl bg-slate-50 px-3 py-2.5 text-sm cursor-pointer">
+              <input
+                type="checkbox"
+                checked={game.meta.allowSaveTransfer !== false}
+                onChange={(e) =>
+                  updateGame((g) => ({
+                    ...g,
+                    meta: { ...g.meta, allowSaveTransfer: e.target.checked },
+                  }))
+                }
+                className="h-4 w-4 accent-emerald-600"
+              />
+              <span>
+                <strong>{t('editor.overview.allowSaveTransfer')}</strong>{' '}
+                {t('editor.overview.allowSaveTransferHint')}
+              </span>
+            </label>
           </section>
 
           <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">

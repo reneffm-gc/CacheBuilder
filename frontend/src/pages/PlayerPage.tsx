@@ -21,6 +21,7 @@ import {
   Plus,
   QrCode,
   RotateCcw,
+  Save,
   Trash2,
   Trophy,
   User,
@@ -32,6 +33,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../auth/AuthContext';
 import { LanguageSwitcher } from '../components/LanguageSwitcher';
+import { SaveTransferModal } from '../components/SaveTransferModal';
 import { ThemeToggle } from '../components/ThemeToggle';
 import { MapCanvas } from '../components/MapCanvas';
 import { MinigameView } from '../components/MinigameView';
@@ -86,6 +88,7 @@ import {
   type OfflineGameRecord,
 } from '../storage/offlineManager';
 import { clearRuntimeState, loadRuntimeState, saveRuntimeState } from '../storage/saveState';
+import { decodeSaveState, extractSaveTokenFromHash } from '../storage/saveTransfer';
 
 type PlayerTab = 'map' | 'here' | 'inventory' | 'tasks' | 'qr';
 
@@ -133,6 +136,10 @@ export function PlayerPage() {
   const [offlineBusy, setOfflineBusy] = useState(false);
   const [offlineProgress, setOfflineProgress] = useState<OfflineDownloadProgress | null>(null);
   const [offlineFeedback, setOfflineFeedback] = useState<string | null>(null);
+  const [showSaveTransfer, setShowSaveTransfer] = useState(false);
+  const [pendingHashRestore, setPendingHashRestore] = useState<RuntimeState | null>(null);
+  const [hashRestoreError, setHashRestoreError] = useState<string | null>(null);
+  const [transferToast, setTransferToast] = useState<string | null>(null);
 
   useEffect(() => {
     const onOnline = () => setIsOnline(true);
@@ -187,6 +194,25 @@ export function PlayerPage() {
           type: 'start',
         });
       }
+
+      const hashToken = extractSaveTokenFromHash(window.location.hash);
+      if (hashToken) {
+        window.history.replaceState(null, '', window.location.pathname + window.location.search);
+        if (normalized.meta.allowSaveTransfer !== false) {
+          void decodeSaveState(hashToken, normalized.id).then((res) => {
+            if (res.ok) {
+              setPendingHashRestore(res.state);
+            } else {
+              setHashRestoreError(
+                res.error === 'wrong_game'
+                  ? t('player.transfer.errorWrongGame')
+                  : t('player.transfer.errorCorrupt')
+              );
+            }
+          });
+        }
+      }
+
       setLoading(false);
     });
   }, [id]);
@@ -298,6 +324,7 @@ export function PlayerPage() {
       user && (user.isAdmin || (rawGame?.ownerId !== undefined && rawGame.ownerId === user.id))
     );
   const canSimulate = isOwnerOrAdmin || Boolean(rawGame?.meta.allowPlayerSimulation);
+  const canSaveTransfer = rawGame?.meta.allowSaveTransfer !== false;
   const effectiveSimMode = canSimulate && simulateMode;
 
   useEffect(() => {
@@ -589,6 +616,17 @@ export function PlayerPage() {
                 <span className="absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-slate-900" />
               )}
             </button>
+            {canSaveTransfer && (
+              <button
+                type="button"
+                onClick={() => setShowSaveTransfer(true)}
+                title={t('player.transfer.buttonTooltip')}
+                aria-label={t('player.transfer.buttonTooltip')}
+                className="rounded-lg border border-slate-300 bg-white p-1.5 text-slate-600 hover:bg-slate-100"
+              >
+                <Save className="h-4 w-4" />
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setShowNotebook(true)}
@@ -642,6 +680,67 @@ export function PlayerPage() {
       </header>
 
       <main className="mx-auto w-full max-w-2xl flex-1 p-3 space-y-3">
+        {transferToast && (
+          <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-900">
+            {transferToast}
+          </div>
+        )}
+
+        {hashRestoreError && (
+          <div className="flex items-center justify-between gap-2 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-800">
+            <span>{hashRestoreError}</span>
+            <button
+              type="button"
+              onClick={() => setHashRestoreError(null)}
+              className="rounded p-0.5 text-red-600 hover:bg-red-100"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
+
+        {pendingHashRestore && (
+          <section className="rounded-2xl border border-emerald-300 bg-emerald-50 p-4 space-y-2.5">
+            <div className="text-sm font-bold text-emerald-900">
+              {t('player.transfer.hashPromptTitle')}
+            </div>
+            <p className="text-xs text-emerald-800">
+              {t('player.transfer.hashPromptText', {
+                zones: pendingHashRestore.visitedZoneIds.length,
+                tasks: Object.values(pendingHashRestore.taskStates).filter((s) => s === 'completed').length,
+                notes: pendingHashRestore.notes.length,
+              })}
+            </p>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  if (rawGame) {
+                    setState(pendingHashRestore);
+                    saveRuntimeState(rawGame.id, pendingHashRestore);
+                    if (pendingHashRestore.status === 'finished') {
+                      reportedCompleteRef.current = pendingHashRestore.gameId;
+                    }
+                    setPendingHashRestore(null);
+                    setTransferToast(t('player.transfer.restoredToast'));
+                    window.setTimeout(() => setTransferToast(null), 3500);
+                  }
+                }}
+                className="rounded-xl bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
+              >
+                {t('player.transfer.applyBtn')}
+              </button>
+              <button
+                type="button"
+                onClick={() => setPendingHashRestore(null)}
+                className="rounded-xl border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                {t('player.transfer.discardBtn')}
+              </button>
+            </div>
+          </section>
+        )}
+
         {!isOnline && (
           <div
             className={`flex items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-medium ${
@@ -1579,6 +1678,23 @@ export function PlayerPage() {
             </form>
           </div>
         </div>
+      )}
+
+      {showSaveTransfer && rawGame && canSaveTransfer && (
+        <SaveTransferModal
+          game={rawGame}
+          state={state}
+          onRestoreState={(restored) => {
+            setState(restored);
+            saveRuntimeState(rawGame.id, restored);
+            if (restored.status === 'finished') {
+              reportedCompleteRef.current = restored.gameId;
+            }
+            setTransferToast(t('player.transfer.restoredToast'));
+            window.setTimeout(() => setTransferToast(null), 3500);
+          }}
+          onClose={() => setShowSaveTransfer(false)}
+        />
       )}
 
       <nav className="fixed bottom-0 inset-x-0 z-40 border-t border-slate-200 bg-white/95 backdrop-blur">

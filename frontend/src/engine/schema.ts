@@ -340,6 +340,7 @@ export interface GameMeta {
   playAnywhere: boolean;
   completionCodeEnabled?: boolean;
   allowPlayerSimulation?: boolean;
+  allowSaveTransfer?: boolean;
   defaultFinalCoordinates?: string;
   defaultFinishMessage?: string;
   createdAt: string;
@@ -450,6 +451,7 @@ export function createEmptyGame(title = 'Neues Geocaching-Spiel'): GameDefinitio
       playAnywhere: false,
       completionCodeEnabled: true,
       allowPlayerSimulation: false,
+      allowSaveTransfer: true,
       defaultFinalCoordinates: '',
       defaultFinishMessage: 'Herzlichen Glückwunsch! Du hast das Spiel abgeschlossen.',
       createdAt: now,
