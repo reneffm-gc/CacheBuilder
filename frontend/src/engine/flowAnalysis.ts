@@ -1,3 +1,4 @@
+import { validateLuaSyntax } from './luaEngine';
 import type { GameDefinition } from './schema';
 
 export type FlowNodeKind =
@@ -24,6 +25,7 @@ export type FlowTargetTab =
   | 'qrcodes'
   | 'timers'
   | 'variables'
+  | 'lua'
   | 'rules';
 
 export interface FlowNode {
@@ -169,6 +171,17 @@ export function analyzeGameFlow(game: GameDefinition): {
   const referencedDialogs = new Set<string>();
   const referencedMinigames = new Set<string>();
   const referencedQrs = new Set<string>();
+
+  if (game.luaScript?.trim()) {
+    const check = validateLuaSyntax(game.luaScript, 'chunk');
+    if (!check.ok) {
+      bumpIssue('sys:start', {
+        severity: 'error',
+        messageKey: 'flow.issue.luaSyntaxError',
+        vars: { target: 'Lua', error: check.error },
+      });
+    }
+  }
 
   for (const rule of game.rules ?? []) {
     const rNodeId = `rule:${rule.id}`;
@@ -342,6 +355,16 @@ export function analyzeGameFlow(game: GameDefinition): {
           }
         }
       }
+      if (cond.type === 'luaCondition') {
+        const check = validateLuaSyntax(cond.code, 'expression');
+        if (!check.ok) {
+          bumpIssue(rNodeId, {
+            severity: 'error',
+            messageKey: 'flow.issue.luaSyntaxError',
+            vars: { target: rule.name, error: check.error },
+          });
+        }
+      }
     }
 
     for (const act of rule.actions) {
@@ -455,6 +478,21 @@ export function analyzeGameFlow(game: GameDefinition): {
           if (rule.enabled) hasFinishRule = true;
           edges.push({ from: rNodeId, to: 'sys:finish', kind: 'action' });
           break;
+        case 'runLua': {
+          const check = validateLuaSyntax(act.code, 'chunk');
+          if (!check.ok) {
+            bumpIssue(rNodeId, {
+              severity: 'error',
+              messageKey: 'flow.issue.luaSyntaxError',
+              vars: { target: act.label?.trim() || rule.name, error: check.error },
+            });
+          }
+          if (rule.enabled && /\bcb\.finishGame\s*\(/.test(act.code)) {
+            hasFinishRule = true;
+            edges.push({ from: rNodeId, to: 'sys:finish', kind: 'action' });
+          }
+          break;
+        }
       }
     }
   }

@@ -4,8 +4,10 @@ import {
   bearingToCompassLabel,
   distanceToZoneMeters,
   formatDistance,
+  formatGcCoordinates,
   haversineDistanceMeters,
   isPointInZone,
+  projectPoint,
   relocateGameForPlayAnywhere,
   shiftPointRelative,
 } from '../geo';
@@ -116,5 +118,19 @@ describe('geo helpers', () => {
     if (relocated.zones[1].shape.type === 'polygon') {
       expect(relocated.zones[1].shape.points[0].lat).toBeLessThan(49);
     }
+  });
+
+  it('projects coordinates and formats Geocaching coordinates', () => {
+    const origin = { lat: 51.3127, lng: 9.4797 };
+    const projectedNorth = projectPoint(origin, 100, 0);
+    const dist = haversineDistanceMeters(origin, projectedNorth);
+    expect(Math.abs(dist - 100)).toBeLessThan(1);
+    expect(bearingDegrees(origin, projectedNorth)).toBeCloseTo(0, 0);
+
+    const formatted = formatGcCoordinates(origin);
+    expect(formatted).toBe('N 51° 18.762 E 009° 28.782');
+    expect(formatGcCoordinates({ lat: -33.8688, lng: -70.6693 })).toMatch(
+      /^S 33° \d{2}\.\d{3} W 070° \d{2}\.\d{3}$/
+    );
   });
 });

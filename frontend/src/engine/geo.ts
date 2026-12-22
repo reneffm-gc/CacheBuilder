@@ -117,6 +117,50 @@ export function formatCoords(pos: LatLng): string {
   return `${pos.lat.toFixed(5)}, ${pos.lng.toFixed(5)}`;
 }
 
+export function formatGcCoordinates(pos: LatLng): string {
+  const latHemi = pos.lat >= 0 ? 'N' : 'S';
+  const lngHemi = pos.lng >= 0 ? 'E' : 'W';
+  const absLat = Math.abs(pos.lat);
+  const absLng = Math.abs(pos.lng);
+  const latDeg = Math.floor(absLat);
+  const lngDeg = Math.floor(absLng);
+  const latMin = (absLat - latDeg) * 60;
+  const lngMin = (absLng - lngDeg) * 60;
+  return `${latHemi} ${String(latDeg).padStart(2, '0')}° ${latMin.toFixed(3).padStart(6, '0')} ${lngHemi} ${String(lngDeg).padStart(3, '0')}° ${lngMin.toFixed(3).padStart(6, '0')}`;
+}
+
+export function projectPoint(
+  origin: LatLng,
+  distanceMeters: number,
+  bearingDeg: number
+): LatLng {
+  const angularDist = distanceMeters / EARTH_RADIUS_METERS;
+  const bearingRad = toRadians(bearingDeg);
+  const lat1 = toRadians(origin.lat);
+  const lng1 = toRadians(origin.lng);
+
+  const sinLat1 = Math.sin(lat1);
+  const cosLat1 = Math.cos(lat1);
+  const sinAd = Math.sin(angularDist);
+  const cosAd = Math.cos(angularDist);
+
+  const lat2 = Math.asin(
+    Math.min(1, Math.max(-1, sinLat1 * cosAd + cosLat1 * sinAd * Math.cos(bearingRad)))
+  );
+  const lng2 =
+    lng1 +
+    Math.atan2(
+      Math.sin(bearingRad) * sinAd * cosLat1,
+      cosAd - sinLat1 * Math.sin(lat2)
+    );
+
+  const normLng = ((((toDegrees(lng2) + 540) % 360) + 360) % 360) - 180;
+  return {
+    lat: Number(toDegrees(lat2).toFixed(6)),
+    lng: Number(normLng.toFixed(6)),
+  };
+}
+
 export function shiftPointRelative(point: LatLng, origin: LatLng, anchor: LatLng): LatLng {
   const dLat = point.lat - origin.lat;
   const origCos = Math.cos(toRadians(origin.lat));

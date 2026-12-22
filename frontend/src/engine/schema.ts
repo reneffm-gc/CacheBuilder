@@ -310,7 +310,8 @@ export type ConditionDef =
       daysOfWeek?: number[];
       negated?: boolean;
     }
-  | { type: 'allZonesVisited'; zoneIds: string[]; negated?: boolean };
+  | { type: 'allZonesVisited'; zoneIds: string[]; negated?: boolean }
+  | { type: 'luaCondition'; code: string };
 
 // Aktionen
 export type ActionDef =
@@ -339,7 +340,8 @@ export type ActionDef =
   | { type: 'moveCharacter'; characterId: string; zoneId?: string; visible?: boolean }
   | { type: 'controlTimer'; timerId: string; command: 'start' | 'stop' | 'reset' }
   | { type: 'playAudio'; mediaId: string }
-  | { type: 'finishGame'; title: string; message: string; finalCoordinates?: string };
+  | { type: 'finishGame'; title: string; message: string; finalCoordinates?: string }
+  | { type: 'runLua'; code: string; label?: string };
 
 export interface GameRule {
   id: string;
@@ -392,6 +394,7 @@ export interface GameDefinition {
   variables: VariableDef[];
   media: MediaAsset[];
   rules: GameRule[];
+  luaScript?: string;
   translations?: Partial<Record<'de' | 'en', GameContentTranslation>>;
   stats?: { startsCount: number; completionsCount: number };
   extensions?: Record<string, unknown>;
@@ -452,6 +455,7 @@ export function normalizeGameDefinition(game: GameDefinition): GameDefinition {
     variables: game.variables ?? [],
     media: game.media ?? [],
     rules: game.rules ?? [],
+    luaScript: game.luaScript ?? undefined,
     translations: game.translations ?? undefined,
     stats: game.stats ?? undefined,
   };

@@ -1,4 +1,5 @@
 import { Plus, Trash2 } from 'lucide-react';
+import { validateLuaSyntax } from '../../engine/luaEngine';
 import {
   generateId,
   type ActionDef,
@@ -634,6 +635,12 @@ export function RulesTab({ game, updateGame }: RulesTabProps) {
                                 zoneIds: game.zones[0] ? [game.zones[0].id] : [],
                               };
                               break;
+                            case 'luaCondition':
+                              nextCond = {
+                                type: 'luaCondition',
+                                code: '',
+                              };
+                              break;
                             default:
                               nextCond = {
                                 type: 'taskStatus',
@@ -657,6 +664,7 @@ export function RulesTab({ game, updateGame }: RulesTabProps) {
                         <option value="minigameSolved">{t('rules.condMinigameSolved')}</option>
                         <option value="timeWindow">{t('rules.condTimeWindow')}</option>
                         <option value="allZonesVisited">{t('rules.condAllZonesVisited')}</option>
+                        <option value="luaCondition">{t('rules.condLua')}</option>
                       </select>
 
                       {cond.type === 'variableCompare' && (
@@ -1130,6 +1138,40 @@ export function RulesTab({ game, updateGame }: RulesTabProps) {
                         </div>
                       )}
 
+                      {cond.type === 'luaCondition' && (() => {
+                        const check = validateLuaSyntax(cond.code, 'expression');
+                        return (
+                          <div className="flex-1 min-w-[220px] space-y-1">
+                            <input
+                              type="text"
+                              spellCheck={false}
+                              value={cond.code}
+                              placeholder={t('rules.condLuaPlaceholder')}
+                              onChange={(e) =>
+                                patchRule(rule.id, (r) => ({
+                                  ...r,
+                                  conditions: r.conditions.map((c, i) =>
+                                    i === idx && c.type === 'luaCondition'
+                                      ? { ...c, code: e.target.value }
+                                      : c
+                                  ),
+                                }))
+                              }
+                              className="w-full rounded-lg border border-amber-200 bg-slate-950 px-2.5 py-1.5 font-mono text-xs text-emerald-100 placeholder:text-slate-500"
+                            />
+                            {cond.code.trim() && (
+                              <div
+                                className={`text-[10px] font-medium ${
+                                  check.ok ? 'text-emerald-700' : 'text-red-600'
+                                }`}
+                              >
+                                {check.ok ? t('lua.syntaxOk') : check.error}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })()}
+
                       <button
                         type="button"
                         onClick={() =>
@@ -1264,6 +1306,13 @@ export function RulesTab({ game, updateGame }: RulesTabProps) {
                                 value: game.variables[0]?.initialValue ?? true,
                               };
                               break;
+                            case 'runLua':
+                              nextAction = {
+                                type: 'runLua',
+                                label: '',
+                                code: '',
+                              };
+                              break;
                             default:
                               nextAction = {
                                 type: 'finishGame',
@@ -1294,6 +1343,7 @@ export function RulesTab({ game, updateGame }: RulesTabProps) {
                         <option value="setVariable">{t('rules.actSetVar')}</option>
                         <option value="controlTimer">{t('rules.actControlTimer')}</option>
                         <option value="playAudio">{t('rules.actPlayAudio')}</option>
+                        <option value="runLua">{t('rules.actRunLua')}</option>
                         <option value="finishGame">{t('rules.actFinishGame')}</option>
                       </select>
 
@@ -2046,6 +2096,73 @@ export function RulesTab({ game, updateGame }: RulesTabProps) {
                             )}
                           </>
                         )}
+
+                        {action.type === 'runLua' && (() => {
+                          const check = validateLuaSyntax(action.code, 'chunk');
+                          return (
+                            <div className="w-full space-y-1.5">
+                              <input
+                                type="text"
+                                placeholder={t('rules.actRunLuaLabelPlaceholder')}
+                                value={action.label || ''}
+                                onChange={(e) =>
+                                  patchRule(rule.id, (r) => ({
+                                    ...r,
+                                    actions: r.actions.map((a, i) =>
+                                      i === idx && a.type === 'runLua'
+                                        ? { ...a, label: e.target.value }
+                                        : a
+                                    ),
+                                  }))
+                                }
+                                className="w-full sm:w-64 rounded-lg border border-slate-300 px-2 py-1 text-xs"
+                              />
+                              <textarea
+                                rows={4}
+                                spellCheck={false}
+                                placeholder={t('rules.actRunLuaPlaceholder')}
+                                value={action.code}
+                                onKeyDown={(e) => {
+                                  if (e.key !== 'Tab') return;
+                                  e.preventDefault();
+                                  const el = e.currentTarget;
+                                  const start = el.selectionStart;
+                                  const end = el.selectionEnd;
+                                  const next = `${action.code.slice(0, start)}  ${action.code.slice(end)}`;
+                                  patchRule(rule.id, (r) => ({
+                                    ...r,
+                                    actions: r.actions.map((a, i) =>
+                                      i === idx && a.type === 'runLua' ? { ...a, code: next } : a
+                                    ),
+                                  }));
+                                  requestAnimationFrame(() => {
+                                    el.selectionStart = el.selectionEnd = start + 2;
+                                  });
+                                }}
+                                onChange={(e) =>
+                                  patchRule(rule.id, (r) => ({
+                                    ...r,
+                                    actions: r.actions.map((a, i) =>
+                                      i === idx && a.type === 'runLua'
+                                        ? { ...a, code: e.target.value }
+                                        : a
+                                    ),
+                                  }))
+                                }
+                                className="w-full rounded-lg border border-slate-300 bg-slate-950 p-2.5 font-mono text-xs text-emerald-100 placeholder:text-slate-500"
+                              />
+                              {action.code.trim() && (
+                                <div
+                                  className={`text-[10px] font-medium ${
+                                    check.ok ? 'text-emerald-700' : 'text-red-600'
+                                  }`}
+                                >
+                                  {check.ok ? t('lua.syntaxOk') : check.error}
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })()}
 
                         {action.type === 'finishGame' && (
                           <>

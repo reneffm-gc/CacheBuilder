@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   CheckSquare,
   Clock,
+  Code2,
   Download,
   FileText,
   Gamepad2,
@@ -39,6 +40,7 @@ import { CharactersTab } from '../components/editor/CharactersTab';
 import { FlowchartTab } from '../components/editor/FlowchartTab';
 import { InputsTab } from '../components/editor/InputsTab';
 import { ItemsTab } from '../components/editor/ItemsTab';
+import { LuaTab } from '../components/editor/LuaTab';
 import { MediaTab } from '../components/editor/MediaTab';
 import { MinigamesTab } from '../components/editor/MinigamesTab';
 import { RulesTab } from '../components/editor/RulesTab';
@@ -77,6 +79,7 @@ type EditorTab =
   | 'timers'
   | 'variables'
   | 'media'
+  | 'lua'
   | 'rules'
   | 'flowchart'
   | 'translations'
@@ -271,6 +274,16 @@ export function EditorPage() {
     );
   }
 
+  const luaCount =
+    (game.luaScript?.trim() ? 1 : 0) +
+    game.rules.reduce(
+      (acc, r) =>
+        acc +
+        r.conditions.filter((c) => c.type === 'luaCondition').length +
+        r.actions.filter((a) => a.type === 'runLua').length,
+      0
+    );
+
   const tabs: Array<{ id: EditorTab; label: string; icon: typeof MapPin; count?: number }> = [
     { id: 'overview', label: t('editor.tab.overview'), icon: Settings2 },
     { id: 'zones', label: t('editor.tab.zones'), icon: MapPin, count: game.zones.length },
@@ -298,6 +311,12 @@ export function EditorPage() {
       count: game.variables.length,
     },
     { id: 'media', label: t('editor.tab.media'), icon: ImageIcon, count: game.media.length },
+    {
+      id: 'lua',
+      label: t('editor.tab.lua'),
+      icon: Code2,
+      count: luaCount > 0 ? luaCount : undefined,
+    },
     { id: 'rules', label: t('editor.tab.rules'), icon: Workflow, count: game.rules.length },
     { id: 'flowchart', label: t('editor.tab.flowchart'), icon: GitBranch },
     { id: 'translations', label: t('editor.tab.translations'), icon: Languages },
@@ -1079,6 +1098,7 @@ export function EditorPage() {
       {tab === 'minigames' && <MinigamesTab game={game} updateGame={updateGame} />}
       {tab === 'timers' && <TimersTab game={game} updateGame={updateGame} />}
       {tab === 'media' && <MediaTab game={game} updateGame={updateGame} />}
+      {tab === 'lua' && <LuaTab game={game} updateGame={updateGame} />}
       {tab === 'rules' && <RulesTab game={game} updateGame={updateGame} />}
       {tab === 'flowchart' && (
         <FlowchartTab game={game} onJumpToTab={(target) => setTab(target)} />

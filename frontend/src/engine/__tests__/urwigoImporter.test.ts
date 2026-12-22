@@ -312,6 +312,7 @@ describe('urwigoImporter', () => {
     expect(res.report.dialogsCount).toBe(1);
     expect(res.report.mediaReferencedCount).toBe(1);
     expect(res.report.warnings.some((w) => w.includes('Lua-Code'))).toBe(true);
+    expect(res.game.luaScript).toContain('function custom() end');
 
     const hiddenZone = res.game.zones.find((z) => z.name === 'Geheimes Final')!;
     expect(hiddenZone.showOnMap).toBe(false);

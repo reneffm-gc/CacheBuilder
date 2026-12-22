@@ -263,6 +263,40 @@ export function buildReviewerPlainText(
     });
   }
 
+  // Lua-Skripte (falls vorhanden)
+  const luaRuleEntries: string[] = [];
+  for (const r of game.rules) {
+    for (const c of r.conditions) {
+      if (c.type === 'luaCondition' && c.code.trim()) {
+        luaRuleEntries.push(
+          `[${r.name} / ${isEn ? 'condition' : 'Bedingung'}]\n${c.code.trim()}`
+        );
+      }
+    }
+    for (const a of r.actions) {
+      if (a.type === 'runLua' && a.code.trim()) {
+        luaRuleEntries.push(
+          `[${r.name}${a.label ? ` – ${a.label}` : ''} / ${isEn ? 'action' : 'Aktion'}]\n${a.code.trim()}`
+        );
+      }
+    }
+  }
+  const hasGlobalLua = Boolean(game.luaScript?.trim());
+  if (hasGlobalLua || luaRuleEntries.length > 0) {
+    lines.push('');
+    lines.push(isEn ? 'LUA SCRIPTS' : 'LUA-SKRIPTE');
+    lines.push(sep);
+    if (hasGlobalLua && game.luaScript) {
+      lines.push(isEn ? '[Global Lua script]' : '[Globales Lua-Skript]');
+      lines.push(game.luaScript.trim());
+      if (luaRuleEntries.length > 0) lines.push('');
+    }
+    for (const entry of luaRuleEntries) {
+      lines.push(entry);
+      lines.push('');
+    }
+  }
+
   return lines.join('\n');
 }
 

@@ -1,5 +1,10 @@
 import { isPointInZone } from './geo';
 import {
+  evaluateLuaCondition,
+  executeLuaScript,
+  type LuaExecutionResult,
+} from './luaEngine';
+import {
   generateCompletionCode,
   generateId,
   type ActionDef,
@@ -188,7 +193,11 @@ export function isTimeWindowActive(
   return cond.negated ? !matches : matches;
 }
 
-export function evaluateCondition(state: RuntimeState, condition: ConditionDef): boolean {
+export function evaluateCondition(
+  state: RuntimeState,
+  condition: ConditionDef,
+  game?: GameDefinition
+): boolean {
   switch (condition.type) {
     case 'variableCompare':
       return compareValues(
@@ -224,17 +233,25 @@ export function evaluateCondition(state: RuntimeState, condition: ConditionDef):
         condition.zoneIds.every((zid) => state.visitedZoneIds.includes(zid));
       return condition.negated ? !allVisited : allVisited;
     }
+    case 'luaCondition': {
+      if (!game || !condition.code.trim()) return false;
+      return evaluateLuaCondition(game, state, condition.code).result;
+    }
   }
 }
 
-export function evaluateConditions(state: RuntimeState, rule: GameRule): boolean {
+export function evaluateConditions(
+  state: RuntimeState,
+  rule: GameRule,
+  game?: GameDefinition
+): boolean {
   if (rule.conditions.length === 0) {
     return true;
   }
   if (rule.conditionMode === 'any') {
-    return rule.conditions.some((cond) => evaluateCondition(state, cond));
+    return rule.conditions.some((cond) => evaluateCondition(state, cond, game));
   }
-  return rule.conditions.every((cond) => evaluateCondition(state, cond));
+  return rule.conditions.every((cond) => evaluateCondition(state, cond, game));
 }
 
 function triggersMatch(
@@ -600,7 +617,48 @@ function executeAction(
         `Spiel abgeschlossen: ${action.title}`
       );
     }
+    case 'runLua': {
+      const res = executeLuaScript(
+        game,
+        state,
+        action.code,
+        (s, a) => (a.type === 'runLua' ? s : executeAction(game, s, a)),
+        { label: action.label }
+      );
+      let next = res.state;
+      for (const line of res.logs) {
+        next = appendLog(next, `Lua: ${line}`);
+      }
+      if (!res.ok && res.error) {
+        const labelPart = action.label ? ` (${action.label})` : '';
+        next = appendLog(next, `Lua-Fehler${labelPart}: ${res.error}`);
+      }
+      return next;
+    }
   }
+}
+
+export function testRunLua(
+  game: GameDefinition,
+  state: RuntimeState,
+  code: string,
+  globalScript?: string
+): LuaExecutionResult {
+  const res = executeLuaScript(
+    game,
+    state,
+    code,
+    (s, a) => (a.type === 'runLua' ? s : executeAction(game, s, a)),
+    { globalScript }
+  );
+  let next = res.state;
+  for (const line of res.logs) {
+    next = appendLog(next, `Lua: ${line}`);
+  }
+  if (!res.ok && res.error) {
+    next = appendLog(next, `Lua-Fehler: ${res.error}`);
+  }
+  return { ...res, state: next };
 }
 
 function describeItemLocation(game: GameDefinition, loc: ItemLocation): string {
@@ -628,7 +686,7 @@ function fireTrigger(
     if (!rule.enabled) continue;
     if (rule.once && state.firedOnceRuleIds.includes(rule.id)) continue;
     if (!triggersMatch(game, rule.trigger, trigger)) continue;
-    if (!evaluateConditions(state, rule)) continue;
+    if (!evaluateConditions(state, rule, game)) continue;
 
     rulesTriggered += 1;
     if (rule.once) {

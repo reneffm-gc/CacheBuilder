@@ -615,12 +615,19 @@ export function convertUrwigoXml(
     if (c) startLocation = c;
   }
 
-  // Warn about custom Lua code in cartridge
+  // Import custom Lua code into global luaScript with warning
   const userFunctions = readRawString(root, 'UserFunctions');
   const userDirectives = readRawString(root, 'UserDirectives');
-  if (userFunctions || userDirectives) {
+  const importedLuaParts: string[] = [];
+  if (userDirectives?.trim()) importedLuaParts.push(userDirectives.trim());
+  if (userFunctions?.trim()) importedLuaParts.push(userFunctions.trim());
+  const luaScript =
+    importedLuaParts.length > 0
+      ? `-- Importiert aus Urwigo (ggf. Wherigo.* auf cb.* anpassen)\n${importedLuaParts.join('\n\n')}`
+      : undefined;
+  if (luaScript) {
     warn(
-      'Die Datei enthält eigenen Lua-Code (UserFunctions / UserDirectives). Dieser kann nicht automatisch übersetzt werden und muss im Editor manuell nachgebaut werden (z. B. mit Regeln oder Minispielen).'
+      'Die Datei enthält eigenen Lua-Code (UserFunctions / UserDirectives). Er wurde in den Lua-Tab übernommen — bitte prüfe ggf. Wherigo.*-Aufrufe und passe sie an die cb.*-API an.'
     );
   }
 
@@ -1427,11 +1434,23 @@ export function convertUrwigoXml(
           break;
         }
 
-        case 'LuaCodeAction':
-          warn(
-            'Eigener Lua-Code in Aktionen (LuaCodeAction) wurde übersprungen — bitte die betreffenden Stellen im Editor manuell ergänzen.'
-          );
+        case 'LuaCodeAction': {
+          const luaCode =
+            readRawString(act, 'Code') ||
+            readRawString(act, 'LuaCode') ||
+            cleanText(getInnerText(act));
+          if (luaCode?.trim()) {
+            targetActions.push({ type: 'runLua', label: 'Urwigo Lua', code: luaCode.trim() });
+            warn(
+              'Eigener Lua-Code in Aktionen (LuaCodeAction) wurde als Lua-Aktion übernommen — bitte prüfe ggf. Wherigo.*-Aufrufe und passe sie an cb.* an.'
+            );
+          } else {
+            warn(
+              'Eigener Lua-Code in Aktionen (LuaCodeAction) war leer und wurde übersprungen.'
+            );
+          }
           break;
+        }
 
         default:
           warn(
@@ -1687,6 +1706,7 @@ export function convertUrwigoXml(
     variables,
     media: [],
     rules,
+    ...(luaScript ? { luaScript } : {}),
   };
 
   return {
