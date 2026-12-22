@@ -7,6 +7,7 @@ import { I18nProvider, useI18n } from './i18n/I18nContext';
 import { flushOfflinePlayEvents } from './storage/offlineQueue';
 import { ThemeProvider } from './theme/ThemeContext';
 import { AuthPage } from './pages/AuthPage';
+import { BookingPage } from './pages/BookingPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { EditorPage } from './pages/EditorPage';
 import { ImprintPage } from './pages/ImprintPage';
@@ -119,8 +120,9 @@ export function App() {
                 </RequireAuth>
               }
             />
-            {/* Öffentlich ohne Login spielbar */}
+            {/* Öffentlich ohne Login spielbar / buchbar */}
             <Route path="/play/:id" element={<PlayerPage />} />
+            <Route path="/book/:slug" element={<BookingPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </AuthProvider>

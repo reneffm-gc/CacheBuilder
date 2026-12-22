@@ -3,9 +3,12 @@ import { Link, useNavigate } from 'react-router-dom';
 import {
   Backpack,
   BarChart3,
+  CalendarDays,
   CheckSquare,
+  Clock,
   Download,
   Edit3,
+  ExternalLink,
   Gamepad2,
   KeyRound,
   LayoutTemplate,
@@ -27,10 +30,16 @@ import { useAuth } from '../auth/AuthContext';
 import { AdminAnalyticsPanel } from '../components/AdminAnalyticsPanel';
 import { AdminMailPanel } from '../components/AdminMailPanel';
 import { AdminUsersPanel } from '../components/AdminUsersPanel';
+import { CalendarBookingsModal } from '../components/CalendarBookingsModal';
+import { CalendarEditorModal } from '../components/CalendarEditorModal';
 import { CompletionsModal } from '../components/CompletionsModal';
 import { ImportGameModal } from '../components/ImportGameModal';
 import { Layout } from '../components/Layout';
 import { usePageSeo } from '../hooks/usePageSeo';
+import {
+  createEmptyCalendar,
+  type BookingCalendar,
+} from '../engine/calendarUtils';
 import { createDemoGame } from '../engine/sampleGame';
 import {
   createEmptyGame,
@@ -41,6 +50,7 @@ import {
 import { GAME_TEMPLATES, type GameTemplateMeta } from '../engine/templates';
 import { useI18n } from '../i18n/I18nContext';
 import type { TranslationKey } from '../i18n/translations';
+import { calendarRepository } from '../storage/calendarRepository';
 import { gameRepository } from '../storage/repository';
 
 export function DashboardPage() {
@@ -55,7 +65,11 @@ export function DashboardPage() {
     robots: 'noindex, nofollow',
   });
   const [showImportModal, setShowImportModal] = useState(false);
+  const [section, setSection] = useState<'games' | 'calendars'>('games');
   const [games, setGames] = useState<GameDefinition[]>([]);
+  const [calendars, setCalendars] = useState<BookingCalendar[]>([]);
+  const [editingCalendar, setEditingCalendar] = useState<BookingCalendar | null>(null);
+  const [bookingsCalendar, setBookingsCalendar] = useState<BookingCalendar | null>(null);
   const [loading, setLoading] = useState(true);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [showTemplates, setShowTemplates] = useState(false);
@@ -75,8 +89,18 @@ export function DashboardPage() {
     setLoading(false);
   };
 
+  const loadCalendars = async () => {
+    try {
+      const list = await calendarRepository.listCalendars();
+      setCalendars(list);
+    } catch {
+      // Backend ggf. noch nicht migriert
+    }
+  };
+
   useEffect(() => {
     void loadGames();
+    void loadCalendars();
   }, []);
 
   useEffect(() => {
@@ -167,11 +191,35 @@ export function DashboardPage() {
     flash(t('dashboard.importSuccess', { title: imported.meta.title }));
   };
 
+  const handleSaveCalendar = async (cal: BookingCalendar) => {
+    const saved = await calendarRepository.saveCalendar(cal);
+    setEditingCalendar(null);
+    await loadCalendars();
+    flash(t('cal.savedToast', { title: saved.title }));
+  };
+
+  const handleDeleteCalendar = async (cal: BookingCalendar) => {
+    if (!window.confirm(t('cal.deleteConfirm', { title: cal.title }))) return;
+    await calendarRepository.deleteCalendar(cal.id);
+    await loadCalendars();
+    flash(t('cal.deletedToast', { title: cal.title }));
+  };
+
   return (
     <Layout
       title={t('dashboard.title')}
       subtitle={t('dashboard.subtitle')}
       actions={
+        section === 'calendars' ? (
+          <button
+            type="button"
+            onClick={() => setEditingCalendar(createEmptyCalendar(t('cal.newDefaultTitle')))}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-emerald-700"
+          >
+            <Plus className="h-4 w-4" />
+            {t('cal.newBtn')}
+          </button>
+        ) : (
         <>
           <button
             type="button"
@@ -198,6 +246,7 @@ export function DashboardPage() {
             {t('dashboard.newGame')}
           </button>
         </>
+        )
       }
     >
       {feedback && (
@@ -306,6 +355,150 @@ export function DashboardPage() {
         </section>
       )}
 
+      <div className="mb-5 flex gap-2 border-b border-slate-200 pb-3">
+        <button
+          type="button"
+          onClick={() => setSection('games')}
+          className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition-colors ${
+            section === 'games'
+              ? 'bg-slate-900 text-white shadow-sm'
+              : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
+          }`}
+        >
+          <Gamepad2 className="h-4 w-4" />
+          {t('dashboard.sectionGames')}
+          <span
+            className={`rounded-full px-1.5 py-0.5 text-[11px] font-bold ${
+              section === 'games' ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'
+            }`}
+          >
+            {games.length}
+          </span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setSection('calendars')}
+          className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition-colors ${
+            section === 'calendars'
+              ? 'bg-slate-900 text-white shadow-sm'
+              : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
+          }`}
+        >
+          <CalendarDays className="h-4 w-4" />
+          {t('dashboard.sectionCalendars')}
+          <span
+            className={`rounded-full px-1.5 py-0.5 text-[11px] font-bold ${
+              section === 'calendars' ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'
+            }`}
+          >
+            {calendars.length}
+          </span>
+        </button>
+      </div>
+
+      {section === 'calendars' ? (
+        <div className="space-y-4">
+          {calendars.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center space-y-3">
+              <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600">
+                <CalendarDays className="h-6 w-6" />
+              </span>
+              <p className="text-base font-semibold text-slate-800">{t('cal.emptyTitle')}</p>
+              <p className="mx-auto max-w-md text-sm text-slate-500">{t('cal.emptyText')}</p>
+              <button
+                type="button"
+                onClick={() => setEditingCalendar(createEmptyCalendar(t('cal.newDefaultTitle')))}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
+              >
+                <Plus className="h-4 w-4" /> {t('cal.newBtn')}
+              </button>
+            </div>
+          ) : (
+            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+              {calendars.map((cal) => (
+                <article
+                  key={cal.id}
+                  className="flex flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      {cal.gcCode && (
+                        <span className="inline-block rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-bold text-slate-700 mb-1">
+                          {cal.gcCode}
+                        </span>
+                      )}
+                      <h3 className="truncate text-base font-bold text-slate-900">{cal.title}</h3>
+                    </div>
+                    <span
+                      className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
+                        cal.status === 'active'
+                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                          : cal.status === 'maintenance'
+                          ? 'bg-amber-50 text-amber-700 border border-amber-200'
+                          : 'bg-slate-100 text-slate-600 border border-slate-200'
+                      }`}
+                    >
+                      {t(`cal.status.${cal.status}`)}
+                    </span>
+                  </div>
+
+                  {cal.description && (
+                    <p className="mt-2 line-clamp-2 text-xs text-slate-600">{cal.description}</p>
+                  )}
+
+                  <div className="mt-3 flex flex-wrap gap-2 text-[11px] text-slate-500">
+                    <span className="inline-flex items-center gap-1 rounded-md bg-slate-50 px-2 py-1">
+                      <Clock className="h-3 w-3" /> {cal.schedule.slotTimes.length}{' '}
+                      {t('cal.card.slotsPerDay')}
+                    </span>
+                    <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2 py-1 font-semibold text-emerald-700">
+                      <Users className="h-3 w-3" /> {cal.upcomingCount ?? 0}{' '}
+                      {t('cal.card.upcoming')}
+                    </span>
+                  </div>
+
+                  <div className="mt-4 pt-3 border-t border-slate-100 flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setBookingsCalendar(cal)}
+                      className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-700"
+                    >
+                      <CalendarDays className="h-3.5 w-3.5" />
+                      {t('cal.card.bookingsBtn')}
+                    </button>
+                    <button
+                      type="button"
+                      title={t('common.edit')}
+                      onClick={() => setEditingCalendar(cal)}
+                      className="rounded-lg border border-slate-200 p-2 text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+                    >
+                      <Edit3 className="h-4 w-4" />
+                    </button>
+                    <a
+                      href={`/book/${cal.slug}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      title={t('cal.openPage')}
+                      className="rounded-lg border border-slate-200 p-2 text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+                    >
+                      <ExternalLink className="h-4 w-4" />
+                    </a>
+                    <button
+                      type="button"
+                      title={t('common.delete')}
+                      onClick={() => void handleDeleteCalendar(cal)}
+                      className="rounded-lg border border-slate-200 p-2 text-slate-500 hover:border-red-200 hover:bg-red-50 hover:text-red-600"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
+        </div>
+      ) : (
+      <>
       <div className="mb-6 rounded-2xl border border-emerald-200 bg-gradient-to-r from-emerald-600 to-teal-600 p-6 text-white shadow-sm">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
@@ -486,6 +679,9 @@ export function DashboardPage() {
         </div>
       )}
 
+      </>
+      )}
+
       {showTemplates && (
         <div className="fixed inset-0 z-[1100] flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs">
           <div className="w-full max-w-2xl rounded-2xl bg-white p-6 shadow-xl space-y-4">
@@ -540,6 +736,24 @@ export function DashboardPage() {
             setShowImportModal(false);
             navigate(`/editor/${gameId}`);
           }}
+        />
+      )}
+      {editingCalendar && (
+        <CalendarEditorModal
+          initial={editingCalendar}
+          games={games}
+          onSave={handleSaveCalendar}
+          onClose={() => setEditingCalendar(null)}
+        />
+      )}
+      {bookingsCalendar && (
+        <CalendarBookingsModal
+          calendar={bookingsCalendar}
+          onCalendarUpdated={(updated) => {
+            setBookingsCalendar(updated);
+            void loadCalendars();
+          }}
+          onClose={() => setBookingsCalendar(null)}
         />
       )}
     </Layout>

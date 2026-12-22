@@ -299,6 +299,25 @@ function GermanPrivacyContent() {
           </li>
         </ul>
       </section>
+
+      <section className="space-y-2">
+        <h2 className="text-lg font-bold text-slate-900">9. Cache-Terminkalender &amp; Buchungen</h2>
+        <p>
+          Wenn Sie über einen öffentlichen Terminkalender (<code>/book/…</code>) einen Zeitslot
+          für einen Geocache reservieren, verarbeiten wir die von Ihnen angegebenen Daten
+          (GC-Nickname/Name, E-Mail-Adresse, Teamgröße, optionale Notiz sowie den gebuchten
+          Zeitpunkt und ggf. einen Startcode) ausschließlich zur Durchführung und Verwaltung des
+          Termins (Art. 6 Abs. 1 lit. b bzw. lit. a DSGVO).
+        </p>
+        <p>
+          Dazu zählen der Versand von Bestätigungs- (Double-Opt-In), Erinnerungs-, Startcode-,
+          Stornierungs- und ggf. Wartungs-E-Mails inkl. <code>.ics</code>-Kalenderdatei.
+          Unbestätigte Reservierungen verfallen nach Ablauf der eingestellten Frist automatisch.
+          Personenbezogene Buchungsdaten (E-Mail-Adresse, Notiz, Bestätigungstoken) werden nach
+          Ablauf der vom Cache-Owner festgelegten Aufbewahrungsfrist (Standard: 30 Tage nach
+          Terminende) automatisch anonymisiert.
+        </p>
+      </section>
     </div>
   );
 }
@@ -490,6 +509,23 @@ function EnglishPrivacyContent() {
           <li>Object to processing (Art. 21 GDPR)</li>
           <li>Lodge a complaint with a supervisory authority (Art. 77 GDPR)</li>
         </ul>
+      </section>
+
+      <section className="space-y-2">
+        <h2 className="text-lg font-bold text-slate-900">9. Cache Scheduling Calendar &amp; Bookings</h2>
+        <p>
+          When you reserve a slot through a public cache calendar (<code>/book/…</code>), we
+          process the information you provide (GC nickname/name, email address, team size,
+          optional note, booked time slot, and optional start code) solely to manage your booking
+          (Art. 6(1)(b) / (a) GDPR).
+        </p>
+        <p>
+          This includes sending double-opt-in confirmation, reminder, start-code, cancellation,
+          and maintenance emails including an <code>.ics</code> calendar file. Unconfirmed
+          reservations expire automatically. Personal booking details (email address, note,
+          confirmation token) are automatically anonymized after the retention period configured
+          by the cache owner (default: 30 days after the slot ends).
+        </p>
       </section>
     </div>
   );

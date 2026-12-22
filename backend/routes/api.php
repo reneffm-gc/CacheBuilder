@@ -4,9 +4,11 @@ use App\Http\Controllers\Api\AdminMailController;
 use App\Http\Controllers\Api\AdminUserController;
 use App\Http\Controllers\Api\AnalyticsController;
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\BookingCalendarController;
 use App\Http\Controllers\Api\GameController;
 use App\Http\Controllers\Api\MediaController;
 use App\Http\Controllers\Api\PlayController;
+use App\Http\Controllers\Api\PublicBookingController;
 use App\Http\Controllers\Api\SettingsController;
 use Illuminate\Support\Facades\Route;
 
@@ -23,6 +25,15 @@ Route::get('/settings/public', [SettingsController::class, 'publicSettings']);
 // Öffentlicher Player-Endpunkt (Spieler brauchen kein Konto)
 Route::get('/play/{slugOrId}', [PlayController::class, 'show']);
 Route::post('/play/{slugOrId}/events', [PlayController::class, 'recordEvent'])->middleware('throttle:30,1');
+
+// Öffentliche Cache-Terminkalender-Endpunkte (Spieler brauchen kein Konto)
+Route::get('/book/{slug}', [PublicBookingController::class, 'show']);
+Route::get('/book/{slug}/badge.svg', [PublicBookingController::class, 'badge']);
+Route::post('/book/{slug}', [PublicBookingController::class, 'store'])->middleware('throttle:15,1');
+Route::post('/book/{slug}/confirm', [PublicBookingController::class, 'confirm'])->middleware('throttle:20,1');
+Route::get('/book/{slug}/manage/{manageToken}', [PublicBookingController::class, 'manage'])->middleware('throttle:30,1');
+Route::post('/book/{slug}/cancel', [PublicBookingController::class, 'cancel'])->middleware('throttle:20,1');
+Route::get('/book/{slug}/ics/{manageToken}', [PublicBookingController::class, 'ics'])->middleware('throttle:30,1');
 
 // Cookie-freie anonyme Reichweitenmessung
 Route::post('/analytics/visit', [AnalyticsController::class, 'recordVisit'])->middleware('throttle:120,1');
@@ -46,6 +57,16 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::post('/games/{gameId}/media', [MediaController::class, 'store']);
     Route::delete('/games/{gameId}/media/{mediaId}', [MediaController::class, 'destroy']);
+
+    // Cache-Terminkalender (Owner)
+    Route::get('/calendars', [BookingCalendarController::class, 'index']);
+    Route::post('/calendars', [BookingCalendarController::class, 'store']);
+    Route::get('/calendars/{id}', [BookingCalendarController::class, 'show']);
+    Route::put('/calendars/{id}', [BookingCalendarController::class, 'update']);
+    Route::delete('/calendars/{id}', [BookingCalendarController::class, 'destroy']);
+    Route::get('/calendars/{id}/bookings', [BookingCalendarController::class, 'bookings']);
+    Route::post('/calendars/{id}/bookings/{bookingId}/cancel', [BookingCalendarController::class, 'cancelBooking']);
+    Route::post('/calendars/{id}/maintenance-notify', [BookingCalendarController::class, 'maintenanceNotify']);
 
     Route::put('/admin/settings', [SettingsController::class, 'updateAdminSettings']);
     Route::get('/admin/mail-settings', [AdminMailController::class, 'show']);

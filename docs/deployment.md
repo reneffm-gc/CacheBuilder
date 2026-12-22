@@ -63,5 +63,19 @@ Nach jedem `git push` genügt auf dem Server:
 /var/www/cachebuilder/deploy/deploy.sh
 ```
 
+## Cronjob für Cache-Terminkalender (Laravel Scheduler)
+Für Erinnerungs-Mails, verzögerte Startcodes, das Freigeben abgelaufener Reservierungen und die DSGVO-Auto-Anonymisierung genügt ein einzelner Crontab-Eintrag (als `www-data`):
+```bash
+sudo crontab -u www-data -e
+```
+Folgende Zeile hinzufügen:
+```cron
+* * * * * cd /var/www/cachebuilder/backend && php artisan schedule:run >> /dev/null 2>&1
+```
+Manueller Testlauf:
+```bash
+php /var/www/cachebuilder/backend/artisan bookings:process
+```
+
 ## SQLite-Backup
 Einfach regelmäßig die Datei `/var/www/cachebuilder/backend/database/database.sqlite` und den Ordner `/var/www/cachebuilder/backend/storage/app/public/` sichern.
