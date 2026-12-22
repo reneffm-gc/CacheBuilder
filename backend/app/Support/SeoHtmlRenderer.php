@@ -98,7 +98,9 @@ class SeoHtmlRenderer
               "QR code scanner with printable sheets & Play-Anywhere mode",
               "Visual When-If-Then rule editor, flowchart & ready-made templates",
               "Built-in GPS simulator & bilingual games (DE/EN)",
-              "Offline mode (PWA) with pre-cached media & OpenStreetMap map tiles"
+              "Offline mode (PWA) with pre-cached media & OpenStreetMap map tiles",
+              "Dark mode with dimmed map for night caches",
+              "Save-state backup & transfer via QR code and .cbb file"
             ]
           },
           {
@@ -133,7 +135,23 @@ class SeoHtmlRenderer
                 "name": "Can I test my game before publishing it?",
                 "acceptedAnswer": {
                   "@type": "Answer",
-                  "text": "Yes. The built-in live simulator lets you move GPS positions by clicking the map and test QR scans, time windows, languages, and all minigames comfortably on your desktop."
+                  "text": "Yes. The built-in live simulator lets you move GPS positions by clicking the map and test QR scans, time windows, languages, and all minigames comfortably on your desktop. For regular players, GPS simulation is hidden by default."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Does CacheBuilder work in the woods without cell signal?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Yes. In the player, tap “Save for offline” once while connected: story, images, audio, and OpenStreetMap tiles are cached locally. GPS, compass, QR scanner, and minigames then run completely offline; completion codes auto-sync when you are back online."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Can I pause a game or transfer my progress to another phone?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Yes. Your progress is saved automatically in the browser and resumes seamlessly when you return. You can also transfer your progress directly to another smartphone via QR code or download a .cbb backup file to restore later."
                 }
               }
             ]

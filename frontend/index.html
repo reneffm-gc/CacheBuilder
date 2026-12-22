@@ -109,7 +109,9 @@
               "QR-Code-Scanner mit Druckbogen & Play-Anywhere-Modus",
               "Visueller Wenn-Falls-Dann-Regel-Editor, Ablauf-Graph & Vorlagen",
               "Integrierter GPS-Simulator & zweisprachige Spiele (DE/EN)",
-              "Offline-Modus (PWA) mit vorab gespeicherten Medien & OpenStreetMap-Kartenkacheln"
+              "Offline-Modus (PWA) mit vorab gespeicherten Medien & OpenStreetMap-Kartenkacheln",
+              "Dark Mode mit abgedunkelter Karte für Nachtcaches",
+              "Spielstand-Sicherung & -Übertragung per QR-Code und .cbb-Datei"
             ]
           },
           {
@@ -144,7 +146,23 @@
                 "name": "Kann ich mein Spiel vor der Veröffentlichung testen?",
                 "acceptedAnswer": {
                   "@type": "Answer",
-                  "text": "Ja. Der eingebaute Live-Simulator erlaubt es dir, GPS-Positionen per Klick auf die Karte zu setzen, QR-Scans, Uhrzeiten, Sprachen und alle Minispiele bequem am PC zu testen."
+                  "text": "Ja. Der eingebaute Live-Simulator erlaubt es dir, GPS-Positionen per Klick auf die Karte zu setzen, QR-Scans, Uhrzeiten, Sprachen und alle Minispiele bequem am PC zu testen. Für normale Spieler ist die GPS-Simulation standardmäßig ausgeblendet."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Funktioniert CacheBuilder auch im Wald ohne Mobilfunkempfang?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Ja. Im Player genügt ein Tipp auf „Für Offline speichern“ (einmalig mit Internet): Story, Bilder, Audio und OpenStreetMap-Kartenkacheln werden lokal gespeichert. GPS, Kompass, QR-Scanner und Minispiele laufen danach komplett offline; Abschluss-Codes werden bei Empfang automatisch synchronisiert."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Kann ich ein Spiel unterbrechen oder auf ein anderes Handy übertragen?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Ja. Dein Fortschritt wird automatisch lokal im Browser gespeichert und setzt beim erneuten Öffnen nahtlos fort. Zusätzlich kannst du deinen Spielstand per QR-Code direkt auf ein anderes Smartphone übertragen oder als .cbb-Sicherungsdatei herunterladen und später wieder importieren."
                 }
               }
             ]

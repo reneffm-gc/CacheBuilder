@@ -117,7 +117,7 @@ export const de = {
     'Starte in Sekunden mit fertigen Vorlagen (QR-Multi, Nachtcache, Escape-Walk) und pflege deine Spieltexte direkt auf Deutsch und Englisch.',
   'landing.feature9Title': 'Live-Simulator, Abschluss-Code & Statistik',
   'landing.feature9Text':
-    'Teste GPS, Uhrzeit, Sprachen und Minispiele vorab am PC. Am Ziel erhalten Cacher Final-Koordinaten & Abschluss-Code; Owner sehen anonyme Spielstatistiken.',
+    'Teste GPS, Uhrzeit, Sprachen und Minispiele vorab am PC (für Spieler standardmäßig gesperrt). Abschluss-Codes sind pro Spiel aktivierbar und direkt im Dashboard prüfbar.',
   'landing.howTitle': 'In 3 Schritten zum fertigen Cache-Spiel',
   'landing.howSubtitle': 'Kein Kompilieren, keine Dateiformate – alles läuft direkt im Browser.',
   'landing.step1Title': 'Spiel oder Vorlage gestalten',
@@ -129,13 +129,14 @@ export const de = {
   'landing.step3Title': 'Veröffentlichen & im Listing teilen',
   'landing.step3Text':
     'Ein Klick genügt: Den Spiel-Link und den Start-QR-Code kopierst du ins Listing. Spieler starten ohne Login (auch offline im Wald) und du siehst anonyme Starts & Abschlüsse.',
-  'landing.offlineBadge': 'Neu: Offline-Modus (PWA) & Dark Mode',
-  'landing.offlineTitle': 'Auch im tiefsten Wald ohne Mobilfunk spielbar',
+  'landing.offlineBadge': 'Offline-PWA · Dark Mode · Spielstand-Transfer',
+  'landing.offlineTitle': 'Auch im tiefsten Wald ohne Mobilfunk & jederzeit pausierbar',
   'landing.offlineText':
-    'Vor der Tour einmal im WLAN auf „Offline speichern“ tippen – schon sind Story, Bilder, Audio und OpenStreetMap-Kartenkacheln lokal auf dem Smartphone. Der optionale Dark Mode mit dunkler Karte schont bei Nachtcaches Augen und Akku.',
+    'Vor der Tour einmal im WLAN auf „Offline speichern“ tippen – schon sind Story, Bilder, Audio und OpenStreetMap-Kartenkacheln lokal auf dem Smartphone. Pausiere jederzeit automatisch, übertrage deinen Spielstand per QR-Code oder .cbb-Datei aufs nächste Handy und schone bei Nachtcaches mit dem Dark Mode Augen und Akku.',
   'landing.offlinePoint1': 'GPS, Kompass, QR-Scanner & Minispiele komplett offline',
-  'landing.offlinePoint2': 'Abschluss-Codes werden bei Empfang automatisch synchronisiert',
-  'landing.offlinePoint3': 'Abgedunkelte Karte & Oberfläche für Nachtcaches',
+  'landing.offlinePoint2': 'Spielstand per QR-Code oder .cbb-Datei sichern & übertragen',
+  'landing.offlinePoint3': 'Abgedunkelte Karte & Dark Mode für Nachtcaches',
+  'landing.offlinePoint4': 'Prüfbare Abschluss-Codes & 100 % cookie-frei',
   'landing.ctaRegister': 'Jetzt Konto erstellen & starten',
   'landing.ctaLogin': 'Zum Owner-Login',
   'landing.footer': 'cachebuilder.de by reneffm-gc.de · Interaktive WebApps für die Geocaching-Community',
@@ -888,10 +889,16 @@ export const de = {
     'Nein. Mit dem visuellen Wenn-Falls-Dann-Editor, fertigen Vorlagen und dem integrierten Ablauf-Graphen klickst du Zonen, Rätsel, Dialoge und Regeln einfach zusammen.',
   'landing.faq3Q': 'Welche interaktiven Funktionen und Sensoren unterstützt CacheBuilder?',
   'landing.faq3A':
-    'Unter anderem GPS-Zonen mit Radar und Vibration, QR-Codes, Zahlenschloss, Heiß-Kalt-Detektor, virtuelle UV-Lampe, Bild-Hotspots, Morse-Rätsel, Kompass-Peilung, Schüttel-Gesten, Notizbuch, verzweigende Dialoge, Timer und Play-Anywhere.',
+    'Unter anderem GPS-Zonen mit Radar und Vibration, QR-Codes, Zahlenschloss, Heiß-Kalt-Detektor, virtuelle UV-Lampe, Bild-Hotspots, Morse-Rätsel, Kompass-Peilung, Schüttel-Gesten, Notizbuch, verzweigende Dialoge, Timer, Play-Anywhere, Dark Mode (inkl. dunkler Karte), Offline-Modus (PWA) sowie Spielstand-Sicherung per QR-Code und .cbb-Datei.',
   'landing.faq4Q': 'Kann ich mein Spiel vor der Veröffentlichung testen?',
   'landing.faq4A':
-    'Ja. Der eingebaute Live-Simulator erlaubt es dir, GPS-Positionen per Klick auf die Karte zu setzen, QR-Scans, Uhrzeiten, Sprachen und alle Minispiele bequem am PC zu testen.',
+    'Ja. Der eingebaute Live-Simulator erlaubt es dir, GPS-Positionen per Klick auf die Karte zu setzen, QR-Scans, Uhrzeiten, Sprachen und alle Minispiele bequem am PC zu testen. Für normale Spieler ist die GPS-Simulation standardmäßig ausgeblendet.',
+  'landing.faq5Q': 'Funktioniert CacheBuilder auch im Wald ohne Mobilfunkempfang?',
+  'landing.faq5A':
+    'Ja. Im Player genügt ein Tipp auf „Für Offline speichern“ (einmalig mit Internet): Story, Bilder, Audio und OpenStreetMap-Kartenkacheln werden lokal gespeichert. GPS, Kompass, QR-Scanner und Minispiele laufen danach komplett offline; Abschluss-Codes werden bei Empfang automatisch synchronisiert.',
+  'landing.faq6Q': 'Kann ich ein Spiel unterbrechen oder auf ein anderes Handy übertragen?',
+  'landing.faq6A':
+    'Ja. Dein Fortschritt wird automatisch lokal im Browser gespeichert und setzt beim erneuten Öffnen nahtlos fort. Zusätzlich kannst du deinen Spielstand per QR-Code direkt auf ein anderes Smartphone übertragen oder als .cbb-Sicherungsdatei herunterladen und später wieder importieren.',
 
   // Admin Benutzerverwaltung
   'admin.users.toggleBtn': 'Benutzerverwaltung',
@@ -1159,7 +1166,7 @@ export const en: Record<TranslationKey, string> = {
     'Start in seconds with ready-made templates (QR Multi, Night Cache, Escape Walk) and translate your own game content into DE & EN.',
   'landing.feature9Title': 'Live simulator, completion code & stats',
   'landing.feature9Text':
-    'Test GPS, clock, languages and minigames on desktop. Finishers receive final coordinates & a completion code; owners see anonymous play stats.',
+    'Test GPS, clock, languages and minigames on desktop (locked for regular players by default). Completion codes are optional per game and verifiable right in the dashboard.',
   'landing.howTitle': 'From idea to playable cache in 3 steps',
   'landing.howSubtitle': 'No compiling, no special cartridge files – everything runs in the browser.',
   'landing.step1Title': 'Design your game or pick a template',
@@ -1171,13 +1178,14 @@ export const en: Record<TranslationKey, string> = {
   'landing.step3Title': 'Publish & share in your listing',
   'landing.step3Text':
     'One click publishes your game: copy the link and start QR code into your listing. Players need no login (and can play offline in the woods) while you see anonymous starts & finishes.',
-  'landing.offlineBadge': 'New: Offline Mode (PWA) & Dark Mode',
-  'landing.offlineTitle': 'Playable deep in the woods without cell reception',
+  'landing.offlineBadge': 'Offline PWA · Dark Mode · Save Transfer',
+  'landing.offlineTitle': 'Playable without cell reception & easy to pause anytime',
   'landing.offlineText':
-    'Tap “Save for offline” once on Wi-Fi before heading out — story, images, audio, and OpenStreetMap tiles are cached right on the phone. Optional dark mode with a dimmed map saves eyes and battery on night caches.',
+    'Tap “Save for offline” once on Wi-Fi before heading out — story, images, audio, and OpenStreetMap tiles are cached right on the phone. Pause anytime with automatic saving, transfer progress via QR code or .cbb backup file, and save eyes and battery on night caches with dark mode.',
   'landing.offlinePoint1': 'GPS, compass, QR scanner & minigames work offline',
-  'landing.offlinePoint2': 'Completion codes auto-sync once back online',
-  'landing.offlinePoint3': 'Dark UI & dimmed map tailored for night caches',
+  'landing.offlinePoint2': 'Save & transfer progress via QR code or .cbb file',
+  'landing.offlinePoint3': 'Dimmed map & dark mode tailored for night caches',
+  'landing.offlinePoint4': 'Verifiable completion codes & 100% cookie-free',
   'landing.ctaRegister': 'Create an account & start',
   'landing.ctaLogin': 'Go to owner login',
   'landing.footer': 'cachebuilder.de by reneffm-gc.de · Interactive web apps for the geocaching community',
@@ -1925,10 +1933,16 @@ export const en: Record<TranslationKey, string> = {
     'No. With the visual When-If-Then editor, ready-made templates, and the built-in flowchart, you simply click together zones, puzzles, dialogs, and rules.',
   'landing.faq3Q': 'Which interactive features and sensors does CacheBuilder support?',
   'landing.faq3A':
-    'GPS zones with radar and vibration, QR codes, combination lock, hot-cold detector, virtual UV light, image hotspots, Morse puzzles, compass bearing, shake gestures, notebook, branching dialogs, timers, and Play-Anywhere.',
+    'GPS zones with radar and vibration, QR codes, combination lock, hot-cold detector, virtual UV light, image hotspots, Morse puzzles, compass bearing, shake gestures, notebook, branching dialogs, timers, Play-Anywhere, dark mode (with dimmed map), offline mode (PWA), and save-state transfer via QR code and .cbb file.',
   'landing.faq4Q': 'Can I test my game before publishing it?',
   'landing.faq4A':
-    'Yes. The built-in live simulator lets you move GPS positions by clicking the map and test QR scans, time windows, languages, and all minigames comfortably on your desktop.',
+    'Yes. The built-in live simulator lets you move GPS positions by clicking the map and test QR scans, time windows, languages, and all minigames comfortably on your desktop. For regular players, GPS simulation is hidden by default.',
+  'landing.faq5Q': 'Does CacheBuilder work in the woods without cell signal?',
+  'landing.faq5A':
+    'Yes. In the player, tap “Save for offline” once while connected: story, images, audio, and OpenStreetMap tiles are cached locally. GPS, compass, QR scanner, and minigames then run completely offline; completion codes auto-sync when you are back online.',
+  'landing.faq6Q': 'Can I pause a game or transfer my progress to another phone?',
+  'landing.faq6A':
+    'Yes. Your progress is saved automatically in the browser and resumes seamlessly when you return. You can also transfer your progress directly to another smartphone via QR code or download a .cbb backup file to restore later.',
 
   // Admin user management
   'admin.users.toggleBtn': 'Manage users',

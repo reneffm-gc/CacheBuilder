@@ -291,6 +291,8 @@ export function AuthPage() {
     { q: t('landing.faq2Q'), a: t('landing.faq2A') },
     { q: t('landing.faq3Q'), a: t('landing.faq3A') },
     { q: t('landing.faq4Q'), a: t('landing.faq4A') },
+    { q: t('landing.faq5Q'), a: t('landing.faq5A') },
+    { q: t('landing.faq6Q'), a: t('landing.faq6A') },
   ];
 
   return (
@@ -745,6 +747,10 @@ export function AuthPage() {
             <li className="flex items-center gap-2">
               <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
               <span>{t('landing.offlinePoint3')}</span>
+            </li>
+            <li className="flex items-center gap-2">
+              <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+              <span>{t('landing.offlinePoint4')}</span>
             </li>
           </ul>
         </div>
