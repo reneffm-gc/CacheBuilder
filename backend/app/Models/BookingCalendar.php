@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\CalendarAccessService;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -23,7 +24,12 @@ class BookingCalendar extends Model
         'meeting_point',
         'timezone',
         'status',
+        'booking_enabled',
         'maintenance_note',
+        'custom_texts_json',
+        'email_templates_json',
+        'background_media_id',
+        'open_access_json',
         'slot_duration_minutes',
         'buffer_minutes',
         'max_teams_per_slot',
@@ -45,6 +51,10 @@ class BookingCalendar extends Model
     protected function casts(): array
     {
         return [
+            'booking_enabled' => 'boolean',
+            'custom_texts_json' => 'array',
+            'email_templates_json' => 'array',
+            'open_access_json' => 'array',
             'slot_duration_minutes' => 'integer',
             'buffer_minutes' => 'integer',
             'max_teams_per_slot' => 'integer',
@@ -75,6 +85,16 @@ class BookingCalendar extends Model
         return $this->hasMany(Booking::class, 'calendar_id');
     }
 
+    public function mediaFiles(): HasMany
+    {
+        return $this->hasMany(CalendarMediaFile::class, 'calendar_id');
+    }
+
+    public function stages(): HasMany
+    {
+        return $this->hasMany(CalendarStage::class, 'calendar_id')->orderBy('sort_order')->orderBy('created_at');
+    }
+
     public function getNormalizedSchedule(): array
     {
         $raw = is_array($this->schedule_json) ? $this->schedule_json : [];
@@ -103,7 +123,67 @@ class BookingCalendar extends Model
         ];
     }
 
-    public function toOwnerArray(int $upcomingCount = 0): array
+    public function getNormalizedCustomTexts(): array
+    {
+        $raw = is_array($this->custom_texts_json) ? $this->custom_texts_json : [];
+
+        return [
+            'intro' => trim((string) ($raw['intro'] ?? '')),
+            'rules' => trim((string) ($raw['rules'] ?? '')),
+            'confirmation' => trim((string) ($raw['confirmation'] ?? '')),
+            'footer' => trim((string) ($raw['footer'] ?? '')),
+        ];
+    }
+
+    public function getNormalizedEmailTemplates(): array
+    {
+        $raw = is_array($this->email_templates_json) ? $this->email_templates_json : [];
+        $out = [];
+        foreach (['confirm', 'confirmed', 'reminder', 'startCode', 'cancel'] as $key) {
+            $entry = is_array($raw[$key] ?? null) ? $raw[$key] : [];
+            $out[$key] = [
+                'subject' => trim((string) ($entry['subject'] ?? '')),
+                'body' => trim((string) ($entry['body'] ?? '')),
+            ];
+        }
+
+        return $out;
+    }
+
+    public function getNormalizedOpenAccess(): array
+    {
+        $raw = is_array($this->open_access_json) ? $this->open_access_json : [];
+        $weekdays = array_values(array_unique(array_map(
+            'intval',
+            array_filter($raw['weekdays'] ?? [0, 1, 2, 3, 4, 5, 6], static fn ($d) => is_numeric($d) && (int) $d >= 0 && (int) $d <= 6)
+        )));
+        sort($weekdays);
+
+        return [
+            'enabled' => (bool) ($raw['enabled'] ?? false),
+            'generalCode' => trim((string) ($raw['generalCode'] ?? '')),
+            'startDate' => trim((string) ($raw['startDate'] ?? '')),
+            'endDate' => trim((string) ($raw['endDate'] ?? '')),
+            'weekdays' => $weekdays,
+            'startTime' => trim((string) ($raw['startTime'] ?? '00:00')),
+            'endTime' => trim((string) ($raw['endTime'] ?? '23:59')),
+            'note' => trim((string) ($raw['note'] ?? '')),
+        ];
+    }
+
+    public function getBackgroundMediaUrl(): ?string
+    {
+        if (! $this->background_media_id) {
+            return null;
+        }
+        $media = $this->relationLoaded('mediaFiles')
+            ? $this->mediaFiles->firstWhere('id', $this->background_media_id)
+            : CalendarMediaFile::where('calendar_id', $this->id)->where('id', $this->background_media_id)->first();
+
+        return $media?->getUrl();
+    }
+
+    public function toOwnerArray(int $upcomingCount = 0, ?int $stagesCount = null): array
     {
         return [
             'id' => $this->id,
@@ -116,7 +196,13 @@ class BookingCalendar extends Model
             'meetingPoint' => $this->meeting_point,
             'timezone' => $this->timezone,
             'status' => $this->status,
+            'bookingEnabled' => (bool) $this->booking_enabled,
             'maintenanceNote' => $this->maintenance_note,
+            'customTexts' => $this->getNormalizedCustomTexts(),
+            'emailTemplates' => $this->getNormalizedEmailTemplates(),
+            'backgroundMediaId' => $this->background_media_id,
+            'backgroundMediaUrl' => $this->getBackgroundMediaUrl(),
+            'openAccess' => $this->getNormalizedOpenAccess(),
             'slotDurationMinutes' => (int) $this->slot_duration_minutes,
             'bufferMinutes' => (int) $this->buffer_minutes,
             'maxTeamsPerSlot' => (int) $this->max_teams_per_slot,
@@ -134,6 +220,7 @@ class BookingCalendar extends Model
             'reminderHoursBefore' => (int) $this->reminder_hours_before,
             'retentionDays' => (int) $this->retention_days,
             'upcomingCount' => $upcomingCount,
+            'stagesCount' => $stagesCount ?? ($this->relationLoaded('stages') ? $this->stages->count() : $this->stages()->count()),
             'createdAt' => $this->created_at?->toIso8601String(),
             'updatedAt' => $this->updated_at?->toIso8601String(),
         ];
@@ -141,6 +228,16 @@ class BookingCalendar extends Model
 
     public function toPublicArray(?string $gameSlug = null): array
     {
+        $openAccess = $this->getNormalizedOpenAccess();
+        $activeNow = CalendarAccessService::isOpenAccessWindowActive($openAccess, $this->timezone ?: 'Europe/Berlin');
+
+        $hasStages = $this->relationLoaded('stages')
+            ? $this->stages->isNotEmpty()
+            : $this->stages()->exists();
+        $hasCodewordStages = $this->relationLoaded('stages')
+            ? $this->stages->contains(static fn (CalendarStage $s) => trim($s->activation_code) !== '')
+            : $this->stages()->where('activation_code', '!=', '')->exists();
+
         return [
             'id' => $this->id,
             'slug' => $this->slug,
@@ -150,7 +247,23 @@ class BookingCalendar extends Model
             'meetingPoint' => $this->meeting_point,
             'timezone' => $this->timezone,
             'status' => $this->status,
+            'bookingEnabled' => (bool) $this->booking_enabled,
             'maintenanceNote' => $this->maintenance_note,
+            'customTexts' => $this->getNormalizedCustomTexts(),
+            'backgroundMediaUrl' => $this->getBackgroundMediaUrl(),
+            'hasStages' => $hasStages,
+            'hasCodewordStages' => $hasCodewordStages,
+            'openAccess' => [
+                'enabled' => $openAccess['enabled'],
+                'activeNow' => $activeNow,
+                'requiresCode' => $openAccess['generalCode'] !== '',
+                'startDate' => $openAccess['startDate'],
+                'endDate' => $openAccess['endDate'],
+                'weekdays' => $openAccess['weekdays'],
+                'startTime' => $openAccess['startTime'],
+                'endTime' => $openAccess['endTime'],
+                'note' => $openAccess['note'],
+            ],
             'slotDurationMinutes' => (int) $this->slot_duration_minutes,
             'maxTeamsPerSlot' => (int) $this->max_teams_per_slot,
             'maxPersonsPerTeam' => (int) $this->max_persons_per_team,

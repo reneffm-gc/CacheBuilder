@@ -293,4 +293,101 @@ class BookingCalendarApiTest extends TestCase
         $badgeAfter = $this->get('/api/book/badge-cal/badge.svg?lang=de')->assertOk();
         $this->assertStringContainsString('Wartung', $badgeAfter->getContent());
     }
+
+    public function test_stages_codewords_media_open_access_and_custom_email_templates(): void
+    {
+        Mail::fake();
+        config(['cachebuilder.captcha_enabled' => false]);
+
+        $owner = User::create([
+            'name' => 'StageOwner',
+            'email' => 'stage-owner@cachebuilder.de',
+            'password' => 'secret1234',
+        ]);
+        $token = $owner->createToken('test')->plainTextToken;
+
+        $calId = $this->withHeader('Authorization', "Bearer {$token}")
+            ->postJson('/api/calendars', $this->sampleCalendarPayload([
+                'slug' => 'stage-cal',
+                'bookingEnabled' => false,
+                'customTexts' => ['intro' => 'Willkommen!', 'rules' => 'Taschenlampe mitbringen.'],
+                'emailTemplates' => [
+                    'confirmed' => ['subject' => 'Custom {{cache}}', 'body' => 'Hallo {{team}}, Code: {{startcode}}'],
+                ],
+                'openAccess' => [
+                    'enabled' => true,
+                    'generalCode' => 'FREI24',
+                    'startDate' => '',
+                    'endDate' => '',
+                    'weekdays' => [0, 1, 2, 3, 4, 5, 6],
+                    'startTime' => '00:00',
+                    'endTime' => '23:59',
+                    'note' => 'Täglich offen',
+                ],
+            ]))
+            ->assertCreated()
+            ->json('id');
+
+        // Booking disabled blocks reservations
+        $this->postJson('/api/book/stage-cal', [
+            'slotDate' => now()->addDays(2)->format('Y-m-d'),
+            'slotTime' => '19:00',
+            'playerName' => 'Blocked',
+            'playerEmail' => 'b@example.de',
+            'teamSize' => 1,
+            'privacyAccepted' => true,
+        ])->assertStatus(422);
+
+        // SVG upload is blocked
+        $svg = \Illuminate\Http\UploadedFile::fake()->createWithContent('bad.svg', '<svg><script/></svg>');
+        $this->app['auth']->forgetGuards();
+        $this->withHeader('Authorization', "Bearer {$token}")
+            ->post("/api/calendars/{$calId}/media", ['file' => $svg], ['Accept' => 'application/json'])
+            ->assertUnprocessable();
+
+        // Public calendar never leaks generalCode or emailTemplates
+        $pub = $this->getJson('/api/book/stage-cal')->assertOk();
+        $this->assertArrayNotHasKey('generalCode', $pub->json('calendar.openAccess'));
+        $this->assertArrayNotHasKey('emailTemplates', $pub->json('calendar'));
+
+        // Badge shows Open when booking disabled & openAccess active
+        $badge = $this->get('/api/book/stage-cal/badge.svg?lang=de')->assertOk();
+        $this->assertStringContainsString('Offen', $badge->getContent());
+
+        // Create protected stage with codeword
+        $this->app['auth']->forgetGuards();
+        $stageRes = $this->withHeader('Authorization', "Bearer {$token}")
+            ->postJson("/api/calendars/{$calId}/stages", [
+                'stageType' => 'waypoint',
+                'title' => 'Zwischenstation 1',
+                'body' => 'Geheimer Text',
+                'spoilerText' => 'Spoiler-Tipp',
+                'activationCode' => '4711',
+                'codeCaseSensitive' => false,
+                'requireAccessCode' => true,
+            ])
+            ->assertCreated();
+        $qrToken = $stageRes->json('qrToken');
+
+        // Without access code -> locked, no content leaked
+        $locked = $this->getJson("/api/book/stage-cal/stage/{$qrToken}")->assertOk();
+        $locked->assertJsonPath('locked', true)
+            ->assertJsonPath('body', '')
+            ->assertJsonPath('spoilerText', '');
+
+        // Codeword lookup with generalCode in active open-access window -> unlocked + view counted
+        $unlocked = $this->postJson('/api/book/stage-cal/stage-lookup', [
+            'stageCode' => '4711',
+            'accessCode' => 'frei24',
+        ])->assertOk();
+        $unlocked->assertJsonPath('locked', false)
+            ->assertJsonPath('body', 'Geheimer Text')
+            ->assertJsonPath('spoilerText', 'Spoiler-Tipp');
+
+        $this->app['auth']->forgetGuards();
+        $this->withHeader('Authorization', "Bearer {$token}")
+            ->getJson("/api/calendars/{$calId}/stages")
+            ->assertOk()
+            ->assertJsonPath('stages.0.viewsCount', 1);
+    }
 }

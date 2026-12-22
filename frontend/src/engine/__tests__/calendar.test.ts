@@ -4,8 +4,12 @@ import {
   buildIcsContent,
   computeLocalCalendarSlots,
   createEmptyCalendar,
+  createEmptyStage,
   formatDateISO,
   generateSlotTimes,
+  isOpenAccessWindowActive,
+  renderEmailTemplate,
+  verifyLocalStageAccess,
   type BookingRecord,
 } from '../calendarUtils';
 
@@ -122,6 +126,77 @@ describe('calendarUtils', () => {
     expect(decoded).toContain('GC&lt;1&gt;');
     expect(decoded).toContain('Wartung');
   });
+
+  it('renders email templates and checks open-access windows including overnight', () => {
+    expect(
+      renderEmailTemplate('Hallo {{team}} am {{datum}} ({{unknown}})', {
+        team: 'Eule',
+        datum: '24.12.',
+      })
+    ).toBe('Hallo Eule am 24.12. ({{unknown}})');
+
+    const overnight = {
+      enabled: true,
+      generalCode: 'NACHT',
+      startDate: '2026-12-01',
+      endDate: '2026-12-31',
+      weekdays: [0, 1, 2, 3, 4, 5, 6],
+      startTime: '20:00',
+      endTime: '05:00',
+      note: '',
+    };
+    expect(isOpenAccessWindowActive(overnight, new Date(2026, 11, 22, 22, 0))).toBe(true);
+    expect(isOpenAccessWindowActive(overnight, new Date(2026, 11, 22, 3, 0))).toBe(true);
+    expect(isOpenAccessWindowActive(overnight, new Date(2026, 11, 22, 12, 0))).toBe(false);
+    expect(isOpenAccessWindowActive(overnight, new Date(2027, 0, 2, 22, 0))).toBe(false);
+  });
+
+  it('verifies stage access with open-access code and booking start code', () => {
+    const now = new Date(2026, 11, 22, 21, 0);
+    const cal = createEmptyCalendar('Stage Test');
+    cal.openAccess = {
+      enabled: true,
+      generalCode: 'OPEN24',
+      startDate: '',
+      endDate: '',
+      weekdays: [0, 1, 2, 3, 4, 5, 6],
+      startTime: '20:00',
+      endTime: '23:00',
+      note: '',
+    };
+    const stage = { ...createEmptyStage(cal.id, 'waypoint'), requireAccessCode: true };
+    const booking: BookingRecord = {
+      id: 'bk_ok',
+      calendarId: cal.id,
+      slotDate: '2026-12-22',
+      slotTime: '21:00',
+      slotStartAt: new Date(2026, 11, 22, 21, 0).toISOString(),
+      slotEndAt: new Date(2026, 11, 22, 22, 0).toISOString(),
+      status: 'confirmed',
+      playerName: 'Team',
+      playerEmail: 't@example.de',
+      teamSize: 2,
+      note: '',
+      locale: 'de',
+      startCode: 'CB-9999',
+    };
+
+    expect(verifyLocalStageAccess(cal, [booking], { ...stage, requireAccessCode: false }, '', now).allowed).toBe(true);
+    expect(verifyLocalStageAccess(cal, [booking], stage, '', now)).toEqual({
+      allowed: false,
+      reason: 'access_code_required',
+    });
+    expect(verifyLocalStageAccess(cal, [booking], stage, 'open24', now).allowed).toBe(true);
+    expect(verifyLocalStageAccess(cal, [booking], stage, 'OPEN24', new Date(2026, 11, 22, 12, 0))).toEqual({
+      allowed: false,
+      reason: 'outside_window',
+    });
+    expect(verifyLocalStageAccess(cal, [booking], stage, 'CB-9999', now).allowed).toBe(true);
+    expect(verifyLocalStageAccess(cal, [booking], stage, 'WRONG', now)).toEqual({
+      allowed: false,
+      reason: 'invalid_code',
+    });
+  });
 });
 
 describe('LocalCalendarRepository', () => {
@@ -207,5 +282,58 @@ describe('LocalCalendarRepository', () => {
     expect(maint.notifiedCount).toBe(1);
     expect(maint.cancelledCount).toBe(1);
     expect(maint.calendar.status).toBe('maintenance');
+
+    // Stages CRUD, codeword lookup, view counter, and lock protection
+    const stage = await calendarRepository.saveStage(cal.id, {
+      ...createEmptyStage(cal.id, 'hint'),
+      title: 'Station 3 Hilfe',
+      body: 'Geheimes Versteck unter der Wurzel',
+      spoilerText: 'Rechts am Stein',
+      activationCode: 'EULE3',
+      codeCaseSensitive: false,
+      requireAccessCode: true,
+    });
+
+    // Locked lookup must not leak body/spoiler
+    const lockedRes = await calendarRepository.lookupStageByCode(cal.slug, 'eule3', '');
+    expect(lockedRes.locked).toBe(true);
+    expect(lockedRes.body).toBe('');
+    expect(lockedRes.spoilerText).toBe('');
+
+    // Enable open access window without code and re-fetch via QR token
+    await calendarRepository.saveCalendar({
+      ...cal,
+      bookingEnabled: false,
+      openAccess: {
+        enabled: true,
+        generalCode: '',
+        startDate: '',
+        endDate: '',
+        weekdays: [0, 1, 2, 3, 4, 5, 6],
+        startTime: '00:00',
+        endTime: '23:59',
+        note: 'Immer offen',
+      },
+    });
+    const unlocked = await calendarRepository.getPublicStage(cal.slug, stage.qrToken);
+    expect(unlocked?.locked).toBe(false);
+    expect(unlocked?.body).toBe('Geheimes Versteck unter der Wurzel');
+    expect(unlocked?.spoilerText).toBe('Rechts am Stein');
+
+    const stagesAfter = await calendarRepository.listStages(cal.id);
+    expect(stagesAfter[0].viewsCount).toBe(1);
+
+    // Booking disabled rejects new reservations
+    await expect(
+      calendarRepository.createBooking(cal.slug, {
+        slotDate: futureDate,
+        slotTime: '21:00',
+        playerName: 'Late',
+        playerEmail: 'late@example.de',
+        teamSize: 1,
+        locale: 'de',
+        privacyAccepted: true,
+      })
+    ).rejects.toThrow();
   });
 });

@@ -34,6 +34,8 @@ Route::post('/book/{slug}/confirm', [PublicBookingController::class, 'confirm'])
 Route::get('/book/{slug}/manage/{manageToken}', [PublicBookingController::class, 'manage'])->middleware('throttle:30,1');
 Route::post('/book/{slug}/cancel', [PublicBookingController::class, 'cancel'])->middleware('throttle:20,1');
 Route::get('/book/{slug}/ics/{manageToken}', [PublicBookingController::class, 'ics'])->middleware('throttle:30,1');
+Route::get('/book/{slug}/stage/{token}', [PublicBookingController::class, 'showStage'])->middleware('throttle:60,1');
+Route::post('/book/{slug}/stage-lookup', [PublicBookingController::class, 'lookupStageByCode'])->middleware('throttle:30,1');
 
 // Cookie-freie anonyme Reichweitenmessung
 Route::post('/analytics/visit', [AnalyticsController::class, 'recordVisit'])->middleware('throttle:120,1');
@@ -67,6 +69,13 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/calendars/{id}/bookings', [BookingCalendarController::class, 'bookings']);
     Route::post('/calendars/{id}/bookings/{bookingId}/cancel', [BookingCalendarController::class, 'cancelBooking']);
     Route::post('/calendars/{id}/maintenance-notify', [BookingCalendarController::class, 'maintenanceNotify']);
+    Route::get('/calendars/{id}/media', [BookingCalendarController::class, 'listMedia']);
+    Route::post('/calendars/{id}/media', [BookingCalendarController::class, 'uploadMedia']);
+    Route::delete('/calendars/{id}/media/{mediaId}', [BookingCalendarController::class, 'deleteMedia']);
+    Route::get('/calendars/{id}/stages', [BookingCalendarController::class, 'listStages']);
+    Route::post('/calendars/{id}/stages', [BookingCalendarController::class, 'storeStage']);
+    Route::put('/calendars/{id}/stages/{stageId}', [BookingCalendarController::class, 'updateStage']);
+    Route::delete('/calendars/{id}/stages/{stageId}', [BookingCalendarController::class, 'deleteStage']);
 
     Route::put('/admin/settings', [SettingsController::class, 'updateAdminSettings']);
     Route::get('/admin/mail-settings', [AdminMailController::class, 'show']);

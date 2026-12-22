@@ -252,8 +252,26 @@ export function BookingPage() {
   };
 
   return (
-    <div className="min-h-full flex flex-col bg-slate-50 text-slate-900">
-      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
+    <div
+      className="min-h-full flex flex-col bg-slate-50 text-slate-900 relative"
+      style={
+        cal?.backgroundMediaUrl
+          ? {
+              backgroundImage: `url(${cal.backgroundMediaUrl})`,
+              backgroundSize: 'cover',
+              backgroundPosition: 'center',
+              backgroundAttachment: 'fixed',
+            }
+          : undefined
+      }
+    >
+      {cal?.backgroundMediaUrl && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-0 bg-slate-950/55 backdrop-blur-[2px]"
+        />
+      )}
+      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur relative">
         <div className="mx-auto flex max-w-4xl items-center justify-between gap-4 px-4 py-3">
           <Link to={isEn ? '/en' : '/'} className="flex items-center gap-2.5">
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-sm">
@@ -275,7 +293,7 @@ export function BookingPage() {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-6 sm:py-8 space-y-6">
+      <main className="relative z-10 mx-auto w-full max-w-4xl flex-1 px-4 py-6 sm:py-8 space-y-6">
         {loading && !cal ? (
           <div className="py-16 text-center text-sm text-slate-500">{t('common.loading')}</div>
         ) : !cal ? (
@@ -311,8 +329,45 @@ export function BookingPage() {
                 </span>
               </div>
 
+              {cal.customTexts.intro && (
+                <div className="rounded-xl bg-emerald-50/70 border border-emerald-200 px-4 py-3 text-sm text-emerald-950 whitespace-pre-line">
+                  {cal.customTexts.intro}
+                </div>
+              )}
+
               {cal.description && (
                 <p className="text-sm text-slate-600 whitespace-pre-line">{cal.description}</p>
+              )}
+
+              {cal.customTexts.rules && (
+                <div className="rounded-xl bg-amber-50/70 border border-amber-200 px-4 py-3 text-xs text-amber-950 whitespace-pre-line">
+                  <strong className="block mb-1">{t('cal.texts.rulesLabel')}</strong>
+                  {cal.customTexts.rules}
+                </div>
+              )}
+
+              {cal.openAccess.enabled && (
+                <div
+                  className={`rounded-xl border px-4 py-3 text-xs space-y-1 ${
+                    cal.openAccess.activeNow
+                      ? 'border-blue-200 bg-blue-50 text-blue-950'
+                      : 'border-slate-200 bg-slate-50 text-slate-700'
+                  }`}
+                >
+                  <div className="font-bold">
+                    {cal.openAccess.activeNow
+                      ? t('cal.openAccess.bannerActive')
+                      : t('cal.openAccess.bannerScheduled')}
+                  </div>
+                  <div>
+                    {cal.openAccess.startTime}–{cal.openAccess.endTime}
+                    {cal.openAccess.startDate || cal.openAccess.endDate
+                      ? ` · ${cal.openAccess.startDate || '…'} – ${cal.openAccess.endDate || '…'}`
+                      : ''}
+                    {cal.openAccess.requiresCode ? ` · ${t('cal.openAccess.codeNeeded')}` : ''}
+                  </div>
+                  {cal.openAccess.note && <div className="opacity-90">{cal.openAccess.note}</div>}
+                </div>
               )}
 
               <div className="flex flex-wrap gap-3 text-xs text-slate-600 pt-1">
@@ -352,15 +407,26 @@ export function BookingPage() {
                 </div>
               )}
 
-              {cal.linkedGameSlug && (
-                <div className="pt-1">
-                  <Link
-                    to={`/play/${cal.linkedGameSlug}`}
-                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 hover:underline"
-                  >
-                    <Compass className="h-3.5 w-3.5" />
-                    {t('cal.page.openLinkedGame')}
-                  </Link>
+              {(cal.linkedGameSlug || cal.hasStages) && (
+                <div className="pt-1 flex flex-wrap gap-2">
+                  {cal.hasStages && (
+                    <Link
+                      to={`/book/${cal.slug}/stages`}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-800"
+                    >
+                      <KeyRound className="h-3.5 w-3.5" />
+                      {t('cal.page.openStagePortal')}
+                    </Link>
+                  )}
+                  {cal.linkedGameSlug && (
+                    <Link
+                      to={`/play/${cal.linkedGameSlug}`}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-100"
+                    >
+                      <Compass className="h-3.5 w-3.5" />
+                      {t('cal.page.openLinkedGame')}
+                    </Link>
+                  )}
                 </div>
               )}
             </section>
@@ -402,7 +468,7 @@ export function BookingPage() {
                       {pendingConfirmHint && activeBooking.status === 'pending'
                         ? t('cal.page.pendingText', { minutes: cal.pendingExpireMinutes })
                         : activeBooking.status === 'confirmed'
-                        ? t('cal.page.confirmedText')
+                        ? cal.customTexts.confirmation || t('cal.page.confirmedText')
                         : ''}
                     </p>
                   </div>
@@ -488,7 +554,25 @@ export function BookingPage() {
             )}
 
             {/* Calendar grid + slot picker + booking form */}
-            {!confirmMode && (!activeBooking || activeBooking.status === 'cancelled') && (
+            {!cal.bookingEnabled ? (
+              <section className="rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm space-y-3">
+                <h2 className="text-base font-bold text-slate-900">
+                  {t('cal.page.noBookingRequiredTitle')}
+                </h2>
+                <p className="mx-auto max-w-md text-xs text-slate-600">
+                  {t('cal.page.noBookingRequiredText')}
+                </p>
+                {cal.hasStages && (
+                  <Link
+                    to={`/book/${cal.slug}/stages`}
+                    className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700"
+                  >
+                    <KeyRound className="h-4 w-4" />
+                    {t('cal.page.openStagePortal')}
+                  </Link>
+                )}
+              </section>
+            ) : !confirmMode && (!activeBooking || activeBooking.status === 'cancelled') && (
               <div className="grid gap-6 lg:grid-cols-5">
                 <section className="lg:col-span-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
                   <div className="flex items-center justify-between">
@@ -730,7 +814,10 @@ export function BookingPage() {
         )}
       </main>
 
-      <footer className="mt-auto border-t border-slate-200 bg-slate-50 py-5 text-center text-xs text-slate-500">
+      <footer className="relative z-10 mt-auto border-t border-slate-200 bg-slate-50/95 py-5 text-center text-xs text-slate-500">
+        {cal?.customTexts.footer && (
+          <div className="mb-1.5 text-slate-600 font-medium">{cal.customTexts.footer}</div>
+        )}
         {t('landing.footer')} ·{' '}
         <Link to={isEn ? '/legal-notice' : '/impressum'} className="hover:underline">
           {t('landing.imprint')}

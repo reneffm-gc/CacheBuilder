@@ -1325,6 +1325,108 @@ export const de = {
   'cal.slotReason.paused': 'Pausiert',
   'cal.slotReason.maintenance': 'Wartung',
   'cal.slotReason.ok': 'Frei',
+
+  'cal.editor.tabDesign': 'Design & Texte',
+  'cal.editor.tabStages': 'Stages & QR',
+  'cal.field.bookingEnabled': 'Terminbuchung aktivieren',
+  'cal.field.bookingEnabledHint':
+    'Deaktivieren, wenn der Cache ohne Kalenderbuchung nur über das Stations-Portal & Zeitfenster laufen soll.',
+  'cal.field.bookingDisabledNote':
+    'Terminbuchung ist deaktiviert — diese Zeitslots werden nur genutzt, falls du die Buchung wieder aktivierst.',
+
+  'cal.openAccess.title': 'Ohne Buchung spielbar (freies Zeitfenster & allgemeiner Code)',
+  'cal.openAccess.hint':
+    'Ermöglicht das Öffnen geschützter Stages ohne Terminbuchung im festgelegten Zeitfenster (z. B. Tagsüber oder an Event-Tagen).',
+  'cal.openAccess.startDate': 'Ab Datum (opt.)',
+  'cal.openAccess.endDate': 'Bis Datum (opt.)',
+  'cal.openAccess.generalCode': 'Allgemeiner Zugangscode (opt.)',
+  'cal.openAccess.generalCodePlaceholder': 'Leer = nur Zeitfenster prüfen',
+  'cal.openAccess.note': 'Hinweis für Spieler (opt.)',
+  'cal.openAccess.bannerActive': 'Freies Spiel-Zeitfenster gerade aktiv',
+  'cal.openAccess.bannerScheduled': 'Freies Spiel-Zeitfenster (ohne Buchung)',
+  'cal.openAccess.codeNeeded': 'allgemeiner Code erforderlich',
+
+  'cal.mailTpl.title': 'Eigene E-Mail-Vorlagen anpassen (optional)',
+  'cal.mailTpl.hint':
+    'Leere Felder nutzen automatisch den Standardtext. Unterstützte Platzhalter:',
+  'cal.mailTpl.confirm': 'Double-Opt-In (Reservierungslink)',
+  'cal.mailTpl.confirmed': 'Buchung bestätigt (inkl. .ics)',
+  'cal.mailTpl.reminder': 'Erinnerungs-E-Mail',
+  'cal.mailTpl.startCode': 'Verzögerter Startcode',
+  'cal.mailTpl.cancel': 'Stornierungs-E-Mail',
+  'cal.mailTpl.subjectPlaceholder': 'Eigener Betreff (leer = Standard)',
+  'cal.mailTpl.bodyPlaceholder': 'Eigener E-Mail-Text (leer = Standard)',
+
+  'cal.texts.title': 'Frei gestaltbare Texte auf der Kalenderseite',
+  'cal.texts.intro': 'Begrüßungstext',
+  'cal.texts.rules': 'Hinweise / Regeln / Ausrüstung',
+  'cal.texts.rulesLabel': 'Hinweise & Ausrüstung',
+  'cal.texts.confirmation': 'Individueller Text nach erfolgreicher Bestätigung',
+  'cal.texts.footer': 'Eigene Fußzeile (optional)',
+
+  'cal.media.title': 'Hintergrundbild & Mediathek (Bilder & Soundfiles)',
+  'cal.media.saveFirstHint':
+    'Speichere den Kalender zuerst einmal, bevor du Bilder, Soundfiles oder Stages hinzufügst.',
+  'cal.media.saveNowBtn': 'Jetzt speichern',
+  'cal.media.bgSelect': 'Hintergrundbild der Kalenderseite',
+  'cal.media.noBg': '— Kein Hintergrundbild —',
+  'cal.media.uploadBtn': 'Bild oder Sound hochladen',
+  'cal.media.formatsHint': 'JPG, PNG, WebP, GIF, MP3, WAV, OGG, M4A (max. 10 MB, kein SVG)',
+
+  'cal.stageType.start': 'Startstage',
+  'cal.stageType.waypoint': 'Zwischenstation',
+  'cal.stageType.hint': 'Hilfestation',
+  'cal.stageType.final': 'Finalstage',
+  'cal.stages.portalTitle': 'Stations-Portal (Codewort / Nummer eingeben)',
+  'cal.stages.openPortal': 'Portal öffnen',
+  'cal.stages.printQrBtn': 'A4-QR-Bogen drucken',
+  'cal.stages.empty':
+    'Noch keine Stages angelegt. Erstelle oben Startstage, Zwischenstationen, Hilfestationen oder Finalstage.',
+  'cal.stages.saved': 'Stage gespeichert',
+  'cal.stages.deleteConfirm': 'Stage „{title}“ wirklich löschen?',
+  'cal.stages.sortOrder': 'Reihenfolge',
+  'cal.stages.views': 'Aufrufe',
+  'cal.stages.activationCode': 'Codewort / Nummer (optional)',
+  'cal.stages.activationCodePlaceholder': 'z. B. 4711 oder EULE',
+  'cal.stages.caseSensitive': 'Groß-/Kleinschreibung',
+  'cal.stages.requireAccessCode': 'Nur mit Startcode / Zeitfenster',
+  'cal.stages.body': 'Stationstext / Aufgabe',
+  'cal.stages.spoiler': 'Aufklappbarer Spoiler / Notfall-Tipp (optional)',
+  'cal.stages.bgImage': 'Eigenes Hintergrundbild',
+  'cal.stages.bgFallback': 'Standard (Kalender-Hintergrund)',
+  'cal.stages.audio': 'Soundfile (Start/Hilfe/Final)',
+  'cal.stages.noAudio': '— Kein Soundfile —',
+  'cal.stages.copyQrUrl': 'QR-Link kopieren',
+
+  'cal.page.openStagePortal': 'Stations-Portal / Codewort eingeben',
+  'cal.page.noBookingRequiredTitle': 'Keine Terminbuchung nötig',
+  'cal.page.noBookingRequiredText':
+    'Dieser Cache nutzt das Stations-Portal mit QR-Codes, Codewörtern und ggf. einem freien Spiel-Zeitfenster.',
+
+  'cal.stagePage.portalSeo': 'Stations-Portal – CacheBuilder',
+  'cal.stagePage.backToCalendar': 'Zurück zum Terminkalender',
+  'cal.stagePage.notFound': 'Diese Station wurde nicht gefunden.',
+  'cal.stagePage.codeNotFound': 'Zu diesem Codewort wurde keine Station gefunden.',
+  'cal.stagePage.lockedTitle': 'Zugangscode erforderlich',
+  'cal.stagePage.lockNeedCode':
+    'Gib deinen Termin-Startcode (oder den allgemeinen Code im offenen Zeitfenster) ein, um diese Station zu öffnen.',
+  'cal.stagePage.lockInvalidCode':
+    'Der eingegebene Code ist leider ungültig oder gehört nicht zu einem aktuellen Termin.',
+  'cal.stagePage.lockOutsideWindow':
+    'Der allgemeine Zugangscode gilt nur innerhalb des freien Spiel-Zeitfensters.',
+  'cal.stagePage.openHours': 'Freie Spielzeit',
+  'cal.stagePage.accessCodePlaceholder': 'Startcode oder allgemeiner Code…',
+  'cal.stagePage.accessCodeOptionalPlaceholder': 'Termin-Startcode / allgemeiner Code (falls geschützt)',
+  'cal.stagePage.unlockBtn': 'Freischalten',
+  'cal.stagePage.bookSlotLink': 'Oder hier einen freien Termin buchen',
+  'cal.stagePage.audioHeading': 'Audio abspielen',
+  'cal.stagePage.spoilerToggle': 'Spoiler-Tipp / Hilfe anzeigen',
+  'cal.stagePage.nextCodeTitle': 'Nächstes Codewort oder Nummer eingeben',
+  'cal.stagePage.portalHeading': 'Station per Codewort öffnen',
+  'cal.stagePage.portalText':
+    'Gib eine gefundene Zahl oder ein Codewort ein, um eine Zwischen-, Hilfe- oder Finalstage zu öffnen.',
+  'cal.stagePage.stageCodePlaceholder': 'Codewort oder Nummer…',
+  'cal.stagePage.openStageBtn': 'Station öffnen',
 } as const;
 
 export type TranslationKey = keyof typeof de;
@@ -2647,6 +2749,108 @@ export const en: Record<TranslationKey, string> = {
   'cal.slotReason.paused': 'Paused',
   'cal.slotReason.maintenance': 'Maintenance',
   'cal.slotReason.ok': 'Free',
+
+  'cal.editor.tabDesign': 'Design & Texts',
+  'cal.editor.tabStages': 'Stages & QR',
+  'cal.field.bookingEnabled': 'Enable slot booking',
+  'cal.field.bookingEnabledHint':
+    'Turn off if the cache should run solely via the stage portal & open time window without calendar reservations.',
+  'cal.field.bookingDisabledNote':
+    'Slot booking is disabled — these time slots are only used if you turn booking back on.',
+
+  'cal.openAccess.title': 'Playable without booking (open time window & general code)',
+  'cal.openAccess.hint':
+    'Allows opening protected stages without a calendar reservation during the configured time window (e.g. daytime or event days).',
+  'cal.openAccess.startDate': 'From date (opt.)',
+  'cal.openAccess.endDate': 'Until date (opt.)',
+  'cal.openAccess.generalCode': 'General access code (opt.)',
+  'cal.openAccess.generalCodePlaceholder': 'Empty = check time window only',
+  'cal.openAccess.note': 'Note for players (opt.)',
+  'cal.openAccess.bannerActive': 'Open play window currently active',
+  'cal.openAccess.bannerScheduled': 'Open play window (no booking required)',
+  'cal.openAccess.codeNeeded': 'general code required',
+
+  'cal.mailTpl.title': 'Customize email templates (optional)',
+  'cal.mailTpl.hint':
+    'Empty fields automatically fall back to the default text. Supported placeholders:',
+  'cal.mailTpl.confirm': 'Double opt-in (confirmation link)',
+  'cal.mailTpl.confirmed': 'Booking confirmed (incl. .ics)',
+  'cal.mailTpl.reminder': 'Reminder email',
+  'cal.mailTpl.startCode': 'Delayed start code',
+  'cal.mailTpl.cancel': 'Cancellation email',
+  'cal.mailTpl.subjectPlaceholder': 'Custom subject (empty = default)',
+  'cal.mailTpl.bodyPlaceholder': 'Custom email body (empty = default)',
+
+  'cal.texts.title': 'Custom texts on the calendar page',
+  'cal.texts.intro': 'Welcome message',
+  'cal.texts.rules': 'Rules / hints / equipment',
+  'cal.texts.rulesLabel': 'Rules & equipment',
+  'cal.texts.confirmation': 'Custom message after confirmation',
+  'cal.texts.footer': 'Custom footer (optional)',
+
+  'cal.media.title': 'Background image & media library (images & audio)',
+  'cal.media.saveFirstHint':
+    'Please save the calendar once before uploading images, audio files, or adding stages.',
+  'cal.media.saveNowBtn': 'Save now',
+  'cal.media.bgSelect': 'Calendar page background image',
+  'cal.media.noBg': '— No background image —',
+  'cal.media.uploadBtn': 'Upload image or sound',
+  'cal.media.formatsHint': 'JPG, PNG, WebP, GIF, MP3, WAV, OGG, M4A (max 10 MB, no SVG)',
+
+  'cal.stageType.start': 'Start stage',
+  'cal.stageType.waypoint': 'Waypoint',
+  'cal.stageType.hint': 'Help station',
+  'cal.stageType.final': 'Final stage',
+  'cal.stages.portalTitle': 'Stage portal (enter codeword / number)',
+  'cal.stages.openPortal': 'Open portal',
+  'cal.stages.printQrBtn': 'Print A4 QR sheet',
+  'cal.stages.empty':
+    'No stages created yet. Add a start stage, waypoints, help stations, or final stage above.',
+  'cal.stages.saved': 'Stage saved',
+  'cal.stages.deleteConfirm': 'Delete stage "{title}"?',
+  'cal.stages.sortOrder': 'Order',
+  'cal.stages.views': 'Views',
+  'cal.stages.activationCode': 'Codeword / number (optional)',
+  'cal.stages.activationCodePlaceholder': 'e.g. 4711 or OWL',
+  'cal.stages.caseSensitive': 'Case sensitive',
+  'cal.stages.requireAccessCode': 'Require start code / open window',
+  'cal.stages.body': 'Stage text / task',
+  'cal.stages.spoiler': 'Expandable spoiler / emergency hint (optional)',
+  'cal.stages.bgImage': 'Custom background image',
+  'cal.stages.bgFallback': 'Default (calendar background)',
+  'cal.stages.audio': 'Sound file (start/help/final)',
+  'cal.stages.noAudio': '— No sound file —',
+  'cal.stages.copyQrUrl': 'Copy QR link',
+
+  'cal.page.openStagePortal': 'Stage portal / enter codeword',
+  'cal.page.noBookingRequiredTitle': 'No reservation required',
+  'cal.page.noBookingRequiredText':
+    'This cache uses the stage portal with QR codes, codewords, and optionally an open play window.',
+
+  'cal.stagePage.portalSeo': 'Stage Portal – CacheBuilder',
+  'cal.stagePage.backToCalendar': 'Back to calendar',
+  'cal.stagePage.notFound': 'This stage could not be found.',
+  'cal.stagePage.codeNotFound': 'No stage matches that codeword.',
+  'cal.stagePage.lockedTitle': 'Access code required',
+  'cal.stagePage.lockNeedCode':
+    'Enter your booking start code (or the general code during the open time window) to unlock this stage.',
+  'cal.stagePage.lockInvalidCode':
+    'The code you entered is invalid or does not belong to an active booking.',
+  'cal.stagePage.lockOutsideWindow':
+    'The general access code is only valid during the open play window.',
+  'cal.stagePage.openHours': 'Open play hours',
+  'cal.stagePage.accessCodePlaceholder': 'Start code or general code…',
+  'cal.stagePage.accessCodeOptionalPlaceholder': 'Start code / general code (if protected)',
+  'cal.stagePage.unlockBtn': 'Unlock',
+  'cal.stagePage.bookSlotLink': 'Or reserve a free slot here',
+  'cal.stagePage.audioHeading': 'Play audio',
+  'cal.stagePage.spoilerToggle': 'Show spoiler / help hint',
+  'cal.stagePage.nextCodeTitle': 'Enter next codeword or number',
+  'cal.stagePage.portalHeading': 'Open stage by codeword',
+  'cal.stagePage.portalText':
+    'Enter a discovered number or codeword to open a waypoint, help station, or final stage.',
+  'cal.stagePage.stageCodePlaceholder': 'Codeword or number…',
+  'cal.stagePage.openStageBtn': 'Open stage',
 };
 
 export const translations: Record<Locale, Record<TranslationKey, string>> = {

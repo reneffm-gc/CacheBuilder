@@ -191,11 +191,11 @@ export function DashboardPage() {
     flash(t('dashboard.importSuccess', { title: imported.meta.title }));
   };
 
-  const handleSaveCalendar = async (cal: BookingCalendar) => {
+  const handleSaveCalendar = async (cal: BookingCalendar): Promise<BookingCalendar> => {
     const saved = await calendarRepository.saveCalendar(cal);
-    setEditingCalendar(null);
     await loadCalendars();
     flash(t('cal.savedToast', { title: saved.title }));
+    return saved;
   };
 
   const handleDeleteCalendar = async (cal: BookingCalendar) => {

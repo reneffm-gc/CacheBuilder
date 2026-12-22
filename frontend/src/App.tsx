@@ -8,6 +8,7 @@ import { flushOfflinePlayEvents } from './storage/offlineQueue';
 import { ThemeProvider } from './theme/ThemeContext';
 import { AuthPage } from './pages/AuthPage';
 import { BookingPage } from './pages/BookingPage';
+import { CalendarStagePage } from './pages/CalendarStagePage';
 import { DashboardPage } from './pages/DashboardPage';
 import { EditorPage } from './pages/EditorPage';
 import { ImprintPage } from './pages/ImprintPage';
@@ -123,6 +124,8 @@ export function App() {
             {/* Öffentlich ohne Login spielbar / buchbar */}
             <Route path="/play/:id" element={<PlayerPage />} />
             <Route path="/book/:slug" element={<BookingPage />} />
+            <Route path="/book/:slug/stages" element={<CalendarStagePage />} />
+            <Route path="/book/:slug/stage/:token" element={<CalendarStagePage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </AuthProvider>

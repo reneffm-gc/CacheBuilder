@@ -5,11 +5,14 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Booking;
 use App\Models\BookingCalendar;
+use App\Models\CalendarMediaFile;
+use App\Models\CalendarStage;
 use App\Models\Game;
 use App\Support\BookingMailService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
@@ -20,7 +23,8 @@ class BookingCalendarController extends Controller
         $ownerId = $request->user()->id;
         $nowUtc = now()->utc();
 
-        $calendars = BookingCalendar::where('owner_id', $ownerId)
+        $calendars = BookingCalendar::with('mediaFiles', 'stages')
+            ->where('owner_id', $ownerId)
             ->orderByDesc('updated_at')
             ->get()
             ->map(function (BookingCalendar $cal) use ($nowUtc) {
@@ -29,7 +33,7 @@ class BookingCalendarController extends Controller
                     ->where('slot_end_at', '>', $nowUtc)
                     ->count();
 
-                return $cal->toOwnerArray($upcoming);
+                return $cal->toOwnerArray($upcoming, $cal->stages->count());
             })
             ->values();
 
@@ -38,7 +42,7 @@ class BookingCalendarController extends Controller
 
     public function show(Request $request, string $id): JsonResponse
     {
-        $cal = BookingCalendar::find($id);
+        $cal = BookingCalendar::with('mediaFiles', 'stages')->find($id);
         if (! $cal) {
             return response()->json(['message' => 'Terminkalender nicht gefunden.'], 404);
         }
@@ -51,7 +55,7 @@ class BookingCalendarController extends Controller
             ->where('slot_end_at', '>', now()->utc())
             ->count();
 
-        return response()->json($cal->toOwnerArray($upcoming));
+        return response()->json($cal->toOwnerArray($upcoming, $cal->stages->count()));
     }
 
     public function store(Request $request): JsonResponse
@@ -77,7 +81,7 @@ class BookingCalendarController extends Controller
             ...$this->mapValidatedFields($data),
         ]);
 
-        return response()->json($cal->toOwnerArray(0), 201);
+        return response()->json($cal->fresh(['mediaFiles', 'stages'])->toOwnerArray(0, 0), 201);
     }
 
     public function update(Request $request, string $id): JsonResponse
@@ -103,9 +107,19 @@ class BookingCalendarController extends Controller
         $baseSlug = Str::slug($data['slug'] ?? $cal->slug) ?: 'termin';
         $slug = $this->makeUniqueSlug($baseSlug, $cal->id);
 
+        $fields = $this->mapValidatedFields($data);
+        if (! empty($fields['background_media_id'])) {
+            $validMedia = CalendarMediaFile::where('calendar_id', $cal->id)
+                ->where('id', $fields['background_media_id'])
+                ->exists();
+            if (! $validMedia) {
+                $fields['background_media_id'] = null;
+            }
+        }
+
         $cal->update([
             'slug' => $slug,
-            ...$this->mapValidatedFields($data),
+            ...$fields,
         ]);
 
         $upcoming = Booking::where('calendar_id', $cal->id)
@@ -113,7 +127,9 @@ class BookingCalendarController extends Controller
             ->where('slot_end_at', '>', now()->utc())
             ->count();
 
-        return response()->json($cal->fresh()->toOwnerArray($upcoming));
+        $fresh = $cal->fresh(['mediaFiles', 'stages']);
+
+        return response()->json($fresh->toOwnerArray($upcoming, $fresh->stages->count()));
     }
 
     public function destroy(Request $request, string $id): JsonResponse|Response
@@ -126,6 +142,7 @@ class BookingCalendarController extends Controller
             return response()->json(['message' => 'Kein Zugriff auf diesen Terminkalender.'], 403);
         }
 
+        Storage::disk('public')->deleteDirectory("calendars/{$cal->id}");
         $cal->delete();
 
         return response()->noContent();
@@ -251,10 +268,269 @@ class BookingCalendarController extends Controller
             ->where('slot_end_at', '>', $nowUtc)
             ->count();
 
+        $fresh = $cal->fresh(['mediaFiles', 'stages']);
+
         return response()->json([
             'notifiedCount' => $notified,
             'cancelledCount' => $cancelled,
-            'calendar' => $cal->fresh()->toOwnerArray($upcoming),
+            'calendar' => $fresh->toOwnerArray($upcoming, $fresh->stages->count()),
+        ]);
+    }
+
+    // --- Media endpoints ---
+
+    public function listMedia(Request $request, string $id): JsonResponse
+    {
+        $cal = BookingCalendar::find($id);
+        if (! $cal) {
+            return response()->json(['message' => 'Terminkalender nicht gefunden.'], 404);
+        }
+        if ($cal->owner_id !== $request->user()->id) {
+            return response()->json(['message' => 'Kein Zugriff auf diesen Terminkalender.'], 403);
+        }
+
+        $items = CalendarMediaFile::where('calendar_id', $cal->id)
+            ->orderByDesc('created_at')
+            ->get()
+            ->map(static fn (CalendarMediaFile $m) => $m->toFrontendArray())
+            ->values();
+
+        return response()->json(['media' => $items]);
+    }
+
+    public function uploadMedia(Request $request, string $id): JsonResponse
+    {
+        $cal = BookingCalendar::find($id);
+        if (! $cal) {
+            return response()->json(['message' => 'Terminkalender nicht gefunden.'], 404);
+        }
+        if ($cal->owner_id !== $request->user()->id) {
+            return response()->json(['message' => 'Kein Zugriff auf diesen Terminkalender.'], 403);
+        }
+
+        $request->validate([
+            'file' => [
+                'required',
+                'file',
+                'max:10240',
+                'mimes:jpg,jpeg,png,webp,gif,mp3,wav,ogg,m4a',
+            ],
+            'label' => ['nullable', 'string', 'max:200'],
+        ]);
+
+        $file = $request->file('file');
+        $mimeType = (string) ($file->getMimeType() ?? 'application/octet-stream');
+        $extension = strtolower((string) $file->getClientOriginalExtension());
+        if (str_contains(strtolower($mimeType), 'svg') || $extension === 'svg') {
+            return response()->json([
+                'message' => 'SVG-Dateien sind aus Sicherheitsgründen nicht erlaubt. Bitte nutze JPG, PNG, WebP oder GIF.',
+            ], 422);
+        }
+
+        $kind = str_starts_with($mimeType, 'audio/') ? 'audio' : 'image';
+        $originalName = $file->getClientOriginalName();
+        $label = $request->input('label') ?: pathinfo($originalName, PATHINFO_FILENAME);
+
+        $path = Storage::disk('public')->putFile("calendars/{$cal->id}", $file);
+
+        $media = CalendarMediaFile::create([
+            'id' => 'cmed_'.strtolower(Str::random(10)),
+            'calendar_id' => $cal->id,
+            'kind' => $kind,
+            'label' => Str::limit((string) $label, 200, ''),
+            'mime_type' => $mimeType,
+            'original_name' => Str::limit($originalName, 255, ''),
+            'storage_path' => $path,
+            'size_bytes' => $file->getSize() ?: 0,
+        ]);
+
+        return response()->json($media->toFrontendArray(), 201);
+    }
+
+    public function deleteMedia(Request $request, string $id, string $mediaId): JsonResponse|Response
+    {
+        $cal = BookingCalendar::find($id);
+        if (! $cal) {
+            return response()->json(['message' => 'Terminkalender nicht gefunden.'], 404);
+        }
+        if ($cal->owner_id !== $request->user()->id) {
+            return response()->json(['message' => 'Kein Zugriff auf diesen Terminkalender.'], 403);
+        }
+
+        $media = CalendarMediaFile::where('calendar_id', $cal->id)->where('id', $mediaId)->first();
+        if (! $media) {
+            return response()->json(['message' => 'Mediendatei nicht gefunden.'], 404);
+        }
+
+        if ($cal->background_media_id === $media->id) {
+            $cal->background_media_id = null;
+            $cal->save();
+        }
+        CalendarStage::where('calendar_id', $cal->id)
+            ->where('background_media_id', $media->id)
+            ->update(['background_media_id' => null]);
+        CalendarStage::where('calendar_id', $cal->id)
+            ->where('audio_media_id', $media->id)
+            ->update(['audio_media_id' => null]);
+
+        Storage::disk('public')->delete($media->storage_path);
+        $media->delete();
+
+        return response()->noContent();
+    }
+
+    // --- Stage endpoints ---
+
+    public function listStages(Request $request, string $id): JsonResponse
+    {
+        $cal = BookingCalendar::with('mediaFiles')->find($id);
+        if (! $cal) {
+            return response()->json(['message' => 'Terminkalender nicht gefunden.'], 404);
+        }
+        if ($cal->owner_id !== $request->user()->id) {
+            return response()->json(['message' => 'Kein Zugriff auf diesen Terminkalender.'], 403);
+        }
+
+        $mediaById = $cal->mediaFiles->keyBy('id');
+        $stages = CalendarStage::where('calendar_id', $cal->id)
+            ->orderBy('sort_order')
+            ->orderBy('created_at')
+            ->get()
+            ->map(static function (CalendarStage $s) use ($mediaById) {
+                $bgUrl = $s->background_media_id ? $mediaById->get($s->background_media_id)?->getUrl() : null;
+                $audioUrl = $s->audio_media_id ? $mediaById->get($s->audio_media_id)?->getUrl() : null;
+
+                return $s->toOwnerArray($bgUrl, $audioUrl);
+            })
+            ->values();
+
+        return response()->json(['stages' => $stages]);
+    }
+
+    public function storeStage(Request $request, string $id): JsonResponse
+    {
+        $cal = BookingCalendar::find($id);
+        if (! $cal) {
+            return response()->json(['message' => 'Terminkalender nicht gefunden.'], 404);
+        }
+        if ($cal->owner_id !== $request->user()->id) {
+            return response()->json(['message' => 'Kein Zugriff auf diesen Terminkalender.'], 403);
+        }
+
+        $data = $this->validateStage($request);
+        $bgId = $this->validCalendarMediaId($cal->id, $data['backgroundMediaId'] ?? null);
+        $audioId = $this->validCalendarMediaId($cal->id, $data['audioMediaId'] ?? null);
+
+        $stage = CalendarStage::create([
+            'id' => 'stg_'.strtolower(Str::random(10)),
+            'calendar_id' => $cal->id,
+            'stage_type' => $data['stageType'],
+            'sort_order' => (int) ($data['sortOrder'] ?? 0),
+            'title' => trim($data['title']),
+            'body' => (string) ($data['body'] ?? ''),
+            'spoiler_text' => (string) ($data['spoilerText'] ?? ''),
+            'qr_token' => strtolower(Str::random(16)),
+            'activation_code' => trim((string) ($data['activationCode'] ?? '')),
+            'code_case_sensitive' => (bool) ($data['codeCaseSensitive'] ?? false),
+            'require_access_code' => (bool) ($data['requireAccessCode'] ?? false),
+            'background_media_id' => $bgId,
+            'audio_media_id' => $audioId,
+        ]);
+
+        return response()->json($this->formatOwnerStage($stage), 201);
+    }
+
+    public function updateStage(Request $request, string $id, string $stageId): JsonResponse
+    {
+        $cal = BookingCalendar::find($id);
+        if (! $cal) {
+            return response()->json(['message' => 'Terminkalender nicht gefunden.'], 404);
+        }
+        if ($cal->owner_id !== $request->user()->id) {
+            return response()->json(['message' => 'Kein Zugriff auf diesen Terminkalender.'], 403);
+        }
+
+        $stage = CalendarStage::where('calendar_id', $cal->id)->where('id', $stageId)->first();
+        if (! $stage) {
+            return response()->json(['message' => 'Stage nicht gefunden.'], 404);
+        }
+
+        $data = $this->validateStage($request);
+        $stage->update([
+            'stage_type' => $data['stageType'],
+            'sort_order' => (int) ($data['sortOrder'] ?? $stage->sort_order),
+            'title' => trim($data['title']),
+            'body' => (string) ($data['body'] ?? ''),
+            'spoiler_text' => (string) ($data['spoilerText'] ?? ''),
+            'activation_code' => trim((string) ($data['activationCode'] ?? '')),
+            'code_case_sensitive' => (bool) ($data['codeCaseSensitive'] ?? false),
+            'require_access_code' => (bool) ($data['requireAccessCode'] ?? false),
+            'background_media_id' => $this->validCalendarMediaId($cal->id, $data['backgroundMediaId'] ?? null),
+            'audio_media_id' => $this->validCalendarMediaId($cal->id, $data['audioMediaId'] ?? null),
+        ]);
+
+        return response()->json($this->formatOwnerStage($stage->fresh()));
+    }
+
+    public function deleteStage(Request $request, string $id, string $stageId): JsonResponse|Response
+    {
+        $cal = BookingCalendar::find($id);
+        if (! $cal) {
+            return response()->json(['message' => 'Terminkalender nicht gefunden.'], 404);
+        }
+        if ($cal->owner_id !== $request->user()->id) {
+            return response()->json(['message' => 'Kein Zugriff auf diesen Terminkalender.'], 403);
+        }
+
+        $stage = CalendarStage::where('calendar_id', $cal->id)->where('id', $stageId)->first();
+        if (! $stage) {
+            return response()->json(['message' => 'Stage nicht gefunden.'], 404);
+        }
+
+        $stage->delete();
+
+        return response()->noContent();
+    }
+
+    private function validCalendarMediaId(string $calendarId, ?string $mediaId): ?string
+    {
+        if (! $mediaId) {
+            return null;
+        }
+        $exists = CalendarMediaFile::where('calendar_id', $calendarId)
+            ->where('id', $mediaId)
+            ->exists();
+
+        return $exists ? $mediaId : null;
+    }
+
+    private function formatOwnerStage(CalendarStage $stage): array
+    {
+        $bgUrl = $stage->background_media_id
+            ? CalendarMediaFile::find($stage->background_media_id)?->getUrl()
+            : null;
+        $audioUrl = $stage->audio_media_id
+            ? CalendarMediaFile::find($stage->audio_media_id)?->getUrl()
+            : null;
+
+        return $stage->toOwnerArray($bgUrl, $audioUrl);
+    }
+
+    private function validateStage(Request $request): array
+    {
+        return $request->validate([
+            'stageType' => ['required', 'string', Rule::in(['start', 'waypoint', 'hint', 'final'])],
+            'sortOrder' => ['nullable', 'integer', 'min:0', 'max:9999'],
+            'title' => ['required', 'string', 'max:200'],
+            'body' => ['nullable', 'string', 'max:10000'],
+            'spoilerText' => ['nullable', 'string', 'max:5000'],
+            'activationCode' => ['nullable', 'string', 'max:64'],
+            'codeCaseSensitive' => ['nullable', 'boolean'],
+            'requireAccessCode' => ['nullable', 'boolean'],
+            'backgroundMediaId' => ['nullable', 'string', 'max:64'],
+            'audioMediaId' => ['nullable', 'string', 'max:64'],
+        ], [
+            'title.required' => 'Bitte gib einen Titel für die Stage an.',
         ]);
     }
 
@@ -269,7 +545,25 @@ class BookingCalendarController extends Controller
             'meetingPoint' => ['nullable', 'string', 'max:300'],
             'timezone' => ['nullable', 'string', 'max:64'],
             'status' => ['nullable', 'string', Rule::in(['active', 'maintenance', 'paused'])],
+            'bookingEnabled' => ['nullable', 'boolean'],
             'maintenanceNote' => ['nullable', 'string', 'max:2000'],
+            'customTexts' => ['nullable', 'array'],
+            'customTexts.intro' => ['nullable', 'string', 'max:4000'],
+            'customTexts.rules' => ['nullable', 'string', 'max:4000'],
+            'customTexts.confirmation' => ['nullable', 'string', 'max:4000'],
+            'customTexts.footer' => ['nullable', 'string', 'max:1000'],
+            'emailTemplates' => ['nullable', 'array'],
+            'backgroundMediaId' => ['nullable', 'string', 'max:64'],
+            'openAccess' => ['nullable', 'array'],
+            'openAccess.enabled' => ['nullable', 'boolean'],
+            'openAccess.generalCode' => ['nullable', 'string', 'max:64'],
+            'openAccess.startDate' => ['nullable', 'string', 'max:10'],
+            'openAccess.endDate' => ['nullable', 'string', 'max:10'],
+            'openAccess.weekdays' => ['nullable', 'array'],
+            'openAccess.weekdays.*' => ['integer', 'min:0', 'max:6'],
+            'openAccess.startTime' => ['nullable', 'string', 'max:5'],
+            'openAccess.endTime' => ['nullable', 'string', 'max:5'],
+            'openAccess.note' => ['nullable', 'string', 'max:1000'],
             'slotDurationMinutes' => ['required', 'integer', 'min:15', 'max:720'],
             'bufferMinutes' => ['nullable', 'integer', 'min:0', 'max:240'],
             'maxTeamsPerSlot' => ['required', 'integer', 'min:1', 'max:20'],
@@ -306,6 +600,24 @@ class BookingCalendarController extends Controller
             $tz = 'Europe/Berlin';
         }
 
+        $customTexts = is_array($data['customTexts'] ?? null) ? $data['customTexts'] : [];
+        $rawTemplates = is_array($data['emailTemplates'] ?? null) ? $data['emailTemplates'] : [];
+        $cleanTemplates = [];
+        foreach (['confirm', 'confirmed', 'reminder', 'startCode', 'cancel'] as $key) {
+            $entry = is_array($rawTemplates[$key] ?? null) ? $rawTemplates[$key] : [];
+            $cleanTemplates[$key] = [
+                'subject' => Str::limit(trim((string) ($entry['subject'] ?? '')), 200, ''),
+                'body' => Str::limit(trim((string) ($entry['body'] ?? '')), 4000, ''),
+            ];
+        }
+
+        $rawOpen = is_array($data['openAccess'] ?? null) ? $data['openAccess'] : [];
+        $openWeekdays = array_values(array_unique(array_map(
+            'intval',
+            array_filter($rawOpen['weekdays'] ?? [0, 1, 2, 3, 4, 5, 6], static fn ($d) => is_numeric($d) && (int) $d >= 0 && (int) $d <= 6)
+        )));
+        sort($openWeekdays);
+
         return [
             'game_id' => ! empty($data['gameId']) ? $data['gameId'] : null,
             'title' => trim($data['title']),
@@ -314,7 +626,26 @@ class BookingCalendarController extends Controller
             'meeting_point' => trim((string) ($data['meetingPoint'] ?? '')),
             'timezone' => $tz,
             'status' => $data['status'] ?? 'active',
+            'booking_enabled' => (bool) ($data['bookingEnabled'] ?? true),
             'maintenance_note' => trim((string) ($data['maintenanceNote'] ?? '')),
+            'custom_texts_json' => [
+                'intro' => trim((string) ($customTexts['intro'] ?? '')),
+                'rules' => trim((string) ($customTexts['rules'] ?? '')),
+                'confirmation' => trim((string) ($customTexts['confirmation'] ?? '')),
+                'footer' => trim((string) ($customTexts['footer'] ?? '')),
+            ],
+            'email_templates_json' => $cleanTemplates,
+            'background_media_id' => ! empty($data['backgroundMediaId']) ? $data['backgroundMediaId'] : null,
+            'open_access_json' => [
+                'enabled' => (bool) ($rawOpen['enabled'] ?? false),
+                'generalCode' => trim((string) ($rawOpen['generalCode'] ?? '')),
+                'startDate' => trim((string) ($rawOpen['startDate'] ?? '')),
+                'endDate' => trim((string) ($rawOpen['endDate'] ?? '')),
+                'weekdays' => $openWeekdays,
+                'startTime' => trim((string) ($rawOpen['startTime'] ?? '00:00')),
+                'endTime' => trim((string) ($rawOpen['endTime'] ?? '23:59')),
+                'note' => trim((string) ($rawOpen['note'] ?? '')),
+            ],
             'slot_duration_minutes' => (int) $data['slotDurationMinutes'],
             'buffer_minutes' => (int) ($data['bufferMinutes'] ?? 0),
             'max_teams_per_slot' => (int) $data['maxTeamsPerSlot'],

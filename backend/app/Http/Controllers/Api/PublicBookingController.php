@@ -5,7 +5,9 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Booking;
 use App\Models\BookingCalendar;
+use App\Models\CalendarStage;
 use App\Support\BookingMailService;
+use App\Support\CalendarAccessService;
 use App\Support\CalendarSlotService;
 use App\Support\IcsGenerator;
 use App\Support\PowCaptchaService;
@@ -20,7 +22,7 @@ class PublicBookingController extends Controller
 {
     public function show(Request $request, string $slug): JsonResponse
     {
-        $cal = BookingCalendar::with('game:id,slug,status')->where('slug', $slug)->first();
+        $cal = BookingCalendar::with(['game:id,slug,status', 'mediaFiles', 'stages'])->where('slug', $slug)->first();
         if (! $cal) {
             return response()->json(['message' => 'Terminkalender nicht gefunden.'], 404);
         }
@@ -61,6 +63,15 @@ class PublicBookingController extends Controller
         } elseif ($cal->status === 'paused') {
             $value = $isEn ? 'Paused' : 'Pausiert';
             $color = '#64748b';
+        } elseif (! $cal->booking_enabled) {
+            $openActive = CalendarAccessService::isOpenAccessWindowActive(
+                $cal->getNormalizedOpenAccess(),
+                $cal->timezone ?: 'Europe/Berlin'
+            );
+            $value = $openActive
+                ? ($isEn ? 'Open' : 'Offen')
+                : ($isEn ? 'Closed' : 'Geschlossen');
+            $color = $openActive ? '#059669' : '#64748b';
         } else {
             $next = CalendarSlotService::findNextAvailableSlot($cal);
             if ($next) {
@@ -116,6 +127,12 @@ SVG;
         $cal = BookingCalendar::where('slug', $slug)->first();
         if (! $cal) {
             return response()->json(['message' => 'Terminkalender nicht gefunden.'], 404);
+        }
+
+        if (! $cal->booking_enabled) {
+            return response()->json([
+                'message' => 'Für diesen Cache ist aktuell keine Terminbuchung aktiv.',
+            ], 422);
         }
 
         if ($cal->status !== 'active') {
@@ -361,5 +378,75 @@ SVG;
             'Content-Disposition' => 'attachment; filename="cache-termin.ics"',
             'X-Content-Type-Options' => 'nosniff',
         ]);
+    }
+
+    public function showStage(Request $request, string $slug, string $token): JsonResponse
+    {
+        $cal = BookingCalendar::with('mediaFiles', 'stages')->where('slug', $slug)->first();
+        if (! $cal) {
+            return response()->json(['message' => 'Terminkalender nicht gefunden.'], 404);
+        }
+
+        $stage = $cal->stages->firstWhere('qr_token', $token);
+        if (! $stage) {
+            return response()->json(['message' => 'Stage nicht gefunden.'], 404);
+        }
+
+        $accessCode = (string) ($request->header('X-Access-Code') ?: $request->query('code', ''));
+
+        return response()->json($this->buildPublicStageResponse($cal, $stage, $accessCode));
+    }
+
+    public function lookupStageByCode(Request $request, string $slug): JsonResponse
+    {
+        $cal = BookingCalendar::with('mediaFiles', 'stages')->where('slug', $slug)->first();
+        if (! $cal) {
+            return response()->json(['message' => 'Terminkalender nicht gefunden.'], 404);
+        }
+
+        $stageCode = trim((string) $request->input('stageCode', ''));
+        if ($stageCode === '') {
+            return response()->json(['message' => 'Bitte gib ein Codewort oder eine Nummer ein.'], 422);
+        }
+
+        $accessCode = trim((string) ($request->input('accessCode') ?? $request->header('X-Access-Code') ?? ''));
+
+        $stage = $cal->stages->first(static function (CalendarStage $s) use ($stageCode) {
+            $expected = trim((string) $s->activation_code);
+            if ($expected === '') {
+                return false;
+            }
+
+            return $s->code_case_sensitive
+                ? hash_equals($expected, $stageCode)
+                : strcasecmp($expected, $stageCode) === 0;
+        });
+
+        if (! $stage) {
+            return response()->json(['message' => 'Zu diesem Codewort wurde keine Station gefunden.'], 404);
+        }
+
+        return response()->json($this->buildPublicStageResponse($cal, $stage, $accessCode));
+    }
+
+    private function buildPublicStageResponse(
+        BookingCalendar $cal,
+        CalendarStage $stage,
+        string $accessCode
+    ): array {
+        $access = CalendarAccessService::verifyStageAccess($cal, $stage, $accessCode);
+        $mediaById = $cal->mediaFiles->keyBy('id');
+        $bgUrl = $stage->background_media_id
+            ? $mediaById->get($stage->background_media_id)?->getUrl()
+            : $cal->getBackgroundMediaUrl();
+        $audioUrl = $stage->audio_media_id
+            ? $mediaById->get($stage->audio_media_id)?->getUrl()
+            : null;
+
+        if ($access['allowed']) {
+            $stage->increment('views_count');
+        }
+
+        return $stage->toPublicArray($cal, $access['allowed'], $bgUrl, $audioUrl, $access['reason']);
     }
 }

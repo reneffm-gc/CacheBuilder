@@ -25,6 +25,54 @@ class BookingMailService
         return "{$booking->slot_date} {$booking->slot_time}";
     }
 
+    private static function templateVars(
+        BookingCalendar $calendar,
+        Booking $booking,
+        array $extra = []
+    ): array {
+        $start = $booking->slot_start_at?->copy()->setTimezone($calendar->timezone ?: 'Europe/Berlin');
+        $dateFormatted = $start
+            ? ($booking->locale === 'en' ? $start->format('Y-m-d') : $start->format('d.m.Y'))
+            : $booking->slot_date;
+        $timeFormatted = $start ? $start->format('H:i') : $booking->slot_time;
+
+        return array_merge([
+            'team' => $booking->player_name,
+            'team_size' => (string) $booking->team_size,
+            'datum' => $dateFormatted,
+            'uhrzeit' => $timeFormatted,
+            'termin' => self::formatSlot($calendar, $booking),
+            'startcode' => '',
+            'treffpunkt' => $calendar->meeting_point,
+            'cache' => $calendar->title,
+            'gc_code' => $calendar->gc_code,
+            'bestaetigen_link' => '',
+            'storno_link' => self::baseUrl()."/book/{$calendar->slug}?cancel=".urlencode($booking->manage_token),
+            'stages_link' => self::baseUrl()."/book/{$calendar->slug}/stages",
+            'grund' => '',
+        ], $extra);
+    }
+
+    private static function applyCustomTemplate(
+        BookingCalendar $calendar,
+        string $key,
+        string $defaultSubject,
+        string $defaultBody,
+        array $vars
+    ): array {
+        $templates = $calendar->getNormalizedEmailTemplates();
+        $custom = $templates[$key] ?? ['subject' => '', 'body' => ''];
+
+        $subject = $custom['subject'] !== ''
+            ? CalendarAccessService::renderTemplate($custom['subject'], $vars)
+            : $defaultSubject;
+        $body = $custom['body'] !== ''
+            ? CalendarAccessService::renderTemplate($custom['body'], $vars)
+            : $defaultBody;
+
+        return [$subject, $body];
+    }
+
     private static function sendMail(
         string $to,
         string $subject,
@@ -58,8 +106,8 @@ class BookingMailService
         $minutes = (int) $calendar->pending_expire_minutes;
 
         if ($isEn) {
-            $subject = "CacheBuilder – Please confirm your booking: {$calendar->title}";
-            $body = "Hello {$booking->player_name},\n\n"
+            $defaultSubject = "CacheBuilder – Please confirm your booking: {$calendar->title}";
+            $defaultBody = "Hello {$booking->player_name},\n\n"
                 ."Thank you for booking a slot for \"{$calendar->title}\"{$gc}.\n"
                 ."Date & time: {$slot}\n"
                 ."Team size: {$booking->team_size}\n\n"
@@ -68,8 +116,8 @@ class BookingMailService
                 ."Otherwise the slot will be released automatically.\n\n"
                 ."Best regards,\nCacheBuilder (cachebuilder.de)";
         } else {
-            $subject = "CacheBuilder – Bitte bestätige deinen Termin: {$calendar->title}";
-            $body = "Hallo {$booking->player_name},\n\n"
+            $defaultSubject = "CacheBuilder – Bitte bestätige deinen Termin: {$calendar->title}";
+            $defaultBody = "Hallo {$booking->player_name},\n\n"
                 ."vielen Dank für deine Reservierung für „{$calendar->title}“{$gc}.\n"
                 ."Termin: {$slot}\n"
                 ."Teamgröße: {$booking->team_size}\n\n"
@@ -78,6 +126,11 @@ class BookingMailService
                 ."Andernfalls wird der Zeitslot automatisch wieder freigegeben.\n\n"
                 ."Viele Grüße,\nCacheBuilder (cachebuilder.de)";
         }
+
+        $vars = self::templateVars($calendar, $booking, [
+            'bestaetigen_link' => $confirmUrl,
+        ]);
+        [$subject, $body] = self::applyCustomTemplate($calendar, 'confirm', $defaultSubject, $defaultBody, $vars);
 
         self::sendMail($booking->player_email, $subject, $body);
     }
@@ -109,8 +162,8 @@ class BookingMailService
             : '';
 
         if ($isEn) {
-            $subject = "CacheBuilder – Booking confirmed: {$calendar->title}";
-            $body = "Hello {$booking->player_name},\n\n"
+            $defaultSubject = "CacheBuilder – Booking confirmed: {$calendar->title}";
+            $defaultBody = "Hello {$booking->player_name},\n\n"
                 ."Your booking for \"{$calendar->title}\"{$gc} is confirmed!\n\n"
                 ."Date & time: {$slot}\n"
                 .$meetingLine
@@ -120,8 +173,8 @@ class BookingMailService
                 ."Need to cancel? Use your personal link:\n{$manageUrl}\n\n"
                 ."Have fun caching!\nCacheBuilder (cachebuilder.de)";
         } else {
-            $subject = "CacheBuilder – Termin bestätigt: {$calendar->title}";
-            $body = "Hallo {$booking->player_name},\n\n"
+            $defaultSubject = "CacheBuilder – Termin bestätigt: {$calendar->title}";
+            $defaultBody = "Hallo {$booking->player_name},\n\n"
                 ."dein Termin für „{$calendar->title}“{$gc} ist bestätigt!\n\n"
                 ."Termin: {$slot}\n"
                 .$meetingLine
@@ -131,6 +184,11 @@ class BookingMailService
                 ."Falls du doch nicht kannst, kannst du den Termin hier stornieren:\n{$manageUrl}\n\n"
                 ."Viel Spaß beim Cachen!\nCacheBuilder (cachebuilder.de)";
         }
+
+        $vars = self::templateVars($calendar, $booking, [
+            'startcode' => ($includeStartCode && $booking->start_code) ? $booking->start_code : '',
+        ]);
+        [$subject, $body] = self::applyCustomTemplate($calendar, 'confirmed', $defaultSubject, $defaultBody, $vars);
 
         self::sendMail($booking->player_email, $subject, $body, $ics);
     }
@@ -152,8 +210,8 @@ class BookingMailService
             : '';
 
         if ($isEn) {
-            $subject = "CacheBuilder – Reminder: {$calendar->title}";
-            $body = "Hello {$booking->player_name},\n\n"
+            $defaultSubject = "CacheBuilder – Reminder: {$calendar->title}";
+            $defaultBody = "Hello {$booking->player_name},\n\n"
                 ."Reminder for your upcoming cache slot:\n"
                 ."Cache: {$calendar->title}\n"
                 ."Date & time: {$slot}\n"
@@ -162,8 +220,8 @@ class BookingMailService
                 ."\nManage / cancel booking:\n{$manageUrl}\n\n"
                 ."Have fun!\nCacheBuilder (cachebuilder.de)";
         } else {
-            $subject = "CacheBuilder – Erinnerung: {$calendar->title}";
-            $body = "Hallo {$booking->player_name},\n\n"
+            $defaultSubject = "CacheBuilder – Erinnerung: {$calendar->title}";
+            $defaultBody = "Hallo {$booking->player_name},\n\n"
                 ."kurze Erinnerung an deinen gebuchten Cache-Termin:\n"
                 ."Cache: {$calendar->title}\n"
                 ."Termin: {$slot}\n"
@@ -172,6 +230,11 @@ class BookingMailService
                 ."\nFalls etwas dazwischenkommt, bitte rechtzeitig stornieren:\n{$manageUrl}\n\n"
                 ."Viel Spaß!\nCacheBuilder (cachebuilder.de)";
         }
+
+        $vars = self::templateVars($calendar, $booking, [
+            'startcode' => ($includeStartCode && $booking->start_code) ? $booking->start_code : '',
+        ]);
+        [$subject, $body] = self::applyCustomTemplate($calendar, 'reminder', $defaultSubject, $defaultBody, $vars);
 
         self::sendMail($booking->player_email, $subject, $body);
     }
@@ -185,18 +248,23 @@ class BookingMailService
         $slot = self::formatSlot($calendar, $booking);
 
         if ($isEn) {
-            $subject = "CacheBuilder – Your start code for {$calendar->title}";
-            $body = "Hello {$booking->player_name},\n\n"
+            $defaultSubject = "CacheBuilder – Your start code for {$calendar->title}";
+            $defaultBody = "Hello {$booking->player_name},\n\n"
                 ."Here is your start code for \"{$calendar->title}\" ({$slot}):\n\n"
                 ."Start code: {$booking->start_code}\n\n"
                 ."Have a great adventure!\nCacheBuilder (cachebuilder.de)";
         } else {
-            $subject = "CacheBuilder – Dein Startcode für {$calendar->title}";
-            $body = "Hallo {$booking->player_name},\n\n"
+            $defaultSubject = "CacheBuilder – Dein Startcode für {$calendar->title}";
+            $defaultBody = "Hallo {$booking->player_name},\n\n"
                 ."hier ist dein Startcode für „{$calendar->title}“ ({$slot}):\n\n"
                 ."Startcode: {$booking->start_code}\n\n"
                 ."Viel Erfolg und Spaß!\nCacheBuilder (cachebuilder.de)";
         }
+
+        $vars = self::templateVars($calendar, $booking, [
+            'startcode' => $booking->start_code,
+        ]);
+        [$subject, $body] = self::applyCustomTemplate($calendar, 'startCode', $defaultSubject, $defaultBody, $vars);
 
         self::sendMail($booking->player_email, $subject, $body);
     }
@@ -214,18 +282,23 @@ class BookingMailService
             : '';
 
         if ($isEn) {
-            $subject = "CacheBuilder – Booking cancelled: {$calendar->title}";
+            $defaultSubject = "CacheBuilder – Booking cancelled: {$calendar->title}";
             $intro = $byOwner
                 ? "Your booking for \"{$calendar->title}\" ({$slot}) has been cancelled by the cache owner."
                 : "Your booking for \"{$calendar->title}\" ({$slot}) has been cancelled as requested.";
-            $body = "Hello {$booking->player_name},\n\n{$intro}\n{$reasonLine}\nBest regards,\nCacheBuilder (cachebuilder.de)";
+            $defaultBody = "Hello {$booking->player_name},\n\n{$intro}\n{$reasonLine}\nBest regards,\nCacheBuilder (cachebuilder.de)";
         } else {
-            $subject = "CacheBuilder – Termin storniert: {$calendar->title}";
+            $defaultSubject = "CacheBuilder – Termin storniert: {$calendar->title}";
             $intro = $byOwner
                 ? "dein Termin für „{$calendar->title}“ ({$slot}) wurde vom Cache-Owner storniert."
                 : "dein Termin für „{$calendar->title}“ ({$slot}) wurde wie gewünscht storniert.";
-            $body = "Hallo {$booking->player_name},\n\n{$intro}\n{$reasonLine}\nViele Grüße,\nCacheBuilder (cachebuilder.de)";
+            $defaultBody = "Hallo {$booking->player_name},\n\n{$intro}\n{$reasonLine}\nViele Grüße,\nCacheBuilder (cachebuilder.de)";
         }
+
+        $vars = self::templateVars($calendar, $booking, [
+            'grund' => $reason,
+        ]);
+        [$subject, $body] = self::applyCustomTemplate($calendar, 'cancel', $defaultSubject, $defaultBody, $vars);
 
         self::sendMail($booking->player_email, $subject, $body);
     }
