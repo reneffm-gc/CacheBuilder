@@ -187,6 +187,39 @@ export const de = {
     'Ungültige JSON-Datei: Es fehlen Pflichtfelder (meta.title, zones).',
   'dashboard.importSuccess': '„{title}“ wurde importiert.',
   'dashboard.importError': 'Fehler beim Lesen der JSON-Datei.',
+  'importModal.title': 'Spiel importieren',
+  'importModal.subtitle':
+    'Lade entweder einen CacheBuilder-Export (.json) oder ein Urwigo-Projekt (.urwigo / .zip mit Bildern) hoch.',
+  'importModal.jsonTitle': 'CacheBuilder JSON (.json)',
+  'importModal.jsonDesc':
+    'Importiert ein zuvor aus CacheBuilder exportiertes Spiel vollständig als Entwurf.',
+  'importModal.urwigoTitle': 'Urwigo-Projekt (.urwigo / .zip)',
+  'importModal.urwigoDesc':
+    'Konvertiert Zonen, Gegenstände, Charaktere, Aufgaben, Fragen, Dialoge und Standard-Regeln automatisch als Entwurf.',
+  'importModal.urwigoHint':
+    'Tipp: Packe deine .urwigo-Datei und die zugehörigen Bilder/Audios zusammen in eine .zip-Datei, damit Medien direkt übernommen werden.',
+  'importModal.chooseFile': 'Datei auswählen',
+  'importModal.importing': 'Import läuft…',
+  'importModal.reportTitle': 'Urwigo-Import abgeschlossen',
+  'importModal.reportSuccess':
+    '„{title}“ wurde als Entwurf angelegt. Prüfe den Import-Bericht unten und kontrolliere das Spiel anschließend im Editor/Simulator.',
+  'importModal.statsZones': 'Zonen',
+  'importModal.statsItems': 'Gegenstände',
+  'importModal.statsChars': 'Charaktere',
+  'importModal.statsTasks': 'Aufgaben',
+  'importModal.statsInputs': 'Fragen',
+  'importModal.statsDialogs': 'Dialoge',
+  'importModal.statsRules': 'Regeln',
+  'importModal.statsMedia': 'Medien',
+  'importModal.missingMediaTitle': 'Fehlende Mediendateien ({count})',
+  'importModal.missingMediaHint':
+    'Diese Dateien wurden im Projekt referenziert, waren aber nicht enthalten. Du kannst sie im Editor unter „Medien“ nachladen.',
+  'importModal.warningsTitle': 'Hinweise zur Nachbearbeitung',
+  'importModal.openEditor': 'Im Editor öffnen',
+  'importModal.errorNoUrwigoInZip':
+    'Im ZIP-Archiv wurde keine .urwigo-Datei gefunden.',
+  'importModal.errorInvalidUrwigo':
+    'Die Datei konnte nicht als gültiges Urwigo-Projekt gelesen werden.',
   'dashboard.loading': 'Spiele werden geladen…',
   'dashboard.emptyTitle': 'Noch keine Spiele vorhanden',
   'dashboard.emptyText': 'Lege ein neues Spiel an oder lade das spielbare Demo-Spiel.',
@@ -1283,6 +1316,39 @@ export const en: Record<TranslationKey, string> = {
     'Invalid JSON file: required fields are missing (meta.title, zones).',
   'dashboard.importSuccess': '"{title}" was imported.',
   'dashboard.importError': 'Error reading JSON file.',
+  'importModal.title': 'Import game',
+  'importModal.subtitle':
+    'Upload either a CacheBuilder export (.json) or an Urwigo project (.urwigo / .zip with images).',
+  'importModal.jsonTitle': 'CacheBuilder JSON (.json)',
+  'importModal.jsonDesc':
+    'Imports a previously exported CacheBuilder game directly as a draft.',
+  'importModal.urwigoTitle': 'Urwigo project (.urwigo / .zip)',
+  'importModal.urwigoDesc':
+    'Automatically converts zones, items, characters, tasks, questions, dialogs, and standard rules as a draft.',
+  'importModal.urwigoHint':
+    'Tip: Zip your .urwigo file together with its image/audio files so media assets are imported automatically.',
+  'importModal.chooseFile': 'Choose file',
+  'importModal.importing': 'Importing…',
+  'importModal.reportTitle': 'Urwigo import complete',
+  'importModal.reportSuccess':
+    '"{title}" was created as a draft. Review the import report below and test the game in the Editor/Simulator.',
+  'importModal.statsZones': 'Zones',
+  'importModal.statsItems': 'Items',
+  'importModal.statsChars': 'Characters',
+  'importModal.statsTasks': 'Tasks',
+  'importModal.statsInputs': 'Questions',
+  'importModal.statsDialogs': 'Dialogs',
+  'importModal.statsRules': 'Rules',
+  'importModal.statsMedia': 'Media',
+  'importModal.missingMediaTitle': 'Missing media files ({count})',
+  'importModal.missingMediaHint':
+    'These files were referenced in the project but not found. You can upload them later in the Editor under "Media".',
+  'importModal.warningsTitle': 'Notes for manual review',
+  'importModal.openEditor': 'Open in editor',
+  'importModal.errorNoUrwigoInZip':
+    'No .urwigo file was found inside the ZIP archive.',
+  'importModal.errorInvalidUrwigo':
+    'The file could not be read as a valid Urwigo project.',
   'dashboard.loading': 'Loading games…',
   'dashboard.emptyTitle': 'No games yet',
   'dashboard.emptyText': 'Create a new game or load the playable demo game.',

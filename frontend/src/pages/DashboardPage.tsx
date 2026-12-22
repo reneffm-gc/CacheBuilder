@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   Backpack,
@@ -28,6 +28,7 @@ import { AdminAnalyticsPanel } from '../components/AdminAnalyticsPanel';
 import { AdminMailPanel } from '../components/AdminMailPanel';
 import { AdminUsersPanel } from '../components/AdminUsersPanel';
 import { CompletionsModal } from '../components/CompletionsModal';
+import { ImportGameModal } from '../components/ImportGameModal';
 import { Layout } from '../components/Layout';
 import { usePageSeo } from '../hooks/usePageSeo';
 import { createDemoGame } from '../engine/sampleGame';
@@ -53,7 +54,7 @@ export function DashboardPage() {
     canonicalPath: '/',
     robots: 'noindex, nofollow',
   });
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [showImportModal, setShowImportModal] = useState(false);
   const [games, setGames] = useState<GameDefinition[]>([]);
   const [loading, setLoading] = useState(true);
   const [feedback, setFeedback] = useState<string | null>(null);
@@ -161,34 +162,9 @@ export function DashboardPage() {
     URL.revokeObjectURL(url);
   };
 
-  const handleImport = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    event.target.value = '';
-    if (!file) return;
-    try {
-      const text = await file.text();
-      const parsed = JSON.parse(text) as Partial<GameDefinition>;
-      if (
-        !parsed ||
-        typeof parsed !== 'object' ||
-        !parsed.meta?.title ||
-        !Array.isArray(parsed.zones)
-      ) {
-        flash(t('dashboard.importInvalid'));
-        return;
-      }
-      const imported = normalizeGameDefinition({
-        ...createEmptyGame(parsed.meta.title),
-        ...(parsed as GameDefinition),
-        id: parsed.id || generateId('game'),
-        slug: parsed.slug || generateId('spiel'),
-      });
-      await gameRepository.saveGame(imported);
-      await loadGames();
-      flash(t('dashboard.importSuccess', { title: imported.meta.title }));
-    } catch {
-      flash(t('dashboard.importError'));
-    }
+  const handleImported = async (imported: GameDefinition) => {
+    await loadGames();
+    flash(t('dashboard.importSuccess', { title: imported.meta.title }));
   };
 
   return (
@@ -197,16 +173,9 @@ export function DashboardPage() {
       subtitle={t('dashboard.subtitle')}
       actions={
         <>
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="application/json,.json"
-            onChange={handleImport}
-            className="hidden"
-          />
           <button
             type="button"
-            onClick={() => fileInputRef.current?.click()}
+            onClick={() => setShowImportModal(true)}
             className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
           >
             <Upload className="h-4 w-4" />
@@ -561,6 +530,16 @@ export function DashboardPage() {
       )}
       {completionsGame && (
         <CompletionsModal game={completionsGame} onClose={() => setCompletionsGame(null)} />
+      )}
+      {showImportModal && (
+        <ImportGameModal
+          onClose={() => setShowImportModal(false)}
+          onImported={handleImported}
+          onOpenEditor={(gameId) => {
+            setShowImportModal(false);
+            navigate(`/editor/${gameId}`);
+          }}
+        />
       )}
     </Layout>
   );
