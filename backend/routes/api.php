@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\AdminMailController;
 use App\Http\Controllers\Api\AdminUserController;
+use App\Http\Controllers\Api\AnalyticsController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\GameController;
 use App\Http\Controllers\Api\MediaController;
@@ -22,6 +23,9 @@ Route::get('/settings/public', [SettingsController::class, 'publicSettings']);
 // Öffentlicher Player-Endpunkt (Spieler brauchen kein Konto)
 Route::get('/play/{slugOrId}', [PlayController::class, 'show']);
 Route::post('/play/{slugOrId}/events', [PlayController::class, 'recordEvent']);
+
+// Cookie-freie anonyme Reichweitenmessung
+Route::post('/analytics/visit', [AnalyticsController::class, 'recordVisit'])->middleware('throttle:120,1');
 
 // Geschützte Owner-Endpunkte (Laravel Sanctum)
 Route::middleware('auth:sanctum')->group(function () {
@@ -49,4 +53,5 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/admin/users', [AdminUserController::class, 'store']);
     Route::put('/admin/users/{id}', [AdminUserController::class, 'update']);
     Route::delete('/admin/users/{id}', [AdminUserController::class, 'destroy']);
+    Route::get('/admin/analytics', [AnalyticsController::class, 'summary']);
 });

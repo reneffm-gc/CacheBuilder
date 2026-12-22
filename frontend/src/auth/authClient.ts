@@ -51,6 +51,48 @@ export interface AdminMailSettings {
   requireEmailVerification: boolean;
 }
 
+export interface AnalyticsCounter {
+  pageviews: number;
+  visitors: number;
+}
+
+export interface AnalyticsDailyPoint {
+  date: string;
+  pageviews: number;
+  visitors: number;
+}
+
+export interface AnalyticsBreakdownItem {
+  value: string;
+  pageviews: number;
+  visitors: number;
+}
+
+export interface AdminAnalyticsSummary {
+  days: number;
+  overview: {
+    today: AnalyticsCounter;
+    last7Days: AnalyticsCounter;
+    last30Days: AnalyticsCounter;
+    total: AnalyticsCounter;
+  };
+  daily: AnalyticsDailyPoint[];
+  platform: {
+    usersCount: number;
+    gamesCount: number;
+    publishedGamesCount: number;
+    totalPlayStarts: number;
+    totalPlayCompletions: number;
+  };
+  breakdowns: {
+    devices: AnalyticsBreakdownItem[];
+    browsers: AnalyticsBreakdownItem[];
+    operatingSystems: AnalyticsBreakdownItem[];
+    countries: AnalyticsBreakdownItem[];
+    topPages: AnalyticsBreakdownItem[];
+  };
+}
+
 export interface AuthResponse {
   user: AuthUser;
   token: string;
@@ -391,5 +433,24 @@ export const authClient = {
       body: JSON.stringify({ currentPassword }),
     });
     setAuthToken(null);
+  },
+
+  async getAdminAnalytics(days = 30): Promise<AdminAnalyticsSummary> {
+    return authRequest<AdminAnalyticsSummary>(`/admin/analytics?days=${encodeURIComponent(days)}`);
+  },
+
+  recordPageVisit(path: string): void {
+    if (!isApiMode()) return;
+    void fetch(`${getApiBaseUrl()}/analytics/visit`, {
+      method: 'POST',
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ path }),
+      keepalive: true,
+    }).catch(() => {
+      // Statistik darf die Navigation niemals beeinträchtigen
+    });
   },
 };

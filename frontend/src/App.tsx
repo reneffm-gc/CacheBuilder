@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './auth/AuthContext';
+import { useVisitTracker } from './hooks/useVisitTracker';
 import { I18nProvider, useI18n } from './i18n/I18nContext';
 import { ThemeProvider } from './theme/ThemeContext';
 import { AuthPage } from './pages/AuthPage';
@@ -70,11 +71,17 @@ function PublicAuthRoute() {
   return <AuthPage />;
 }
 
+function VisitTracker() {
+  useVisitTracker();
+  return null;
+}
+
 export function App() {
   return (
     <ThemeProvider>
       <I18nProvider>
         <AuthProvider>
+          <VisitTracker />
           <Routes>
             <Route path="/login" element={<PublicAuthRoute />} />
             <Route path="/register" element={<PublicAuthRoute />} />

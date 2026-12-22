@@ -695,4 +695,78 @@ class CacheBuilderApiTest extends TestCase
             ->assertOk()
             ->assertJsonPath('verification.valid', false);
     }
+
+    public function test_analytics_records_visits_filters_bots_and_exposes_admin_summary(): void
+    {
+        $user = User::create([
+            'name' => 'NormalUser',
+            'email' => 'normal-stats@cachebuilder.de',
+            'password' => 'secret1234',
+        ]);
+        $admin = User::create([
+            'name' => 'AdminUser',
+            'email' => 'admin-stats@cachebuilder.de',
+            'password' => 'secret1234',
+            'is_admin' => true,
+        ]);
+
+        $userToken = $user->createToken('test')->plainTextToken;
+        $adminToken = $admin->createToken('test')->plainTextToken;
+
+        // 1. Android Chrome Smartphone (2x gleicher Besuch -> 2 Aufrufe, 1 Besucher)
+        $mobileUa = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36';
+        $this->withHeaders([
+            'User-Agent' => $mobileUa,
+            'Accept-Language' => 'de-DE,de;q=0.9',
+        ])->postJson('/api/analytics/visit', ['path' => '/'])->assertNoContent();
+        $this->withHeaders([
+            'User-Agent' => $mobileUa,
+            'Accept-Language' => 'de-DE,de;q=0.9',
+        ])->postJson('/api/analytics/visit', ['path' => '/'])->assertNoContent();
+
+        // 2. Windows Firefox Desktop mit GeoIP-Header AT
+        $desktopUa = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:128.0) Gecko/20100101 Firefox/128.0';
+        $this->withHeaders([
+            'User-Agent' => $desktopUa,
+            'CF-IPCountry' => 'AT',
+        ])->postJson('/api/analytics/visit', ['path' => '/play/demo'])->assertNoContent();
+
+        // 3. iPad Safari Tablet mit Accept-Language de-CH
+        $tabletUa = 'Mozilla/5.0 (iPad; CPU OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1';
+        $this->withHeaders([
+            'User-Agent' => $tabletUa,
+            'Accept-Language' => 'de-CH',
+        ])->postJson('/api/analytics/visit', ['path' => '/en'])->assertNoContent();
+
+        // 4. Bot darf nicht gezählt werden
+        $this->withHeaders([
+            'User-Agent' => 'Googlebot/2.1 (+http://www.google.com/bot.html)',
+        ])->postJson('/api/analytics/visit', ['path' => '/'])->assertNoContent();
+
+        // Normaler Benutzer -> 403
+        $this->app['auth']->forgetGuards();
+        $this->withHeader('Authorization', "Bearer {$userToken}")
+            ->getJson('/api/admin/analytics')
+            ->assertForbidden();
+
+        // Admin -> 200 mit korrekten Aufschlüsselungen
+        $this->app['auth']->forgetGuards();
+        $res = $this->withHeader('Authorization', "Bearer {$adminToken}")
+            ->getJson('/api/admin/analytics?days=30')
+            ->assertOk()
+            ->assertJsonPath('overview.today.pageviews', 4)
+            ->assertJsonPath('overview.today.visitors', 3);
+
+        $devices = collect($res->json('breakdowns.devices'))->pluck('value')->all();
+        $browsers = collect($res->json('breakdowns.browsers'))->pluck('value')->all();
+        $os = collect($res->json('breakdowns.operatingSystems'))->pluck('value')->all();
+        $countries = collect($res->json('breakdowns.countries'))->pluck('value')->all();
+        $pages = collect($res->json('breakdowns.topPages'))->pluck('value')->all();
+
+        $this->assertEqualsCanonicalizing(['mobile', 'desktop', 'tablet'], $devices);
+        $this->assertEqualsCanonicalizing(['Chrome', 'Firefox', 'Safari'], $browsers);
+        $this->assertEqualsCanonicalizing(['Android', 'Windows', 'iOS'], $os);
+        $this->assertEqualsCanonicalizing(['DE', 'AT', 'CH'], $countries);
+        $this->assertEqualsCanonicalizing(['/', '/play/demo', '/en'], $pages);
+    }
 }

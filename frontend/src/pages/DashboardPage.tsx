@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import { ApiError, authClient } from '../auth/authClient';
 import { useAuth } from '../auth/AuthContext';
+import { AdminAnalyticsPanel } from '../components/AdminAnalyticsPanel';
 import { AdminMailPanel } from '../components/AdminMailPanel';
 import { AdminUsersPanel } from '../components/AdminUsersPanel';
 import { CompletionsModal } from '../components/CompletionsModal';
@@ -64,6 +65,7 @@ export function DashboardPage() {
   const [savingSetting, setSavingSetting] = useState(false);
   const [showUserAdmin, setShowUserAdmin] = useState(false);
   const [showMailAdmin, setShowMailAdmin] = useState(false);
+  const [showAnalyticsAdmin, setShowAnalyticsAdmin] = useState(false);
 
   const loadGames = async () => {
     setLoading(true);
@@ -261,8 +263,25 @@ export function DashboardPage() {
               <button
                 type="button"
                 onClick={() => {
+                  setShowAnalyticsAdmin((open) => !open);
+                  setShowMailAdmin(false);
+                  setShowUserAdmin(false);
+                }}
+                className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold transition-colors ${
+                  showAnalyticsAdmin
+                    ? 'border-amber-400 bg-amber-200 text-amber-950'
+                    : 'border-amber-300 bg-white text-slate-800 hover:bg-amber-100'
+                }`}
+              >
+                <BarChart3 className="h-3.5 w-3.5" />
+                {t('admin.analytics.toggleBtn')}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
                   setShowMailAdmin((open) => !open);
                   setShowUserAdmin(false);
+                  setShowAnalyticsAdmin(false);
                 }}
                 className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold transition-colors ${
                   showMailAdmin
@@ -278,6 +297,7 @@ export function DashboardPage() {
                 onClick={() => {
                   setShowUserAdmin((open) => !open);
                   setShowMailAdmin(false);
+                  setShowAnalyticsAdmin(false);
                 }}
                 className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold transition-colors ${
                   showUserAdmin
@@ -307,6 +327,7 @@ export function DashboardPage() {
             </div>
           </div>
 
+          {showAnalyticsAdmin && <AdminAnalyticsPanel onToast={flash} />}
           {showUserAdmin && user && (
             <AdminUsersPanel currentUserId={user.id} onToast={flash} />
           )}

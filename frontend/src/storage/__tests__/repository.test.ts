@@ -282,6 +282,42 @@ describe('authClient & ApiGameRepository', () => {
     expect(fetchMock.mock.calls[3][1].method).toBe('DELETE');
   });
 
+  it('fetches admin analytics summary with Bearer token', async () => {
+    setAuthToken('tok_admin');
+    const sampleSummary = {
+      days: 30,
+      overview: {
+        today: { pageviews: 12, visitors: 5 },
+        last7Days: { pageviews: 40, visitors: 15 },
+        last30Days: { pageviews: 120, visitors: 42 },
+        total: { pageviews: 250, visitors: 90 },
+      },
+      daily: [{ date: '2026-12-22', pageviews: 12, visitors: 5 }],
+      platform: {
+        usersCount: 3,
+        gamesCount: 6,
+        publishedGamesCount: 4,
+        totalPlayStarts: 20,
+        totalPlayCompletions: 8,
+      },
+      breakdowns: {
+        devices: [{ value: 'mobile', pageviews: 8, visitors: 3 }],
+        browsers: [{ value: 'Chrome', pageviews: 8, visitors: 3 }],
+        operatingSystems: [{ value: 'Android', pageviews: 8, visitors: 3 }],
+        countries: [{ value: 'DE', pageviews: 12, visitors: 5 }],
+        topPages: [{ value: '/', pageviews: 7, visitors: 4 }],
+      },
+    };
+    const fetchMock = vi.fn().mockResolvedValueOnce(mockJsonResponse(200, sampleSummary));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const res = await authClient.getAdminAnalytics(30);
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/admin/analytics?days=30');
+    expect(fetchMock.mock.calls[0][1].headers.Authorization).toBe('Bearer tok_admin');
+    expect(res.overview.today.visitors).toBe(5);
+    expect(res.breakdowns.devices[0].value).toBe('mobile');
+  });
+
   it('solves Proof-of-Work captcha challenges and calls mail/verify endpoints', async () => {
     const salt = 'test-salt-123';
     const secret = 123;

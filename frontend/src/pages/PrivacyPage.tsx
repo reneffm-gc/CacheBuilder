@@ -174,6 +174,16 @@ function GermanPrivacyContent() {
             ohne Personenbezug, damit Cache-Owner sehen können, wie oft ein Abenteuer gespielt
             wurde (Art. 6 Abs. 1 lit. f DSGVO).
           </li>
+          <li>
+            <strong>Anonyme Reichweitenmessung (ohne Cookies):</strong> Zur Verbesserung des
+            Angebots erfassen wir beim Seitenaufruf anonymisierte Tagesstatistiken (aufgerufener
+            Pfad, Gerätetyp PC/Smartphone/Tablet, Browser, Betriebssystem sowie das
+            Herkunftsland/Region anhand von GeoIP-Headern oder Browser-Spracheinstellung). Zur
+            tagesbezogenen Besucherzählung wird kurzfristig ein nicht umkehrbarer Hash-Wert gebildet
+            und nach 2 Tagen gelöscht – es werden keine Cookies gesetzt, keine IP-Adressen
+            dauerhaft gespeichert und keine Drittanbieter-Tracker eingesetzt (Art. 6 Abs. 1 lit. f
+            DSGVO).
+          </li>
         </ul>
       </section>
 
@@ -364,6 +374,14 @@ function EnglishPrivacyContent() {
             game, the player sends an anonymous event (game ID, event type start/complete, optional
             duration in seconds, and a random completion code) with no personal data, so cache
             owners can see how often an adventure is played (Art. 6(1)(f) GDPR).
+          </li>
+          <li>
+            <strong>Anonymous reach measurement (cookie-free):</strong> To improve the platform, we
+            record anonymized daily statistics on page views (visited path, device type
+            desktop/mobile/tablet, browser, operating system, and country/region derived from GeoIP
+            headers or browser language settings). Daily unique visitors are counted using a
+            short-lived, non-reversible hash deleted after 2 days — no cookies, no persistent IP
+            storage, and no third-party tracking tools are used (Art. 6(1)(f) GDPR).
           </li>
         </ul>
       </section>
