@@ -145,6 +145,27 @@ describe('game runtime (Stufe 2)', () => {
     expect(state.visitedZoneIds).toContain('zone_lichtung');
   });
 
+  it('omits completionCode when meta.completionCodeEnabled is false', () => {
+    const game = createEmptyGame('Ohne-Code-Spiel');
+    game.meta.completionCodeEnabled = false;
+    game.rules = [
+      {
+        id: 'r_finish',
+        name: 'Beenden',
+        enabled: true,
+        trigger: { type: 'onGameStart' },
+        conditionMode: 'all',
+        conditions: [],
+        actions: [{ type: 'finishGame', title: 'Fertig', message: 'Geschafft!' }],
+      },
+    ];
+
+    const state = startGame(game);
+    expect(state.status).toBe('finished');
+    expect(state.finishInfo?.title).toBe('Fertig');
+    expect(state.finishInfo?.completionCode).toBeUndefined();
+  });
+
   it('supports minigameSolved condition (incl. negated), failed outcome and dismissCurrentMinigame', () => {
     const game = createEmptyGame('Minigame-Test');
     game.minigames = [

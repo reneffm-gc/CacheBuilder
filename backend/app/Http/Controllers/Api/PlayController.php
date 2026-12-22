@@ -60,9 +60,13 @@ class PlayController extends Controller
             $game->increment('starts_count');
         } else {
             $game->increment('completions_count');
+            $codeEnabled = data_get($game->definition_json, 'meta.completionCodeEnabled', true) !== false;
+            $rawCode = isset($validated['completionCode'])
+                ? strtoupper(trim($validated['completionCode']))
+                : '';
             DB::table('game_completions')->insert([
                 'game_id' => $game->id,
-                'completion_code' => $validated['completionCode'] ?? null,
+                'completion_code' => ($codeEnabled && $rawCode !== '') ? $rawCode : null,
                 'duration_seconds' => $validated['durationSeconds'] ?? null,
                 'completed_at' => now(),
             ]);

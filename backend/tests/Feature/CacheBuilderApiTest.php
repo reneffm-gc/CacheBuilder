@@ -622,4 +622,77 @@ class CacheBuilderApiTest extends TestCase
         $enResponse->assertOk();
         $this->assertSame([], $enResponse->headers->getCookies());
     }
+
+    public function test_owner_can_list_and_verify_completion_codes_and_respect_disable_flag(): void
+    {
+        $owner = User::create([
+            'name' => 'Owner',
+            'email' => 'owner-codes@cachebuilder.de',
+            'password' => 'secret1234',
+        ]);
+        $other = User::create([
+            'name' => 'Other',
+            'email' => 'other-codes@cachebuilder.de',
+            'password' => 'secret1234',
+        ]);
+
+        $ownerToken = $owner->createToken('test')->plainTextToken;
+        $otherToken = $other->createToken('test')->plainTextToken;
+
+        $payload = $this->sampleGamePayload('Code-Cache', 'published');
+        $this->withHeader('Authorization', "Bearer {$ownerToken}")
+            ->postJson('/api/games', $payload)
+            ->assertCreated();
+
+        $this->postJson('/api/play/test-cache/events', [
+            'type' => 'complete',
+            'completionCode' => 'cb-7k3m-9p',
+            'durationSeconds' => 420,
+        ])->assertOk();
+
+        $this->app['auth']->forgetGuards();
+        $this->withHeader('Authorization', "Bearer {$ownerToken}")
+            ->getJson('/api/games/game_test_001/completions')
+            ->assertOk()
+            ->assertJsonCount(1, 'completions')
+            ->assertJsonPath('completions.0.completionCode', 'CB-7K3M-9P');
+
+        $this->app['auth']->forgetGuards();
+        $this->withHeader('Authorization', "Bearer {$ownerToken}")
+            ->getJson('/api/games/game_test_001/completions?code=cb-7k3m-9p')
+            ->assertOk()
+            ->assertJsonPath('verification.valid', true)
+            ->assertJsonPath('verification.match.durationSeconds', 420);
+
+        $this->app['auth']->forgetGuards();
+        $this->withHeader('Authorization', "Bearer {$ownerToken}")
+            ->getJson('/api/games/game_test_001/completions?code=CB-XXXX-XX')
+            ->assertOk()
+            ->assertJsonPath('verification.valid', false)
+            ->assertJsonPath('verification.match', null);
+
+        $this->app['auth']->forgetGuards();
+        $this->withHeader('Authorization', "Bearer {$otherToken}")
+            ->getJson('/api/games/game_test_001/completions')
+            ->assertForbidden();
+
+        // Deaktivieren -> neue Abschlüsse speichern keinen Code
+        $payload['meta']['completionCodeEnabled'] = false;
+        $this->app['auth']->forgetGuards();
+        $this->withHeader('Authorization', "Bearer {$ownerToken}")
+            ->putJson('/api/games/game_test_001', $payload)
+            ->assertOk();
+
+        $this->postJson('/api/play/test-cache/events', [
+            'type' => 'complete',
+            'completionCode' => 'CB-FAKE-99',
+            'durationSeconds' => 180,
+        ])->assertOk();
+
+        $this->app['auth']->forgetGuards();
+        $this->withHeader('Authorization', "Bearer {$ownerToken}")
+            ->getJson('/api/games/game_test_001/completions?code=CB-FAKE-99')
+            ->assertOk()
+            ->assertJsonPath('verification.valid', false);
+    }
 }

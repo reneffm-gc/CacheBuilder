@@ -7,6 +7,7 @@ import {
   Download,
   Edit3,
   Gamepad2,
+  KeyRound,
   LayoutTemplate,
   Mail,
   MapPin,
@@ -25,6 +26,7 @@ import { ApiError, authClient } from '../auth/authClient';
 import { useAuth } from '../auth/AuthContext';
 import { AdminMailPanel } from '../components/AdminMailPanel';
 import { AdminUsersPanel } from '../components/AdminUsersPanel';
+import { CompletionsModal } from '../components/CompletionsModal';
 import { Layout } from '../components/Layout';
 import { usePageSeo } from '../hooks/usePageSeo';
 import { createDemoGame } from '../engine/sampleGame';
@@ -55,6 +57,7 @@ export function DashboardPage() {
   const [loading, setLoading] = useState(true);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [showTemplates, setShowTemplates] = useState(false);
+  const [completionsGame, setCompletionsGame] = useState<GameDefinition | null>(null);
 
   const isAdmin = Boolean(apiMode && user?.isAdmin);
   const [registrationEnabled, setRegistrationEnabled] = useState<boolean | null>(null);
@@ -435,16 +438,24 @@ export function DashboardPage() {
                         : t('dashboard.minigamePlural')}
                     </div>
                   )}
-                  <div className="col-span-2 inline-flex items-center justify-between gap-2 rounded-lg bg-emerald-50/70 px-2.5 py-1.5 text-emerald-800">
+                  <button
+                    type="button"
+                    onClick={() => setCompletionsGame(game)}
+                    title={t('dashboard.viewCodes')}
+                    className="col-span-2 inline-flex items-center justify-between gap-2 rounded-lg bg-emerald-50/70 px-2.5 py-1.5 text-emerald-800 hover:bg-emerald-100 transition-colors cursor-pointer"
+                  >
                     <span className="inline-flex items-center gap-1.5 font-medium">
                       <BarChart3 className="h-3.5 w-3.5 text-emerald-600" />
                       {t('dashboard.statsLabel')}
                     </span>
-                    <span className="font-mono text-[11px] font-bold">
-                      {game.stats?.startsCount ?? 0} {t('dashboard.startsLabel')} ·{' '}
-                      {game.stats?.completionsCount ?? 0} {t('dashboard.completionsLabel')}
+                    <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-bold">
+                      <span>
+                        {game.stats?.startsCount ?? 0} {t('dashboard.startsLabel')} ·{' '}
+                        {game.stats?.completionsCount ?? 0} {t('dashboard.completionsLabel')}
+                      </span>
+                      <KeyRound className="h-3 w-3 opacity-75" />
                     </span>
-                  </div>
+                  </button>
                 </div>
               </div>
 
@@ -526,6 +537,9 @@ export function DashboardPage() {
             </div>
           </div>
         </div>
+      )}
+      {completionsGame && (
+        <CompletionsModal game={completionsGame} onClose={() => setCompletionsGame(null)} />
       )}
     </Layout>
   );

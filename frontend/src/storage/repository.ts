@@ -14,6 +14,25 @@ export interface PlayEventPayload {
   durationSeconds?: number;
 }
 
+export interface CompletionRecord {
+  id: number;
+  completionCode: string | null;
+  durationSeconds: number | null;
+  completedAt: string;
+}
+
+export interface CompletionVerification {
+  code: string;
+  valid: boolean;
+  match: CompletionRecord | null;
+}
+
+export interface GameCompletionsResponse {
+  stats: { startsCount: number; completionsCount: number };
+  completions: CompletionRecord[];
+  verification: CompletionVerification | null;
+}
+
 export interface GameRepository {
   listGames(): Promise<GameDefinition[]>;
   getGame(idOrSlug: string): Promise<GameDefinition | null>;
@@ -23,11 +42,13 @@ export interface GameRepository {
   deleteGame(id: string): Promise<void>;
   uploadMedia?(gameId: string, file: File): Promise<MediaAsset>;
   recordPlayEvent(slugOrId: string, event: PlayEventPayload): Promise<void>;
+  getGameCompletions(gameId: string, verifyCode?: string): Promise<GameCompletionsResponse>;
 }
 
 const STORAGE_KEY = 'cachebuilder:games:v1';
+const LOCAL_COMPLETIONS_KEY = 'cachebuilder:completions:v1';
 
-class LocalGameRepository implements GameRepository {
+export class LocalGameRepository implements GameRepository {
   private readAll(): GameDefinition[] {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
@@ -89,19 +110,75 @@ class LocalGameRepository implements GameRepository {
     this.writeAll(games);
   }
 
+  private readCompletionsMap(): Record<string, CompletionRecord[]> {
+    try {
+      const raw = localStorage.getItem(LOCAL_COMPLETIONS_KEY);
+      if (!raw) return {};
+      const parsed = JSON.parse(raw);
+      return parsed && typeof parsed === 'object' ? (parsed as Record<string, CompletionRecord[]>) : {};
+    } catch {
+      return {};
+    }
+  }
+
+  private writeCompletionsMap(map: Record<string, CompletionRecord[]>): void {
+    localStorage.setItem(LOCAL_COMPLETIONS_KEY, JSON.stringify(map));
+  }
+
   async recordPlayEvent(slugOrId: string, event: PlayEventPayload): Promise<void> {
     const games = this.readAll();
     const idx = games.findIndex((g) => g.id === slugOrId || g.slug === slugOrId);
     if (idx < 0) return;
-    const current = games[idx].stats ?? { startsCount: 0, completionsCount: 0 };
+    const game = games[idx];
+    const current = game.stats ?? { startsCount: 0, completionsCount: 0 };
     games[idx] = {
-      ...games[idx],
+      ...game,
       stats: {
         startsCount: current.startsCount + (event.type === 'start' ? 1 : 0),
         completionsCount: current.completionsCount + (event.type === 'complete' ? 1 : 0),
       },
     };
     this.writeAll(games);
+
+    if (event.type === 'complete') {
+      const codeEnabled = game.meta.completionCodeEnabled !== false;
+      const normalizedCode = event.completionCode ? event.completionCode.trim().toUpperCase() : '';
+      const map = this.readCompletionsMap();
+      const list = map[game.id] ?? [];
+      list.unshift({
+        id: Date.now() + Math.floor(Math.random() * 1000),
+        completionCode: codeEnabled && normalizedCode ? normalizedCode : null,
+        durationSeconds: event.durationSeconds ?? null,
+        completedAt: new Date().toISOString(),
+      });
+      map[game.id] = list.slice(0, 100);
+      this.writeCompletionsMap(map);
+    }
+  }
+
+  async getGameCompletions(gameId: string, verifyCode?: string): Promise<GameCompletionsResponse> {
+    const game = await this.getGame(gameId);
+    const map = this.readCompletionsMap();
+    const list = (map[gameId] ?? []).slice(0, 100);
+    const normalized = verifyCode ? verifyCode.trim().toUpperCase() : '';
+    const match = normalized
+      ? list.find((item) => (item.completionCode ?? '').toUpperCase() === normalized) ?? null
+      : null;
+
+    return {
+      stats: {
+        startsCount: game?.stats?.startsCount ?? 0,
+        completionsCount: game?.stats?.completionsCount ?? 0,
+      },
+      completions: list,
+      verification: normalized
+        ? {
+            code: normalized,
+            valid: match !== null,
+            match,
+          }
+        : null,
+    };
   }
 }
 
@@ -242,6 +319,14 @@ export class ApiGameRepository implements GameRepository {
     } catch {
       // Statistik-Fehler dürfen das Spielen vor Ort niemals blockieren
     }
+  }
+
+  async getGameCompletions(gameId: string, verifyCode?: string): Promise<GameCompletionsResponse> {
+    const trimmed = verifyCode?.trim();
+    const query = trimmed ? `?code=${encodeURIComponent(trimmed)}` : '';
+    return this.request<GameCompletionsResponse>(
+      `/games/${encodeURIComponent(gameId)}/completions${query}`
+    );
   }
 }
 

@@ -582,11 +582,14 @@ function executeAction(
       );
     }
     case 'finishGame': {
+      const codeEnabled = game.meta.completionCodeEnabled !== false;
       const finishInfo: RuntimeFinishInfo = {
         title: action.title,
         message: action.message,
         finalCoordinates: action.finalCoordinates || game.meta.defaultFinalCoordinates || undefined,
-        completionCode: state.finishInfo?.completionCode || generateCompletionCode(),
+        completionCode: codeEnabled
+          ? state.finishInfo?.completionCode || generateCompletionCode()
+          : undefined,
       };
       return appendLog(
         {

@@ -338,6 +338,7 @@ export interface GameMeta {
   terrain: number;
   startLocation: LatLng;
   playAnywhere: boolean;
+  completionCodeEnabled?: boolean;
   defaultFinalCoordinates?: string;
   defaultFinishMessage?: string;
   createdAt: string;
@@ -445,6 +446,7 @@ export function createEmptyGame(title = 'Neues Geocaching-Spiel'): GameDefinitio
       terrain: 2,
       startLocation: { lat: 51.3127, lng: 9.4797 },
       playAnywhere: false,
+      completionCodeEnabled: true,
       defaultFinalCoordinates: '',
       defaultFinishMessage: 'Herzlichen Glückwunsch! Du hast das Spiel abgeschlossen.',
       createdAt: now,

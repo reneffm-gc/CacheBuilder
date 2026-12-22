@@ -4,9 +4,11 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Game;
+use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -37,6 +39,61 @@ class GameController extends Controller
         }
 
         return response()->json($game->toFrontendArray());
+    }
+
+    public function completions(Request $request, string $id): JsonResponse
+    {
+        $game = Game::find($id);
+
+        if (! $game) {
+            return response()->json(['message' => 'Spiel nicht gefunden.'], 404);
+        }
+
+        if ($game->owner_id !== $request->user()->id) {
+            return response()->json(['message' => 'Kein Zugriff auf dieses Spiel.'], 403);
+        }
+
+        $formatRow = static fn (object $row): array => [
+            'id' => (int) $row->id,
+            'completionCode' => $row->completion_code,
+            'durationSeconds' => $row->duration_seconds !== null ? (int) $row->duration_seconds : null,
+            'completedAt' => Carbon::parse($row->completed_at)->toIso8601String(),
+        ];
+
+        $items = DB::table('game_completions')
+            ->where('game_id', $game->id)
+            ->orderByDesc('completed_at')
+            ->orderByDesc('id')
+            ->limit(100)
+            ->get()
+            ->map($formatRow)
+            ->values();
+
+        $code = strtoupper(trim((string) $request->query('code', '')));
+        $verification = null;
+        if ($code !== '') {
+            $match = DB::table('game_completions')
+                ->where('game_id', $game->id)
+                ->whereRaw('UPPER(completion_code) = ?', [$code])
+                ->orderByDesc('completed_at')
+                ->orderByDesc('id')
+                ->first();
+
+            $verification = [
+                'code' => $code,
+                'valid' => $match !== null,
+                'match' => $match ? $formatRow($match) : null,
+            ];
+        }
+
+        return response()->json([
+            'stats' => [
+                'startsCount' => (int) $game->starts_count,
+                'completionsCount' => (int) $game->completions_count,
+            ],
+            'completions' => $items,
+            'verification' => $verification,
+        ]);
     }
 
     public function store(Request $request): JsonResponse

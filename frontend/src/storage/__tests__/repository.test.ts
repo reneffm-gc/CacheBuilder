@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, authClient, getAuthToken, setAuthToken } from '../../auth/authClient';
 import { sha256Hex, solvePowChallenge } from '../../auth/powSolver';
 import { createEmptyGame } from '../../engine/schema';
-import { ApiGameRepository } from '../repository';
+import { ApiGameRepository, LocalGameRepository } from '../repository';
 
 function mockJsonResponse(status: number, body?: unknown): Response {
   if (status === 204) {
@@ -158,6 +158,82 @@ describe('authClient & ApiGameRepository', () => {
     expect(fetchMock.mock.calls[0][0]).toBe('https://cachebuilder.de/api/play/my-cache/events');
     expect(fetchMock.mock.calls[0][1].method).toBe('POST');
     expect(fetchMock.mock.calls[0][1].headers.Authorization).toBeUndefined();
+  });
+
+  it('fetches and verifies completion codes via API repository', async () => {
+    setAuthToken('tok_owner');
+    const mockRes = {
+      stats: { startsCount: 4, completionsCount: 1 },
+      completions: [
+        {
+          id: 1,
+          completionCode: 'CB-7K3M-9P',
+          durationSeconds: 420,
+          completedAt: '2026-12-22T00:00:00Z',
+        },
+      ],
+      verification: {
+        code: 'CB-7K3M-9P',
+        valid: true,
+        match: {
+          id: 1,
+          completionCode: 'CB-7K3M-9P',
+          durationSeconds: 420,
+          completedAt: '2026-12-22T00:00:00Z',
+        },
+      },
+    };
+    const fetchMock = vi.fn().mockResolvedValueOnce(mockJsonResponse(200, mockRes));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const repo = new ApiGameRepository('https://cachebuilder.de/api');
+    const res = await repo.getGameCompletions('game_1', ' cb-7k3m-9p ');
+
+    expect(fetchMock.mock.calls[0][0]).toBe(
+      'https://cachebuilder.de/api/games/game_1/completions?code=cb-7k3m-9p'
+    );
+    expect(fetchMock.mock.calls[0][1].headers.Authorization).toBe('Bearer tok_owner');
+    expect(res.verification?.valid).toBe(true);
+  });
+
+  it('stores and verifies completion codes locally and respects disable flag', async () => {
+    const repo = new LocalGameRepository();
+    const game = createEmptyGame('Local-Code-Test');
+    await repo.saveGame(game);
+
+    await repo.recordPlayEvent(game.id, {
+      type: 'complete',
+      completionCode: 'cb-abcd-12',
+      durationSeconds: 185,
+    });
+
+    const validRes = await repo.getGameCompletions(game.id, 'CB-ABCD-12');
+    expect(validRes.stats.completionsCount).toBe(1);
+    expect(validRes.completions).toHaveLength(1);
+    expect(validRes.completions[0].completionCode).toBe('CB-ABCD-12');
+    expect(validRes.verification?.valid).toBe(true);
+    expect(validRes.verification?.match?.durationSeconds).toBe(185);
+
+    const invalidRes = await repo.getGameCompletions(game.id, 'CB-NOPE-00');
+    expect(invalidRes.verification?.valid).toBe(false);
+    expect(invalidRes.verification?.match).toBeNull();
+
+    // Deaktivieren -> neuer Abschluss speichert keinen Code
+    const latest = (await repo.getGame(game.id))!;
+    await repo.saveGame({
+      ...latest,
+      meta: { ...latest.meta, completionCodeEnabled: false },
+    });
+    await repo.recordPlayEvent(game.id, {
+      type: 'complete',
+      completionCode: 'CB-SKIP-99',
+      durationSeconds: 60,
+    });
+
+    const disabledRes = await repo.getGameCompletions(game.id, 'CB-SKIP-99');
+    expect(disabledRes.stats.completionsCount).toBe(2);
+    expect(disabledRes.completions[0].completionCode).toBeNull();
+    expect(disabledRes.verification?.valid).toBe(false);
   });
 
   it('calls admin user management endpoints with Bearer token', async () => {
