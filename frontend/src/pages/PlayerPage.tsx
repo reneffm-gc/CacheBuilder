@@ -32,6 +32,7 @@ import {
   WifiOff,
   Wrench,
   X,
+  ZoomIn,
 } from 'lucide-react';
 import { useAuth } from '../auth/AuthContext';
 import { LanguageSwitcher } from '../components/LanguageSwitcher';
@@ -150,8 +151,20 @@ export function PlayerPage() {
   const [hashRestoreError, setHashRestoreError] = useState<string | null>(null);
   const [transferToast, setTransferToast] = useState<string | null>(null);
   const [readAloud, setReadAloud] = useState<boolean>(() => loadTtsPreference());
+  const [lightboxImage, setLightboxImage] = useState<{ url: string; alt: string } | null>(null);
   const ttsSupported = isSpeechSupported();
   const lastSpokenRef = useRef<string>('');
+
+  useEffect(() => {
+    if (!lightboxImage) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setLightboxImage(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [lightboxImage]);
 
   useEffect(() => {
     const onOnline = () => setIsOnline(true);
@@ -1196,11 +1209,19 @@ export function PlayerPage() {
                             >
                               <div className="flex items-start gap-3">
                                 {imgUrl && (
-                                  <img
-                                    src={imgUrl}
-                                    alt={ch.name}
-                                    className="h-14 w-14 rounded-xl object-cover border border-blue-200 shrink-0"
-                                  />
+                                  <button
+                                    type="button"
+                                    onClick={() => setLightboxImage({ url: imgUrl, alt: ch.name })}
+                                    aria-label={t('player.zoomImage')}
+                                    title={t('player.zoomImage')}
+                                    className="group relative h-16 w-16 shrink-0 overflow-hidden rounded-xl border border-blue-200 bg-slate-100 p-0.5 cursor-zoom-in"
+                                  >
+                                    <img
+                                      src={imgUrl}
+                                      alt={ch.name}
+                                      className="h-full w-full rounded-lg object-contain"
+                                    />
+                                  </button>
                                 )}
                                 <div className="min-w-0 flex-1">
                                   <div className="text-sm font-bold text-slate-900">{ch.name}</div>
@@ -1245,11 +1266,19 @@ export function PlayerPage() {
                             >
                               <div className="flex items-start gap-3">
                                 {imgUrl && (
-                                  <img
-                                    src={imgUrl}
-                                    alt={it.name}
-                                    className="h-14 w-14 rounded-xl object-cover border border-amber-200 shrink-0"
-                                  />
+                                  <button
+                                    type="button"
+                                    onClick={() => setLightboxImage({ url: imgUrl, alt: it.name })}
+                                    aria-label={t('player.zoomImage')}
+                                    title={t('player.zoomImage')}
+                                    className="group relative h-16 w-16 shrink-0 overflow-hidden rounded-xl border border-amber-200 bg-slate-100 p-0.5 cursor-zoom-in"
+                                  >
+                                    <img
+                                      src={imgUrl}
+                                      alt={it.name}
+                                      className="h-full w-full rounded-lg object-contain"
+                                    />
+                                  </button>
                                 )}
                                 <div className="min-w-0 flex-1">
                                   <div className="text-sm font-bold text-slate-900">{it.name}</div>
@@ -1306,11 +1335,19 @@ export function PlayerPage() {
                   >
                     <div className="flex items-start gap-3">
                       {imgUrl && (
-                        <img
-                          src={imgUrl}
-                          alt={it.name}
-                          className="h-14 w-14 rounded-xl object-cover border border-emerald-200 shrink-0"
-                        />
+                        <button
+                          type="button"
+                          onClick={() => setLightboxImage({ url: imgUrl, alt: it.name })}
+                          aria-label={t('player.zoomImage')}
+                          title={t('player.zoomImage')}
+                          className="group relative h-16 w-16 shrink-0 overflow-hidden rounded-xl border border-emerald-200 bg-slate-100 p-0.5 cursor-zoom-in"
+                        >
+                          <img
+                            src={imgUrl}
+                            alt={it.name}
+                            className="h-full w-full rounded-lg object-contain"
+                          />
+                        </button>
                       )}
                       <div className="min-w-0 flex-1">
                         <div className="text-sm font-bold text-slate-900">{it.name}</div>
@@ -1535,17 +1572,32 @@ export function PlayerPage() {
 
       {!currentMessage && !currentMinigame && activeDialogDef && activeDialogNode && (
         <div className="fixed inset-0 z-[1100] flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-xl space-y-3">
+          <div className="w-full max-w-sm max-h-[90vh] overflow-y-auto rounded-2xl bg-white p-5 shadow-xl space-y-3">
             <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-fuchsia-600">
               <MessageSquare className="h-3.5 w-3.5" />
               {activeDialogNode.speaker || activeDialogDef.name}
             </div>
             {activeDialogImg && (
-              <img
-                src={activeDialogImg}
-                alt={activeDialogNode.speaker || activeDialogDef.name}
-                className="w-full max-h-44 object-cover rounded-xl border border-slate-200"
-              />
+              <button
+                type="button"
+                onClick={() =>
+                  setLightboxImage({
+                    url: activeDialogImg,
+                    alt: activeDialogNode.speaker || activeDialogDef.name,
+                  })
+                }
+                aria-label={t('player.zoomImage')}
+                className="group relative block w-full overflow-hidden rounded-xl border border-slate-200 bg-slate-100 p-1 cursor-zoom-in"
+              >
+                <img
+                  src={activeDialogImg}
+                  alt={activeDialogNode.speaker || activeDialogDef.name}
+                  className="mx-auto max-h-60 w-full object-contain rounded-lg"
+                />
+                <span className="pointer-events-none absolute right-2 bottom-2 inline-flex items-center gap-1 rounded-full bg-slate-900/70 px-2 py-0.5 text-[10px] font-medium text-white">
+                  <ZoomIn className="h-3 w-3" /> {t('player.tapToZoom')}
+                </span>
+              </button>
             )}
             <p className="text-sm leading-relaxed text-slate-900">{activeDialogNode.text}</p>
             <div className="space-y-2">
@@ -1577,16 +1629,26 @@ export function PlayerPage() {
 
       {!currentMessage && !currentMinigame && !activeDialogNode && currentInput && (
         <div className="fixed inset-0 z-[1100] flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-xl space-y-3">
+          <div className="w-full max-w-sm max-h-[90vh] overflow-y-auto rounded-2xl bg-white p-5 shadow-xl space-y-3">
             <div className="text-xs font-semibold uppercase tracking-wide text-violet-600">
               {currentInput.name}
             </div>
             {currentInputImg && (
-              <img
-                src={currentInputImg}
-                alt={currentInput.name}
-                className="w-full max-h-44 object-cover rounded-xl border border-slate-200"
-              />
+              <button
+                type="button"
+                onClick={() => setLightboxImage({ url: currentInputImg, alt: currentInput.name })}
+                aria-label={t('player.zoomImage')}
+                className="group relative block w-full overflow-hidden rounded-xl border border-slate-200 bg-slate-100 p-1 cursor-zoom-in"
+              >
+                <img
+                  src={currentInputImg}
+                  alt={currentInput.name}
+                  className="mx-auto max-h-60 w-full object-contain rounded-lg"
+                />
+                <span className="pointer-events-none absolute right-2 bottom-2 inline-flex items-center gap-1 rounded-full bg-slate-900/70 px-2 py-0.5 text-[10px] font-medium text-white">
+                  <ZoomIn className="h-3 w-3" /> {t('player.tapToZoom')}
+                </span>
+              </button>
             )}
             <p className="text-sm font-medium leading-relaxed text-slate-900">
               {currentInput.prompt}
@@ -1648,17 +1710,29 @@ export function PlayerPage() {
 
       {currentMessage && (
         <div className="fixed inset-0 z-[1100] flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-xl space-y-3">
+          <div className="w-full max-w-sm max-h-[90vh] overflow-y-auto rounded-2xl bg-white p-5 shadow-xl space-y-3">
             <div className="text-xs font-semibold uppercase tracking-wide text-emerald-600">
               {t('player.messageLabel')}
               {state.messageQueue.length > 1 ? ` (1/${state.messageQueue.length})` : ''}
             </div>
             {currentMessageImg && (
-              <img
-                src={currentMessageImg}
-                alt={currentMessage.title}
-                className="w-full max-h-48 object-cover rounded-xl border border-slate-200"
-              />
+              <button
+                type="button"
+                onClick={() =>
+                  setLightboxImage({ url: currentMessageImg, alt: currentMessage.title })
+                }
+                aria-label={t('player.zoomImage')}
+                className="group relative block w-full overflow-hidden rounded-xl border border-slate-200 bg-slate-100 p-1 cursor-zoom-in"
+              >
+                <img
+                  src={currentMessageImg}
+                  alt={currentMessage.title}
+                  className="mx-auto max-h-64 w-full object-contain rounded-lg"
+                />
+                <span className="pointer-events-none absolute right-2 bottom-2 inline-flex items-center gap-1 rounded-full bg-slate-900/70 px-2 py-0.5 text-[10px] font-medium text-white">
+                  <ZoomIn className="h-3 w-3" /> {t('player.tapToZoom')}
+                </span>
+              </button>
             )}
             <h2 className="text-lg font-bold text-slate-900">{currentMessage.title}</h2>
             <p className="text-sm leading-relaxed text-slate-700">{currentMessage.text}</p>
@@ -1783,6 +1857,36 @@ export function PlayerPage() {
           }}
           onClose={() => setShowSaveTransfer(false)}
         />
+      )}
+
+      {lightboxImage && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={lightboxImage.alt}
+          onClick={() => setLightboxImage(null)}
+          className="fixed inset-0 z-[1200] flex flex-col items-center justify-center bg-slate-950/90 p-4 backdrop-blur-xs"
+        >
+          <button
+            type="button"
+            onClick={() => setLightboxImage(null)}
+            aria-label={t('common.close')}
+            className="fixed top-4 right-4 inline-flex h-10 w-10 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25"
+          >
+            <X className="h-5 w-5" />
+          </button>
+          <img
+            src={lightboxImage.url}
+            alt={lightboxImage.alt}
+            onClick={(e) => e.stopPropagation()}
+            className="max-h-[82vh] max-w-[94vw] w-auto h-auto rounded-xl bg-white/5 object-contain shadow-2xl"
+          />
+          {lightboxImage.alt && (
+            <div className="mt-3 max-w-md truncate rounded-full bg-black/50 px-3.5 py-1 text-xs font-medium text-white">
+              {lightboxImage.alt}
+            </div>
+          )}
+        </div>
       )}
 
       <nav className="fixed bottom-0 inset-x-0 z-40 border-t border-slate-200 bg-white/95 backdrop-blur">

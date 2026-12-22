@@ -1,0 +1,515 @@
+{
+  "id": "test_operation_waldfunk",
+  "slug": "operation-waldfunk-test",
+  "status": "draft",
+  "schemaVersion": 1,
+  "meta": {
+    "title": "Operation Waldfunk (Testspiel)",
+    "description": "Kompaktes Testspiel für die neuen Funktionen: Virtuelles Funkgerät (104.7 MHz), drehbare Caesar-Chiffrierscheibe (+7), Karten-Umschalter (Karte/Topo/Satellit), Vorlese-Modus (Text-to-Speech), Play-Anywhere, QR-Code (CB-FUNK), Beta-Link und Reviewer-Doku.",
+    "author": "CacheBuilder",
+    "difficulty": 2,
+    "terrain": 1.5,
+    "startLocation": {
+      "lat": 50.002,
+      "lng": 8.67
+    },
+    "playAnywhere": true,
+    "completionCodeEnabled": true,
+    "allowPlayerSimulation": true,
+    "allowSaveTransfer": true,
+    "defaultFinalCoordinates": "N 50° 00.185 E 008° 40.320",
+    "defaultFinishMessage": "Mission erfüllt! Du hast den Funkspruch empfangen und die geheime Botschaft entschlüsselt.",
+    "createdAt": "2026-12-22T01:18:00.000Z",
+    "updatedAt": "2026-12-22T01:18:00.000Z"
+  },
+  "zones": [
+    {
+      "id": "zone_funkturm",
+      "name": "Alter Funkturm",
+      "description": "Hier empfängst du ein schwaches Signal. Betritt die Zone oder scanne den Test-QR-Code CB-FUNK.",
+      "shape": {
+        "type": "circle",
+        "center": {
+          "lat": 50.002,
+          "lng": 8.67
+        },
+        "radiusMeters": 35
+      },
+      "active": true,
+      "visible": true,
+      "showOnMap": true,
+      "color": "#0284c7",
+      "vibrateOnEnter": true
+    },
+    {
+      "id": "zone_depot",
+      "name": "Geheimdepot im Wald",
+      "description": "Agentin Mara wartet hier mit der verschlüsselten Depesche.",
+      "shape": {
+        "type": "circle",
+        "center": {
+          "lat": 50.0028,
+          "lng": 8.6712
+        },
+        "radiusMeters": 35
+      },
+      "active": false,
+      "visible": false,
+      "showOnMap": true,
+      "color": "#7c3aed",
+      "vibrateOnEnter": true
+    }
+  ],
+  "items": [
+    {
+      "id": "item_depesche",
+      "name": "Verschlüsselte Depesche",
+      "description": "Ein gefalteter Zettel mit einer Caesar-Botschaft. Nutze die Chiffrierscheibe, um das Lösungswort zu finden.",
+      "location": {
+        "type": "hidden"
+      },
+      "visible": true,
+      "commands": [
+        {
+          "id": "cmd_open_cipher",
+          "label": "Chiffrierscheibe öffnen",
+          "enabled": true
+        }
+      ]
+    }
+  ],
+  "characters": [
+    {
+      "id": "char_mara",
+      "name": "Agentin Mara",
+      "description": "Sie überwacht das Geheimdepot und gibt dir den letzten Hinweis.",
+      "zoneId": "zone_depot",
+      "visible": true,
+      "commands": [
+        {
+          "id": "cmd_talk_mara",
+          "label": "Ansprechen",
+          "enabled": true
+        }
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "id": "task_radio",
+      "title": "Funkspruch empfangen",
+      "description": "Stelle das virtuelle Funkgerät beim Alten Funkturm auf die richtige Frequenz ein.",
+      "status": "active",
+      "targetZoneId": "zone_funkturm"
+    },
+    {
+      "id": "task_cipher",
+      "title": "Depesche entschlüsseln",
+      "description": "Sprich im Geheimdepot mit Agentin Mara und löse die Caesar-Chiffrierscheibe.",
+      "status": "inactive",
+      "targetZoneId": "zone_depot"
+    }
+  ],
+  "inputs": [],
+  "dialogs": [
+    {
+      "id": "dlg_mara",
+      "name": "Gespräch mit Agentin Mara",
+      "startNodeId": "node_1",
+      "nodes": [
+        {
+          "id": "node_1",
+          "speaker": "Agentin Mara",
+          "text": "Gut, dass du das Signal empfangen hast! Die Depesche wurde mit der Zahl aus dem Funkspruch (+7) verschlüsselt. Willst du die Chiffrierscheibe sofort starten?",
+          "choices": [
+            {
+              "id": "ch_1",
+              "label": "Ja, bitte weiter!",
+              "nextNodeId": "node_2"
+            },
+            {
+              "id": "ch_2",
+              "label": "Noch einmal kurz den Hinweis",
+              "nextNodeId": "node_hint"
+            }
+          ]
+        },
+        {
+          "id": "node_hint",
+          "speaker": "Agentin Mara",
+          "text": "Drehe die innere Scheibe einfach auf +7, sodass A auf H steht. Lies dann das entschlüsselte Wort ab.",
+          "choices": [
+            {
+              "id": "ch_hint_go",
+              "label": "Alles klar, los!",
+              "nextNodeId": "node_2"
+            }
+          ]
+        },
+        {
+          "id": "node_2",
+          "speaker": "Agentin Mara",
+          "text": "Viel Erfolg – gib das Lösungswort ein, dann erhältst du die Final-Koordinaten!",
+          "choices": []
+        }
+      ]
+    }
+  ],
+  "minigames": [
+    {
+      "id": "mg_radio",
+      "name": "Virtuelles Funkgerät",
+      "prompt": "Drehe am Frequenzregler, bis der geheime Funkspruch glasklar zu lesen ist. Aktiviere optional das Funkrauschen!",
+      "config": {
+        "type": "radio",
+        "minFreqMhz": 87.5,
+        "maxFreqMhz": 108,
+        "targetFreqMhz": 104.7,
+        "toleranceMhz": 0.2,
+        "transmissionText": "Zentrale an Agent: Der Schlüssel für die Chiffrierscheibe ist +7. Bestätigungscode: EICHE7.",
+        "verifyCode": "EICHE7",
+        "hint": "Suche zwischen 104.0 und 105.5 MHz – schalte bei Bedarf das Funkrauschen ein."
+      }
+    },
+    {
+      "id": "mg_cipher",
+      "name": "Drehbare Chiffrierscheibe",
+      "prompt": "Stelle das Caesar-Rad auf den Schlüssel aus dem Funkspruch ein und gib das entschlüsselte Wort ein.",
+      "config": {
+        "type": "cipher",
+        "plaintext": "WALDSCHATZ",
+        "shift": 7,
+        "expectedAnswer": "WALDSCHATZ",
+        "showLiveDecode": true,
+        "hint": "Stelle die Scheibe auf +7 (A → H), wie im Funkspruch genannt."
+      }
+    }
+  ],
+  "qrCodes": [
+    {
+      "id": "qr_funk",
+      "label": "Funkmast-Plakette (Test-QR)",
+      "code": "CB-FUNK",
+      "description": "Alternativer Einstieg: öffnet direkt das virtuelle Funkgerät."
+    }
+  ],
+  "timers": [],
+  "variables": [],
+  "media": [],
+  "rules": [
+    {
+      "id": "rule_start",
+      "name": "Spielstart Begrüßung",
+      "enabled": true,
+      "once": true,
+      "trigger": {
+        "type": "onGameStart"
+      },
+      "conditionMode": "all",
+      "conditions": [],
+      "actions": [
+        {
+          "type": "showMessage",
+          "title": "Willkommen bei Operation Waldfunk",
+          "text": "Gehe zum Alten Funkturm (oder nutze im Testmodus einen Klick auf die Zone / scanne CB-FUNK). Tipp: Probiere oben auch den Karten-Umschalter (Karte/Topo/Satellit) und den Vorlese-Modus!"
+        }
+      ]
+    },
+    {
+      "id": "rule_enter_funkturm",
+      "name": "Funkturm betreten → Funkgerät öffnen",
+      "enabled": true,
+      "once": true,
+      "trigger": {
+        "type": "onZoneEnter",
+        "zoneId": "zone_funkturm"
+      },
+      "conditionMode": "all",
+      "conditions": [
+        {
+          "type": "minigameSolved",
+          "minigameId": "mg_radio",
+          "negated": true
+        }
+      ],
+      "actions": [
+        {
+          "type": "openMinigame",
+          "minigameId": "mg_radio"
+        }
+      ]
+    },
+    {
+      "id": "rule_qr_funk",
+      "name": "QR CB-FUNK → Funkgerät öffnen",
+      "enabled": true,
+      "once": false,
+      "trigger": {
+        "type": "onQrScan",
+        "qrCodeId": "qr_funk"
+      },
+      "conditionMode": "all",
+      "conditions": [],
+      "actions": [
+        {
+          "type": "openMinigame",
+          "minigameId": "mg_radio"
+        }
+      ]
+    },
+    {
+      "id": "rule_radio_solved",
+      "name": "Funkgerät gelöst → Depot & Depesche freischalten",
+      "enabled": true,
+      "once": true,
+      "trigger": {
+        "type": "onMinigameResult",
+        "minigameId": "mg_radio",
+        "outcome": "solved"
+      },
+      "conditionMode": "all",
+      "conditions": [],
+      "actions": [
+        {
+          "type": "setTaskStatus",
+          "taskId": "task_radio",
+          "status": "completed"
+        },
+        {
+          "type": "setTaskStatus",
+          "taskId": "task_cipher",
+          "status": "active"
+        },
+        {
+          "type": "giveItem",
+          "itemId": "item_depesche"
+        },
+        {
+          "type": "setZoneState",
+          "zoneId": "zone_depot",
+          "active": true,
+          "visible": true
+        },
+        {
+          "type": "addNote",
+          "title": "Funkspruch 104.7 MHz",
+          "text": "Schlüssel für die Chiffrierscheibe: +7 (A → H). Code: EICHE7."
+        },
+        {
+          "type": "showMessage",
+          "title": "Signal bestätigt!",
+          "text": "Du hast die verschlüsselte Depesche erhalten und das Geheimdepot im Wald ist jetzt auf der Karte sichtbar."
+        }
+      ]
+    },
+    {
+      "id": "rule_enter_depot",
+      "name": "Geheimdepot betreten → Agentin Mara spricht",
+      "enabled": true,
+      "once": true,
+      "trigger": {
+        "type": "onZoneEnter",
+        "zoneId": "zone_depot"
+      },
+      "conditionMode": "all",
+      "conditions": [
+        {
+          "type": "minigameSolved",
+          "minigameId": "mg_cipher",
+          "negated": true
+        }
+      ],
+      "actions": [
+        {
+          "type": "startDialog",
+          "dialogId": "dlg_mara"
+        }
+      ]
+    },
+    {
+      "id": "rule_talk_mara",
+      "name": "Mara ansprechen → Dialog starten",
+      "enabled": true,
+      "once": false,
+      "trigger": {
+        "type": "onCommand",
+        "entityId": "char_mara",
+        "commandId": "cmd_talk_mara"
+      },
+      "conditionMode": "all",
+      "conditions": [],
+      "actions": [
+        {
+          "type": "startDialog",
+          "dialogId": "dlg_mara"
+        }
+      ]
+    },
+    {
+      "id": "rule_dialog_end_cipher",
+      "name": "Nach Dialog → Chiffrierscheibe öffnen",
+      "enabled": true,
+      "once": false,
+      "trigger": {
+        "type": "onDialogEnd",
+        "dialogId": "dlg_mara"
+      },
+      "conditionMode": "all",
+      "conditions": [
+        {
+          "type": "minigameSolved",
+          "minigameId": "mg_cipher",
+          "negated": true
+        }
+      ],
+      "actions": [
+        {
+          "type": "openMinigame",
+          "minigameId": "mg_cipher"
+        }
+      ]
+    },
+    {
+      "id": "rule_item_open_cipher",
+      "name": "Depesche → Chiffrierscheibe öffnen",
+      "enabled": true,
+      "once": false,
+      "trigger": {
+        "type": "onCommand",
+        "entityId": "item_depesche",
+        "commandId": "cmd_open_cipher"
+      },
+      "conditionMode": "all",
+      "conditions": [],
+      "actions": [
+        {
+          "type": "openMinigame",
+          "minigameId": "mg_cipher"
+        }
+      ]
+    },
+    {
+      "id": "rule_cipher_solved",
+      "name": "Chiffrierscheibe gelöst → Spielende",
+      "enabled": true,
+      "once": true,
+      "trigger": {
+        "type": "onMinigameResult",
+        "minigameId": "mg_cipher",
+        "outcome": "solved"
+      },
+      "conditionMode": "all",
+      "conditions": [],
+      "actions": [
+        {
+          "type": "setTaskStatus",
+          "taskId": "task_cipher",
+          "status": "completed"
+        },
+        {
+          "type": "finishGame",
+          "title": "Operation Waldfunk abgeschlossen!",
+          "message": "Stark! Du hast Funkgerät, Vorlese-Modus und Caesar-Chiffrierscheibe erfolgreich getestet.",
+          "finalCoordinates": "N 50° 00.185 E 008° 40.320"
+        }
+      ]
+    }
+  ],
+  "translations": {
+    "en": {
+      "meta": {
+        "title": "Operation Forest Radio (Test Game)",
+        "description": "Compact test game showcasing the new features: virtual radio tuner (104.7 MHz), rotatable Caesar cipher wheel (+7), map layer switcher (Map/Topo/Satellite), read-aloud mode (TTS), Play-Anywhere, QR code (CB-FUNK), beta link, and Reviewer Doc.",
+        "defaultFinishMessage": "Mission accomplished! You received the radio transmission and decoded the secret message."
+      },
+      "zones": {
+        "zone_funkturm": {
+          "name": "Old Radio Tower",
+          "description": "A faint signal can be picked up here. Enter the zone or scan the test QR code CB-FUNK."
+        },
+        "zone_depot": {
+          "name": "Secret Forest Depot",
+          "description": "Agent Mara is waiting here with the encrypted dispatch."
+        }
+      },
+      "items": {
+        "item_depesche": {
+          "name": "Encrypted Dispatch",
+          "description": "A folded note containing a Caesar cipher message. Use the cipher wheel to decode it.",
+          "commands": {
+            "cmd_open_cipher": "Open cipher wheel"
+          }
+        }
+      },
+      "characters": {
+        "char_mara": {
+          "name": "Agent Mara",
+          "description": "She guards the secret depot and provides the final clue.",
+          "commands": {
+            "cmd_talk_mara": "Talk"
+          }
+        }
+      },
+      "tasks": {
+        "task_radio": {
+          "title": "Receive the radio signal",
+          "description": "Tune the virtual radio at the Old Radio Tower to the correct frequency."
+        },
+        "task_cipher": {
+          "title": "Decode the dispatch",
+          "description": "Talk to Agent Mara at the secret depot and solve the Caesar cipher wheel."
+        }
+      },
+      "minigames": {
+        "mg_radio": {
+          "name": "Virtual Radio Tuner",
+          "prompt": "Tune the dial until the secret transmission comes through clearly. Optionally toggle radio static!"
+        },
+        "mg_cipher": {
+          "name": "Rotatable Cipher Wheel",
+          "prompt": "Set the Caesar wheel to the key from the radio broadcast and enter the decoded word."
+        }
+      },
+      "dialogs": {
+        "dlg_mara": {
+          "name": "Conversation with Agent Mara",
+          "nodes": {
+            "node_1": {
+              "speaker": "Agent Mara",
+              "text": "Good thing you caught the signal! The dispatch was encrypted with the shift from the broadcast (+7). Ready to open the cipher wheel?",
+              "choices": {
+                "ch_1": "Yes, let's go!",
+                "ch_2": "Give me a quick hint"
+              }
+            },
+            "node_hint": {
+              "speaker": "Agent Mara",
+              "text": "Rotate the inner ring to +7 so A lines up with H, then read the decoded word.",
+              "choices": {
+                "ch_hint_go": "Got it, start!"
+              }
+            },
+            "node_2": {
+              "speaker": "Agent Mara",
+              "text": "Good luck — enter the solution word to unlock the final coordinates!"
+            }
+          }
+        }
+      },
+      "ruleActions": {
+        "rule_start": {
+          "title": "Welcome to Operation Forest Radio",
+          "text": "Walk to the Old Radio Tower (or click the zone in simulation / scan CB-FUNK). Tip: try the map layer switcher and read-aloud mode!"
+        },
+        "rule_radio_solved": {
+          "title": "Signal confirmed!",
+          "text": "You received the encrypted dispatch and the Secret Forest Depot is now visible on the map."
+        },
+        "rule_cipher_solved": {
+          "title": "Operation Forest Radio complete!",
+          "message": "Awesome! You successfully tested the radio tuner, read-aloud mode, and Caesar cipher wheel."
+        }
+      }
+    }
+  }
+}

@@ -231,7 +231,7 @@ export function MediaTab({ game, updateGame }: MediaTabProps) {
             >
               {asset.kind === 'image' ? (
                 <div className="h-40 bg-slate-100 flex items-center justify-center overflow-hidden">
-                  <img src={asset.url} alt={asset.label} className="h-full w-full object-cover" />
+                  <img src={asset.url} alt={asset.label} className="h-full w-full object-contain p-1" />
                 </div>
               ) : (
                 <div className="h-28 bg-slate-900 text-white p-4 flex flex-col justify-center gap-2">

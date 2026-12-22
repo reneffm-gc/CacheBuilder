@@ -383,7 +383,7 @@ export function SimulatorTab({ game: rawGame }: SimulatorTabProps) {
               <img
                 src={currentMessageMedia.url}
                 alt={currentMessageMedia.label}
-                className="w-full max-h-40 object-cover rounded-xl border border-amber-200"
+                className="w-full max-h-56 object-contain rounded-xl border border-amber-200 bg-slate-100 p-1"
               />
             )}
             <h3 className="text-base font-bold text-slate-900">{currentMessage.title}</h3>
@@ -407,7 +407,7 @@ export function SimulatorTab({ game: rawGame }: SimulatorTabProps) {
               <img
                 src={currentInputMedia.url}
                 alt={currentInputMedia.label}
-                className="w-full max-h-36 object-cover rounded-xl border border-violet-200"
+                className="w-full max-h-52 object-contain rounded-xl border border-violet-200 bg-slate-100 p-1"
               />
             )}
             <p className="text-sm font-medium text-slate-900">{currentInput.prompt}</p>
@@ -486,7 +486,7 @@ export function SimulatorTab({ game: rawGame }: SimulatorTabProps) {
               <img
                 src={activeDialogMedia.url}
                 alt={activeDialogMedia.label}
-                className="w-full max-h-36 object-cover rounded-xl border border-fuchsia-200"
+                className="w-full max-h-52 object-contain rounded-xl border border-fuchsia-200 bg-slate-100 p-1"
               />
             )}
             <p className="text-sm text-slate-900">{activeDialogNode.text}</p>
