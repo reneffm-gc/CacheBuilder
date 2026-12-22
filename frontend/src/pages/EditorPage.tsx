@@ -400,7 +400,12 @@ export function EditorPage() {
       count: game.characters.length,
     },
     { id: 'tasks', label: t('editor.tab.tasks'), icon: CheckSquare, count: game.tasks.length },
-    { id: 'inputs', label: t('editor.tab.inputs'), icon: MessageSquare, count: game.inputs.length },
+    {
+      id: 'inputs',
+      label: t('editor.tab.inputs'),
+      icon: MessageSquare,
+      count: game.inputs.length + game.dialogs.length,
+    },
     {
       id: 'minigames',
       label: t('editor.tab.minigames'),
