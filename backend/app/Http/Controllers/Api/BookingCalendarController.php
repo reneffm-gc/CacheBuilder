@@ -21,7 +21,7 @@ class BookingCalendarController extends Controller
     public function index(Request $request): JsonResponse
     {
         $ownerId = $request->user()->id;
-        $nowUtc = now()->utc();
+        $nowUtc = now();
 
         $calendars = BookingCalendar::with('mediaFiles', 'stages')
             ->where('owner_id', $ownerId)
@@ -52,7 +52,7 @@ class BookingCalendarController extends Controller
 
         $upcoming = Booking::where('calendar_id', $cal->id)
             ->where('status', 'confirmed')
-            ->where('slot_end_at', '>', now()->utc())
+            ->where('slot_end_at', '>', now())
             ->count();
 
         return response()->json($cal->toOwnerArray($upcoming, $cal->stages->count()));
@@ -124,7 +124,7 @@ class BookingCalendarController extends Controller
 
         $upcoming = Booking::where('calendar_id', $cal->id)
             ->where('status', 'confirmed')
-            ->where('slot_end_at', '>', now()->utc())
+            ->where('slot_end_at', '>', now())
             ->count();
 
         $fresh = $cal->fresh(['mediaFiles', 'stages']);
@@ -162,7 +162,7 @@ class BookingCalendarController extends Controller
         $query = Booking::where('calendar_id', $cal->id);
 
         if ($scope === 'upcoming') {
-            $query->where('slot_end_at', '>', now()->utc())
+            $query->where('slot_end_at', '>', now())
                 ->whereIn('status', ['confirmed', 'pending'])
                 ->orderBy('slot_start_at');
         } else {
@@ -192,7 +192,7 @@ class BookingCalendarController extends Controller
         $reason = trim((string) $request->input('reason', ''));
         if ($booking->status !== 'cancelled') {
             $booking->status = 'cancelled';
-            $booking->cancelled_at = now()->utc();
+            $booking->cancelled_at = now();
             $booking->confirm_token = null;
             $booking->save();
 
@@ -236,7 +236,7 @@ class BookingCalendarController extends Controller
             $cal->save();
         }
 
-        $nowUtc = now()->utc();
+        $nowUtc = now();
         $targets = Booking::where('calendar_id', $cal->id)
             ->where('status', 'confirmed')
             ->where('slot_end_at', '>', $nowUtc)

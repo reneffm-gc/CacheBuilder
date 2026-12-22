@@ -185,7 +185,7 @@ SVG;
             return response()->json(['message' => 'Dieser Zeitslot ist nicht buchbar.'], 422);
         }
 
-        $nowUtc = now()->utc();
+        $nowUtc = now();
         [$slotStartUtc, $slotEndUtc] = CalendarSlotService::parseSlotBounds($cal, $data['slotDate'], $data['slotTime']);
         $minStartUtc = $nowUtc->copy()->addHours(max(0, (int) $cal->min_lead_hours));
         $maxDayLocal = $nowUtc->copy()->setTimezone($tz)->startOfDay()->addDays(max(1, (int) $cal->max_advance_days));
@@ -272,7 +272,7 @@ SVG;
             return response()->json(['booking' => $booking->toPlayerArray($cal)]);
         }
 
-        $nowUtc = now()->utc();
+        $nowUtc = now();
         if ($booking->status !== 'pending' || ($booking->expires_at && $booking->expires_at->lte($nowUtc))) {
             $booking->status = 'expired';
             $booking->confirm_token = null;
@@ -343,7 +343,7 @@ SVG;
 
         if ($booking->status !== 'cancelled') {
             $booking->status = 'cancelled';
-            $booking->cancelled_at = now()->utc();
+            $booking->cancelled_at = now();
             $booking->confirm_token = null;
             $booking->save();
 

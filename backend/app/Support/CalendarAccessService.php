@@ -79,7 +79,7 @@ class CalendarAccessService
             return ['allowed' => true, 'reason' => 'ok'];
         }
 
-        $nowUtc = ($now ?? now())->copy()->utc();
+        $nowUtc = ($now ?? now())->copy()->setTimezone((string) config('app.timezone', 'UTC'));
         $code = trim((string) ($accessCode ?? ''));
         $openAccess = $calendar->getNormalizedOpenAccess();
         $windowActive = self::isOpenAccessWindowActive($openAccess, $calendar->timezone ?: 'Europe/Berlin', $nowUtc);

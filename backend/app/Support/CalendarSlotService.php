@@ -38,12 +38,13 @@ class CalendarSlotService
         string $slotTime
     ): array {
         $tz = $calendar->timezone ?: 'Europe/Berlin';
+        $appTz = (string) config('app.timezone', 'UTC');
         $startLocal = Carbon::createFromFormat('Y-m-d H:i', "{$slotDate} {$slotTime}", $tz);
         $endLocal = $startLocal->copy()->addMinutes(max(15, (int) $calendar->slot_duration_minutes));
 
         return [
-            $startLocal->copy()->utc(),
-            $endLocal->copy()->utc(),
+            $startLocal->copy()->setTimezone($appTz),
+            $endLocal->copy()->setTimezone($appTz),
         ];
     }
 
@@ -54,7 +55,7 @@ class CalendarSlotService
         ?Carbon $now = null,
         ?string $ignoreBookingId = null
     ): int {
-        $nowUtc = ($now ?? now())->copy()->utc();
+        $nowUtc = ($now ?? now())->copy()->setTimezone((string) config('app.timezone', 'UTC'));
 
         return Booking::where('calendar_id', $calendar->id)
             ->where('slot_date', $slotDate)
@@ -77,7 +78,7 @@ class CalendarSlotService
         ?Carbon $now = null
     ): array {
         $tz = $calendar->timezone ?: 'Europe/Berlin';
-        $nowUtc = ($now ?? now())->copy()->utc();
+        $nowUtc = ($now ?? now())->copy()->setTimezone((string) config('app.timezone', 'UTC'));
         $schedule = $calendar->getNormalizedSchedule();
         $weekdays = $schedule['weekdays'];
         $slotTimes = $schedule['slotTimes'];
@@ -170,7 +171,7 @@ class CalendarSlotService
         }
 
         $tz = $calendar->timezone ?: 'Europe/Berlin';
-        $nowUtc = ($now ?? now())->copy()->utc();
+        $nowUtc = ($now ?? now())->copy()->setTimezone((string) config('app.timezone', 'UTC'));
         $from = $nowUtc->copy()->setTimezone($tz)->startOfDay();
         $to = $from->copy()->addDays(min(62, max(1, (int) $calendar->max_advance_days)));
 
@@ -185,7 +186,7 @@ class CalendarSlotService
 
     public static function processScheduledTasks(?Carbon $now = null): array
     {
-        $nowUtc = ($now ?? now())->copy()->utc();
+        $nowUtc = ($now ?? now())->copy()->setTimezone((string) config('app.timezone', 'UTC'));
         $stats = [
             'expired' => 0,
             'remindersSent' => 0,
