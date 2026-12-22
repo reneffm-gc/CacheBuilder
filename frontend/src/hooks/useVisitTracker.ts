@@ -5,6 +5,7 @@ import { authClient } from '../auth/authClient';
 export function useVisitTracker(): void {
   const location = useLocation();
   const lastRef = useRef<{ path: string; ts: number } | null>(null);
+  const sentInitialReferrerRef = useRef(false);
 
   useEffect(() => {
     const path = location.pathname || '/';
@@ -14,6 +15,12 @@ export function useVisitTracker(): void {
       return;
     }
     lastRef.current = { path, ts: now };
-    authClient.recordPageVisit(path);
+    if (!sentInitialReferrerRef.current) {
+      sentInitialReferrerRef.current = true;
+      const referrer = typeof document !== 'undefined' ? document.referrer || '' : '';
+      authClient.recordPageVisit(path, referrer);
+    } else {
+      authClient.recordPageVisit(path);
+    }
   }, [location.pathname]);
 }

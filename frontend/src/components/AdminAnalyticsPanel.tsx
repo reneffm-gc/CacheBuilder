@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   BarChart3,
+  ExternalLink,
   Eye,
   EyeOff,
   Globe,
@@ -84,6 +85,9 @@ export function AdminAnalyticsPanel({ onToast }: AdminAnalyticsPanelProps) {
     if (device === 'desktop') return t('admin.analytics.deviceDesktop');
     return device;
   };
+
+  const formatReferrer = (val: string) =>
+    !val || val === 'DIRECT' ? t('admin.analytics.directVisit') : val;
 
   const formatShortDate = (isoDate: string) => {
     const [year, month, day] = isoDate.split('-').map(Number);
@@ -384,8 +388,23 @@ export function AdminAnalyticsPanel({ onToast }: AdminAnalyticsPanelProps) {
             )}
           </div>
 
-          {/* 2x2 Detail-Aufschlüsselungen */}
+          {/* Detail-Aufschlüsselungen: Herkunft & Seiten oben, Länder/Browser/OS darunter */}
           <div className="grid gap-3 md:grid-cols-2">
+            {renderBreakdownCard(
+              t('admin.analytics.referrersTitle'),
+              <ExternalLink className="h-3.5 w-3.5 text-indigo-600" />,
+              data.breakdowns.referrers ?? [],
+              formatReferrer
+            )}
+            {renderBreakdownCard(
+              t('admin.analytics.topPagesTitle'),
+              <Monitor className="h-3.5 w-3.5 text-amber-600" />,
+              data.breakdowns.topPages,
+              (v) => v,
+              true
+            )}
+          </div>
+          <div className="grid gap-3 md:grid-cols-3">
             {renderBreakdownCard(
               t('admin.analytics.countriesTitle'),
               <Globe className="h-3.5 w-3.5 text-emerald-600" />,
@@ -403,13 +422,6 @@ export function AdminAnalyticsPanel({ onToast }: AdminAnalyticsPanelProps) {
               <Laptop className="h-3.5 w-3.5 text-violet-600" />,
               data.breakdowns.operatingSystems,
               (v) => v
-            )}
-            {renderBreakdownCard(
-              t('admin.analytics.topPagesTitle'),
-              <Monitor className="h-3.5 w-3.5 text-amber-600" />,
-              data.breakdowns.topPages,
-              (v) => v,
-              true
             )}
           </div>
 

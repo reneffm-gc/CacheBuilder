@@ -90,6 +90,7 @@ export interface AdminAnalyticsSummary {
     operatingSystems: AnalyticsBreakdownItem[];
     countries: AnalyticsBreakdownItem[];
     topPages: AnalyticsBreakdownItem[];
+    referrers?: AnalyticsBreakdownItem[];
   };
 }
 
@@ -460,15 +461,19 @@ export const authClient = {
     return authRequest<AdminAnalyticsSummary>(`/admin/analytics?days=${encodeURIComponent(days)}`);
   },
 
-  recordPageVisit(path: string): void {
+  recordPageVisit(path: string, referrer?: string): void {
     if (!isApiMode() || isAnalyticsIgnored()) return;
+    const payload: { path: string; referrer?: string } = { path };
+    if (referrer !== undefined) {
+      payload.referrer = referrer;
+    }
     void fetch(`${getApiBaseUrl()}/analytics/visit`, {
       method: 'POST',
       headers: {
         Accept: 'application/json',
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ path }),
+      body: JSON.stringify(payload),
       keepalive: true,
     }).catch(() => {
       // Statistik darf die Navigation niemals beeinträchtigen

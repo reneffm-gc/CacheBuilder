@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\User;
 use App\Support\DynamicMailService;
 use App\Support\SeoHtmlRenderer;
+use App\Support\UserAgentParser;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -721,7 +722,10 @@ class CacheBuilderApiTest extends TestCase
         $this->withHeaders([
             'User-Agent' => $mobileUa,
             'Accept-Language' => 'de-DE,de;q=0.9',
-        ])->postJson('/api/analytics/visit', ['path' => '/'])->assertNoContent();
+        ])->postJson('/api/analytics/visit', [
+            'path' => '/',
+            'referrer' => 'https://www.geocaching.com/geocache/GC12345',
+        ])->assertNoContent();
         $this->withHeaders([
             'User-Agent' => $mobileUa,
             'Accept-Language' => 'de-DE,de;q=0.9',
@@ -732,14 +736,20 @@ class CacheBuilderApiTest extends TestCase
         $this->withHeaders([
             'User-Agent' => $desktopUa,
             'CF-IPCountry' => 'AT',
-        ])->postJson('/api/analytics/visit', ['path' => '/play/demo'])->assertNoContent();
+        ])->postJson('/api/analytics/visit', [
+            'path' => '/play/demo',
+            'referrer' => '',
+        ])->assertNoContent();
 
         // 3. iPad Safari Tablet mit Accept-Language de-CH
         $tabletUa = 'Mozilla/5.0 (iPad; CPU OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1';
         $this->withHeaders([
             'User-Agent' => $tabletUa,
             'Accept-Language' => 'de-CH',
-        ])->postJson('/api/analytics/visit', ['path' => '/en'])->assertNoContent();
+        ])->postJson('/api/analytics/visit', [
+            'path' => '/en',
+            'referrer' => 'https://www.google.de/search?q=cachebuilder',
+        ])->assertNoContent();
 
         // 4. Bot darf nicht gezählt werden
         $this->withHeaders([
@@ -773,12 +783,15 @@ class CacheBuilderApiTest extends TestCase
         $os = collect($res->json('breakdowns.operatingSystems'))->pluck('value')->all();
         $countries = collect($res->json('breakdowns.countries'))->pluck('value')->all();
         $pages = collect($res->json('breakdowns.topPages'))->pluck('value')->all();
+        $referrers = collect($res->json('breakdowns.referrers'))->pluck('value')->all();
 
         $this->assertEqualsCanonicalizing(['mobile', 'desktop', 'tablet'], $devices);
         $this->assertEqualsCanonicalizing(['Chrome', 'Firefox', 'Safari'], $browsers);
         $this->assertEqualsCanonicalizing(['Android', 'Windows', 'iOS'], $os);
         $this->assertEqualsCanonicalizing(['DE', 'AT', 'CH'], $countries);
         $this->assertEqualsCanonicalizing(['/', '/play/demo', '/en'], $pages);
+        $this->assertEqualsCanonicalizing(['geocaching.com', 'DIRECT', 'google.de'], $referrers);
+        $this->assertNull(UserAgentParser::normalizeReferrer('https://www.cachebuilder.de/abc', 'cachebuilder.de'));
     }
 
     public function test_beta_tester_link_allows_draft_preview_and_can_be_revoked(): void

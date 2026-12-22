@@ -166,4 +166,39 @@ class UserAgentParser
 
         return substr($path ?: '/', 0, 100);
     }
+
+    public static function normalizeReferrer(?string $raw, ?string $ownHost = null): ?string
+    {
+        $trimmed = trim((string) $raw);
+        if ($trimmed === '') {
+            return 'DIRECT';
+        }
+
+        $parsedHost = parse_url($trimmed, PHP_URL_HOST);
+        if (! is_string($parsedHost) || $parsedHost === '') {
+            $parsedHost = parse_url('https://'.$trimmed, PHP_URL_HOST);
+        }
+
+        if (! is_string($parsedHost) || $parsedHost === '') {
+            return null;
+        }
+
+        $host = strtolower(trim($parsedHost));
+        $host = preg_replace('/^www\./', '', $host) ?? $host;
+
+        if ($ownHost !== null && trim($ownHost) !== '') {
+            $normalizedOwn = strtolower(trim($ownHost));
+            $normalizedOwn = preg_replace('/:\d+$/', '', $normalizedOwn) ?? $normalizedOwn;
+            $normalizedOwn = preg_replace('/^www\./', '', $normalizedOwn) ?? $normalizedOwn;
+            if ($normalizedOwn !== '' && $host === $normalizedOwn) {
+                return null;
+            }
+        }
+
+        if (! preg_match('/^[a-z0-9.-]+\.[a-z]{2,}$/', $host)) {
+            return null;
+        }
+
+        return substr($host, 0, 100);
+    }
 }

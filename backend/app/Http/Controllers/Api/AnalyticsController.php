@@ -18,6 +18,7 @@ class AnalyticsController extends Controller
     {
         $validated = $request->validate([
             'path' => ['required', 'string', 'max:200'],
+            'referrer' => ['nullable', 'string', 'max:500'],
         ]);
 
         // Admin-Opt-out-Cookie: eigene Aufrufe nicht mitzählen
@@ -77,6 +78,13 @@ class AnalyticsController extends Controller
             'os' => $parsed['os'],
             'device' => $parsed['device'],
         ];
+
+        if ($request->exists('referrer')) {
+            $referrer = UserAgentParser::normalizeReferrer($validated['referrer'] ?? null, $request->getHost());
+            if ($referrer !== null) {
+                $dimensions['referrer'] = $referrer;
+            }
+        }
 
         foreach ($dimensions as $dimension => $value) {
             $insertedDim = DB::table('site_dimension_stats')->insertOrIgnore([
@@ -204,6 +212,7 @@ class AnalyticsController extends Controller
                 'operatingSystems' => $loadBreakdown('os', 10),
                 'countries' => $loadBreakdown('country', 12),
                 'topPages' => $loadBreakdown('path', 12, true),
+                'referrers' => $loadBreakdown('referrer', 12),
             ],
         ]);
     }
