@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   BarChart3,
+  Eye,
+  EyeOff,
   Globe,
   Laptop,
   Monitor,
@@ -11,6 +13,8 @@ import {
 import {
   ApiError,
   authClient,
+  isAnalyticsIgnored,
+  setAnalyticsIgnored,
   type AdminAnalyticsSummary,
   type AnalyticsBreakdownItem,
 } from '../auth/authClient';
@@ -28,6 +32,14 @@ export function AdminAnalyticsPanel({ onToast }: AdminAnalyticsPanelProps) {
   const [data, setData] = useState<AdminAnalyticsSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [ignoredSelf, setIgnoredSelf] = useState<boolean>(() => isAnalyticsIgnored());
+
+  const handleToggleIgnoreSelf = () => {
+    const next = !ignoredSelf;
+    setAnalyticsIgnored(next);
+    setIgnoredSelf(isAnalyticsIgnored());
+    onToast?.(next ? t('admin.analytics.ignoreEnabledToast') : t('admin.analytics.ignoreDisabledToast'));
+  };
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -177,6 +189,39 @@ export function AdminAnalyticsPanel({ onToast }: AdminAnalyticsPanelProps) {
           {error}
         </div>
       )}
+
+      {/* Eigenes Gerät per Opt-out-Cookie ausschließen */}
+      <div
+        className={`flex flex-col gap-2 rounded-xl border px-3.5 py-2.5 sm:flex-row sm:items-center sm:justify-between ${
+          ignoredSelf
+            ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+            : 'border-amber-200 bg-white text-slate-700'
+        }`}
+      >
+        <div className="flex items-center gap-2 text-xs font-medium">
+          {ignoredSelf ? (
+            <EyeOff className="h-4 w-4 shrink-0 text-emerald-600" />
+          ) : (
+            <Eye className="h-4 w-4 shrink-0 text-slate-500" />
+          )}
+          <span>
+            {ignoredSelf ? t('admin.analytics.ignoreActive') : t('admin.analytics.ignoreInactive')}
+          </span>
+        </div>
+        <button
+          type="button"
+          onClick={handleToggleIgnoreSelf}
+          className={`shrink-0 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+            ignoredSelf
+              ? 'border border-emerald-300 bg-white text-emerald-800 hover:bg-emerald-100'
+              : 'bg-slate-900 text-white hover:bg-slate-800'
+          }`}
+        >
+          {ignoredSelf
+            ? t('admin.analytics.ignoreDisableBtn')
+            : t('admin.analytics.ignoreEnableBtn')}
+        </button>
+      </div>
 
       {loading && !data ? (
         <div className="rounded-xl border border-amber-200 bg-white p-6 text-center text-xs text-slate-500">

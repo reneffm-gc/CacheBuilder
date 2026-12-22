@@ -743,6 +743,14 @@ class CacheBuilderApiTest extends TestCase
             'User-Agent' => 'Googlebot/2.1 (+http://www.google.com/bot.html)',
         ])->postJson('/api/analytics/visit', ['path' => '/'])->assertNoContent();
 
+        // 5. Aufruf mit Admin-Opt-out-Cookie darf nicht gezählt werden
+        $this->withHeaders([
+            'User-Agent' => $desktopUa,
+            'CF-IPCountry' => 'DE',
+        ])->withUnencryptedCookie('cb_ignore_analytics', '1')
+            ->postJson('/api/analytics/visit', ['path' => '/'])
+            ->assertNoContent();
+
         // Normaler Benutzer -> 403
         $this->app['auth']->forgetGuards();
         $this->withHeader('Authorization', "Bearer {$userToken}")

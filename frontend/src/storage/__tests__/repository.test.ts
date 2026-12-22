@@ -1,5 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ApiError, authClient, getAuthToken, setAuthToken } from '../../auth/authClient';
+import {
+  ANALYTICS_IGNORE_COOKIE,
+  ApiError,
+  authClient,
+  getAuthToken,
+  isAnalyticsIgnored,
+  setAnalyticsIgnored,
+  setAuthToken,
+} from '../../auth/authClient';
 import { sha256Hex, solvePowChallenge } from '../../auth/powSolver';
 import { createEmptyGame } from '../../engine/schema';
 import { ApiGameRepository, LocalGameRepository } from '../repository';
@@ -316,6 +324,50 @@ describe('authClient & ApiGameRepository', () => {
     expect(fetchMock.mock.calls[0][1].headers.Authorization).toBe('Bearer tok_admin');
     expect(res.overview.today.visitors).toBe(5);
     expect(res.breakdowns.devices[0].value).toBe('mobile');
+  });
+
+  it('toggles admin analytics opt-out cookie and skips visit tracking when set', () => {
+    let cookieJar = '';
+    const originalDocument = globalThis.document;
+    Object.defineProperty(globalThis, 'document', {
+      value: {
+        get cookie() {
+          return cookieJar;
+        },
+        set cookie(val: string) {
+          const [pair] = val.split(';');
+          const [name, value] = pair.split('=');
+          if (val.includes('Max-Age=0') || value === '') {
+            cookieJar = '';
+          } else {
+            cookieJar = `${name.trim()}=${value.trim()}`;
+          }
+        },
+      },
+      configurable: true,
+      writable: true,
+    });
+
+    try {
+      expect(isAnalyticsIgnored()).toBe(false);
+      setAnalyticsIgnored(true);
+      expect(cookieJar).toBe(`${ANALYTICS_IGNORE_COOKIE}=1`);
+      expect(isAnalyticsIgnored()).toBe(true);
+
+      const fetchMock = vi.fn();
+      vi.stubGlobal('fetch', fetchMock);
+      authClient.recordPageVisit('/admin-check');
+      expect(fetchMock).not.toHaveBeenCalled();
+
+      setAnalyticsIgnored(false);
+      expect(isAnalyticsIgnored()).toBe(false);
+    } finally {
+      Object.defineProperty(globalThis, 'document', {
+        value: originalDocument,
+        configurable: true,
+        writable: true,
+      });
+    }
   });
 
   it('solves Proof-of-Work captcha challenges and calls mail/verify endpoints', async () => {

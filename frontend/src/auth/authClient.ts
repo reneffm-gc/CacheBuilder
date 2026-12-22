@@ -107,6 +107,27 @@ export interface VerificationRequiredResponse {
 export type RegisterResponse = AuthResponse | VerificationRequiredResponse;
 
 const TOKEN_STORAGE_KEY = 'cachebuilder:auth:token';
+export const ANALYTICS_IGNORE_COOKIE = 'cb_ignore_analytics';
+
+export function isAnalyticsIgnored(): boolean {
+  if (typeof document === 'undefined' || typeof document.cookie !== 'string') {
+    return false;
+  }
+  return document.cookie
+    .split(';')
+    .some((entry) => entry.trim() === `${ANALYTICS_IGNORE_COOKIE}=1`);
+}
+
+export function setAnalyticsIgnored(ignored: boolean): void {
+  if (typeof document === 'undefined') return;
+  const secure =
+    typeof window !== 'undefined' && window.location?.protocol === 'https:' ? '; Secure' : '';
+  if (ignored) {
+    document.cookie = `${ANALYTICS_IGNORE_COOKIE}=1; Path=/; Max-Age=31536000; SameSite=Lax${secure}`;
+  } else {
+    document.cookie = `${ANALYTICS_IGNORE_COOKIE}=; Path=/; Max-Age=0; SameSite=Lax${secure}`;
+  }
+}
 
 export function isApiMode(): boolean {
   return import.meta.env.VITE_STORAGE_MODE === 'api';
@@ -440,7 +461,7 @@ export const authClient = {
   },
 
   recordPageVisit(path: string): void {
-    if (!isApiMode()) return;
+    if (!isApiMode() || isAnalyticsIgnored()) return;
     void fetch(`${getApiBaseUrl()}/analytics/visit`, {
       method: 'POST',
       headers: {

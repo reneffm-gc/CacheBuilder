@@ -20,6 +20,11 @@ class AnalyticsController extends Controller
             'path' => ['required', 'string', 'max:200'],
         ]);
 
+        // Admin-Opt-out-Cookie: eigene Aufrufe nicht mitzählen
+        if ($request->cookies->get('cb_ignore_analytics') === '1') {
+            return response()->noContent();
+        }
+
         $ua = (string) $request->userAgent();
         if (UserAgentParser::isBot($ua)) {
             return response()->noContent();
