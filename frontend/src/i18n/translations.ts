@@ -190,6 +190,8 @@ export const de = {
   'importModal.title': 'Spiel importieren',
   'importModal.subtitle':
     'Lade entweder einen CacheBuilder-Export (.json) oder ein Urwigo-Projekt (.urwigo / .zip mit Bildern) hoch.',
+  'importModal.subtitleJsonOnly':
+    'Lade eine zuvor aus CacheBuilder exportierte Spiel-Datei (.json) hoch.',
   'importModal.jsonTitle': 'CacheBuilder JSON (.json)',
   'importModal.jsonDesc':
     'Importiert ein zuvor aus CacheBuilder exportiertes Spiel vollständig als Entwurf.',
@@ -1319,6 +1321,8 @@ export const en: Record<TranslationKey, string> = {
   'importModal.title': 'Import game',
   'importModal.subtitle':
     'Upload either a CacheBuilder export (.json) or an Urwigo project (.urwigo / .zip with images).',
+  'importModal.subtitleJsonOnly':
+    'Upload a previously exported CacheBuilder game file (.json).',
   'importModal.jsonTitle': 'CacheBuilder JSON (.json)',
   'importModal.jsonDesc':
     'Imports a previously exported CacheBuilder game directly as a draft.',

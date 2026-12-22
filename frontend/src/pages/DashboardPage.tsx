@@ -533,6 +533,7 @@ export function DashboardPage() {
       )}
       {showImportModal && (
         <ImportGameModal
+          allowUrwigoImport={isAdmin}
           onClose={() => setShowImportModal(false)}
           onImported={handleImported}
           onOpenEditor={(gameId) => {
