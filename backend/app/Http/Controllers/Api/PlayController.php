@@ -12,16 +12,14 @@ use Illuminate\Validation\Rule;
 class PlayController extends Controller
 {
     /**
-     * Öffentlicher Endpunkt ohne Login: liefert ausschließlich veröffentlichte Spiele.
+     * Öffentlicher Endpunkt ohne Login: liefert veröffentlichte Spiele oder Entwürfe mit gültigem Beta-Token.
      */
-    public function show(string $slugOrId): JsonResponse
+    public function show(Request $request, string $slugOrId): JsonResponse
     {
-        $game = Game::where('status', 'published')
-            ->where(function ($query) use ($slugOrId) {
-                $query->where('slug', $slugOrId)
-                    ->orWhere('id', $slugOrId);
-            })
-            ->first();
+        $game = Game::where(function ($query) use ($slugOrId) {
+            $query->where('slug', $slugOrId)
+                ->orWhere('id', $slugOrId);
+        })->first();
 
         if (! $game) {
             return response()->json([
@@ -29,7 +27,24 @@ class PlayController extends Controller
             ], 404);
         }
 
-        return response()->json($game->toFrontendArray());
+        $beta = trim((string) $request->query('beta', ''));
+        $isValidBeta = $beta !== ''
+            && is_string($game->beta_token)
+            && $game->beta_token !== ''
+            && hash_equals($game->beta_token, $beta);
+
+        if ($game->status !== 'published' && ! $isValidBeta) {
+            return response()->json([
+                'message' => 'Spiel nicht gefunden oder noch nicht veröffentlicht.',
+            ], 404);
+        }
+
+        $payload = $game->toFrontendArray(false);
+        if ($game->status !== 'published' && $isValidBeta) {
+            $payload['betaPreview'] = true;
+        }
+
+        return response()->json($payload);
     }
 
     /**

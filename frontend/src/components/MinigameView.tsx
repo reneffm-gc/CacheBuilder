@@ -4,14 +4,19 @@ import {
   ChevronUp,
   Compass,
   Crosshair,
+  Disc,
   Flashlight,
   HelpCircle,
   Lock,
   Play,
   Radar,
   Radio,
+  RotateCcw,
+  RotateCw,
   Smartphone,
   Square,
+  Volume2,
+  VolumeX,
   X,
 } from 'lucide-react';
 import { MapCanvas } from './MapCanvas';
@@ -26,8 +31,14 @@ import {
   morseToTimeline,
   morseToVibrationPattern,
 } from '../engine/morse';
+import {
+  caesarShift,
+  computeRadioSignalStrength,
+  scrambleTransmissionText,
+} from '../engine/radioCipher';
 import type { RuntimeState } from '../engine/runtime';
 import type {
+  CipherMinigameConfig,
   CompassMinigameConfig,
   GameDefinition,
   HotColdMinigameConfig,
@@ -36,6 +47,7 @@ import type {
   LockMinigameConfig,
   MinigameDef,
   MorseMinigameConfig,
+  RadioMinigameConfig,
   ShakeMinigameConfig,
   UvLightMinigameConfig,
 } from '../engine/schema';
@@ -80,6 +92,8 @@ export function MinigameView({
       <Compass className="h-4 w-4 text-teal-600" />
     ) : cfg.type === 'shake' ? (
       <Smartphone className="h-4 w-4 text-orange-600" />
+    ) : cfg.type === 'cipher' ? (
+      <Disc className="h-4 w-4 text-violet-600" />
     ) : (
       <Radio className="h-4 w-4 text-sky-600" />
     );
@@ -163,6 +177,21 @@ export function MinigameView({
       )}
       {cfg.type === 'shake' && (
         <ShakeView
+          key={minigame.id}
+          config={cfg}
+          onSolved={() => onComplete('solved')}
+        />
+      )}
+      {cfg.type === 'radio' && (
+        <RadioView
+          key={minigame.id}
+          config={cfg}
+          muted={muted}
+          onSolved={() => onComplete('solved')}
+        />
+      )}
+      {cfg.type === 'cipher' && (
+        <CipherView
           key={minigame.id}
           config={cfg}
           onSolved={() => onComplete('solved')}
@@ -1275,6 +1304,457 @@ function ShakeView({
 
       {config.hint && (
         <p className="rounded-lg bg-orange-50 border border-orange-200 px-3 py-2 text-xs text-orange-900">
+          {config.hint}
+        </p>
+      )}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// 8. Virtuelles Funkgerät / Frequenz-Tuner
+// ---------------------------------------------------------------------------
+
+function RadioView({
+  config,
+  muted,
+  onSolved,
+}: {
+  config: RadioMinigameConfig;
+  muted: boolean;
+  onSolved: () => void;
+}) {
+  const { t } = useI18n();
+  const minFreq = config.minFreqMhz;
+  const maxFreq = Math.max(minFreq + 1, config.maxFreqMhz);
+  const initialFreq = useMemo(() => {
+    const mid = Number(((minFreq + maxFreq) / 2).toFixed(1));
+    if (Math.abs(mid - config.targetFreqMhz) < 1.5) {
+      return Number(Math.max(minFreq, config.targetFreqMhz - 4.2).toFixed(1));
+    }
+    return mid;
+  }, [minFreq, maxFreq, config.targetFreqMhz]);
+
+  const [freq, setFreq] = useState(initialFreq);
+  const [audioOn, setAudioOn] = useState(false);
+  const [codeInput, setCodeInput] = useState('');
+  const [error, setError] = useState(false);
+
+  const audioCtxRef = useRef<AudioContext | null>(null);
+  const noiseGainRef = useRef<GainNode | null>(null);
+  const toneGainRef = useRef<GainNode | null>(null);
+
+  const signal = computeRadioSignalStrength(freq, config.targetFreqMhz, config.toleranceMhz);
+  const locked = signal >= 0.98;
+  const signalPct = Math.round(signal * 100);
+  const displayedText = scrambleTransmissionText(config.transmissionText, signal);
+
+  const stopRadioAudio = () => {
+    try {
+      void audioCtxRef.current?.close();
+    } catch {
+      // ignore
+    }
+    audioCtxRef.current = null;
+    noiseGainRef.current = null;
+    toneGainRef.current = null;
+  };
+
+  useEffect(() => {
+    if (!audioOn || muted) {
+      stopRadioAudio();
+      return;
+    }
+    const AudioCtx =
+      window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return;
+    try {
+      const ctx = new AudioCtx();
+      // Weißes Rauschen
+      const bufferSize = ctx.sampleRate * 2;
+      const noiseBuffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+      const data = noiseBuffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) {
+        data[i] = Math.random() * 2 - 1;
+      }
+      const noiseSrc = ctx.createBufferSource();
+      noiseSrc.buffer = noiseBuffer;
+      noiseSrc.loop = true;
+      const noiseGain = ctx.createGain();
+      noiseGain.gain.value = 0.06;
+      noiseSrc.connect(noiseGain).connect(ctx.destination);
+      noiseSrc.start();
+
+      // Trägerton bei gutem Signal
+      const osc = ctx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.value = 660;
+      const toneGain = ctx.createGain();
+      toneGain.gain.value = 0;
+      osc.connect(toneGain).connect(ctx.destination);
+      osc.start();
+
+      audioCtxRef.current = ctx;
+      noiseGainRef.current = noiseGain;
+      toneGainRef.current = toneGain;
+    } catch {
+      setAudioOn(false);
+    }
+    return () => stopRadioAudio();
+  }, [audioOn, muted]);
+
+  useEffect(() => {
+    if (noiseGainRef.current) {
+      noiseGainRef.current.gain.value = Math.max(0.004, (1 - signal) * 0.08);
+    }
+    if (toneGainRef.current) {
+      toneGainRef.current.gain.value = signal > 0.7 ? (signal - 0.7) * 0.08 : 0;
+    }
+  }, [signal]);
+
+  const stepFreq = (delta: number) => {
+    setFreq((prev) => {
+      const next = Math.max(minFreq, Math.min(maxFreq, Number((prev + delta).toFixed(1))));
+      return next;
+    });
+  };
+
+  const handleConfirm = () => {
+    if (!locked) return;
+    const expected = config.verifyCode?.trim();
+    if (expected && codeInput.trim().toLowerCase() !== expected.toLowerCase()) {
+      setError(true);
+      return;
+    }
+    setError(false);
+    stopRadioAudio();
+    onSolved();
+  };
+
+  return (
+    <div className="space-y-3">
+      <div className="rounded-2xl bg-slate-900 p-4 text-white space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <div className="text-[10px] font-semibold uppercase tracking-widest text-slate-400">
+              {t('minigame.radio.frequencyLabel')}
+            </div>
+            <div className="font-mono text-3xl font-extrabold tracking-tight text-emerald-400">
+              {freq.toFixed(1)} <span className="text-sm text-slate-400">MHz</span>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <span
+              className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
+                locked
+                  ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/50'
+                  : 'bg-slate-800 text-slate-400 border border-slate-700'
+              }`}
+            >
+              {locked ? t('minigame.radio.locked') : `${signalPct}%`}
+            </span>
+            {!muted && (
+              <button
+                type="button"
+                onClick={() => setAudioOn((on) => !on)}
+                title={t('minigame.radio.audioToggle')}
+                className={`rounded-lg border p-1.5 ${
+                  audioOn
+                    ? 'border-emerald-400 bg-emerald-600 text-white'
+                    : 'border-slate-700 bg-slate-800 text-slate-300 hover:bg-slate-700'
+                }`}
+              >
+                {audioOn ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-800">
+          <div
+            className={`h-full rounded-full transition-all duration-150 ${
+              locked ? 'bg-emerald-400' : signal > 0.5 ? 'bg-amber-400' : 'bg-sky-500'
+            }`}
+            style={{ width: `${Math.max(4, signalPct)}%` }}
+          />
+        </div>
+
+        <input
+          type="range"
+          min={minFreq}
+          max={maxFreq}
+          step={0.1}
+          value={freq}
+          onChange={(e) => setFreq(Number(e.target.value))}
+          className="w-full accent-emerald-400"
+        />
+
+        <div className="grid grid-cols-4 gap-1.5">
+          {[-1, -0.1, 0.1, 1].map((delta) => (
+            <button
+              key={delta}
+              type="button"
+              onClick={() => stepFreq(delta)}
+              className="rounded-lg bg-slate-800 py-1.5 text-xs font-mono font-semibold text-slate-200 hover:bg-slate-700"
+            >
+              {delta > 0 ? `+${delta.toFixed(1)}` : delta.toFixed(1)}
+            </button>
+          ))}
+        </div>
+
+        <div
+          className={`rounded-xl border p-3 font-mono text-xs leading-relaxed whitespace-pre-wrap ${
+            locked
+              ? 'border-emerald-400/50 bg-emerald-950/60 text-emerald-200'
+              : 'border-slate-700 bg-slate-950 text-slate-400'
+          }`}
+        >
+          {displayedText}
+        </div>
+      </div>
+
+      {config.verifyCode?.trim() ? (
+        <div className="space-y-2">
+          <input
+            type="text"
+            value={codeInput}
+            onChange={(e) => {
+              setCodeInput(e.target.value);
+              setError(false);
+            }}
+            placeholder={t('minigame.radio.codePlaceholder')}
+            className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-mono"
+          />
+          {error && (
+            <p className="text-xs font-medium text-red-600">{t('minigame.radio.wrongCode')}</p>
+          )}
+        </div>
+      ) : null}
+
+      <button
+        type="button"
+        disabled={!locked}
+        onClick={handleConfirm}
+        className="w-full rounded-xl bg-sky-600 py-2.5 text-sm font-semibold text-white hover:bg-sky-700 disabled:bg-slate-200 disabled:text-slate-400"
+      >
+        {t('minigame.radio.confirmBtn')}
+      </button>
+
+      {config.hint && (
+        <p className="rounded-lg bg-sky-50 border border-sky-200 px-3 py-2 text-xs text-sky-900">
+          {config.hint}
+        </p>
+      )}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// 9. Drehbare Chiffrierscheibe (Caesar-Rad)
+// ---------------------------------------------------------------------------
+
+const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
+
+function CipherView({
+  config,
+  onSolved,
+}: {
+  config: CipherMinigameConfig;
+  onSolved: () => void;
+}) {
+  const { t } = useI18n();
+  const [wheelShift, setWheelShift] = useState(0);
+  const [answer, setAnswer] = useState('');
+  const [error, setError] = useState(false);
+
+  const ciphertext = useMemo(
+    () => caesarShift(config.plaintext, config.shift),
+    [config.plaintext, config.shift]
+  );
+  const liveDecoded = useMemo(
+    () => caesarShift(ciphertext, -wheelShift),
+    [ciphertext, wheelShift]
+  );
+
+  const expected = (config.expectedAnswer?.trim() || config.plaintext).toLowerCase();
+  const mappedLetter = ALPHABET[wheelShift % 26];
+
+  const stepWheel = (delta: number) => {
+    setWheelShift((prev) => (prev + delta + 26) % 26);
+  };
+
+  const handleCheck = () => {
+    if (answer.trim().toLowerCase() !== expected) {
+      setError(true);
+      return;
+    }
+    setError(false);
+    onSolved();
+  };
+
+  const cx = 120;
+  const cy = 120;
+  const outerR = 98;
+  const innerR = 68;
+
+  return (
+    <div className="space-y-3">
+      <div className="rounded-2xl bg-slate-900 p-4 text-center text-white space-y-2.5">
+        <div className="text-[11px] font-mono text-violet-300">
+          A → {mappedLetter} (+{wheelShift})
+        </div>
+        <div className="flex items-center justify-center">
+          <svg
+            viewBox="0 0 240 240"
+            className="h-56 w-56 select-none"
+            aria-label={t('minigame.cipher.wheelAria')}
+          >
+            {/* Äußerer fester Ring */}
+            <circle cx={cx} cy={cy} r={114} fill="#1e293b" stroke="#475569" strokeWidth={2} />
+            {ALPHABET.map((letter, idx) => {
+              const angle = ((idx * 360) / 26 - 90) * (Math.PI / 180);
+              const x = cx + outerR * Math.cos(angle);
+              const y = cy + outerR * Math.sin(angle);
+              return (
+                <text
+                  key={`o-${letter}`}
+                  x={x}
+                  y={y}
+                  textAnchor="middle"
+                  dominantBaseline="central"
+                  fill={idx === 0 ? '#34d399' : '#e2e8f0'}
+                  fontSize="11"
+                  fontWeight={idx === 0 ? '700' : '600'}
+                  fontFamily="ui-monospace, monospace"
+                >
+                  {letter}
+                </text>
+              );
+            })}
+
+            {/* Innerer drehbarer Ring */}
+            <g
+              style={{
+                transform: `rotate(${-(wheelShift * 360) / 26}deg)`,
+                transformOrigin: `${cx}px ${cy}px`,
+                transition: 'transform 220ms ease-out',
+              }}
+            >
+              <circle cx={cx} cy={cy} r={82} fill="#0f172a" stroke="#8b5cf6" strokeWidth={2} />
+              {ALPHABET.map((letter, idx) => {
+                const angle = ((idx * 360) / 26 - 90) * (Math.PI / 180);
+                const x = cx + innerR * Math.cos(angle);
+                const y = cy + innerR * Math.sin(angle);
+                return (
+                  <text
+                    key={`i-${letter}`}
+                    x={x}
+                    y={y}
+                    textAnchor="middle"
+                    dominantBaseline="central"
+                    fill={idx === wheelShift ? '#fde68a' : '#c4b5fd'}
+                    fontSize="10"
+                    fontWeight="600"
+                    fontFamily="ui-monospace, monospace"
+                  >
+                    {letter}
+                  </text>
+                );
+              })}
+            </g>
+
+            {/* Nabe */}
+            <circle cx={cx} cy={cy} r={46} fill="#1e1b4b" stroke="#a78bfa" strokeWidth={1.5} />
+            <text
+              x={cx}
+              y={cy - 6}
+              textAnchor="middle"
+              fill="#e2e8f0"
+              fontSize="12"
+              fontWeight="700"
+              fontFamily="ui-monospace, monospace"
+            >
+              +{wheelShift}
+            </text>
+            <text
+              x={cx}
+              y={cy + 12}
+              textAnchor="middle"
+              fill="#c4b5fd"
+              fontSize="10"
+              fontFamily="ui-monospace, monospace"
+            >
+              A={mappedLetter}
+            </text>
+          </svg>
+        </div>
+
+        <div className="flex items-center justify-center gap-2">
+          <button
+            type="button"
+            onClick={() => stepWheel(-1)}
+            className="inline-flex items-center gap-1 rounded-lg bg-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:bg-slate-700"
+          >
+            <RotateCcw className="h-3.5 w-3.5" /> -1
+          </button>
+          <input
+            type="range"
+            min={0}
+            max={25}
+            value={wheelShift}
+            onChange={(e) => setWheelShift(Number(e.target.value))}
+            className="w-32 accent-violet-400"
+          />
+          <button
+            type="button"
+            onClick={() => stepWheel(1)}
+            className="inline-flex items-center gap-1 rounded-lg bg-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:bg-slate-700"
+          >
+            +1 <RotateCw className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      </div>
+
+      <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-1.5 text-xs">
+        <div className="text-[10px] font-bold uppercase tracking-wide text-slate-500">
+          {t('minigame.cipher.ciphertextLabel')}
+        </div>
+        <div className="font-mono text-sm font-bold tracking-wider text-slate-900 break-words">
+          {ciphertext}
+        </div>
+        {config.showLiveDecode !== false && (
+          <div className="pt-1 border-t border-slate-200 text-violet-800 font-mono text-xs break-words">
+            {t('minigame.cipher.liveDecodeLabel')}: <strong>{liveDecoded}</strong>
+          </div>
+        )}
+      </div>
+
+      <div className="flex gap-2">
+        <input
+          type="text"
+          value={answer}
+          onChange={(e) => {
+            setAnswer(e.target.value);
+            setError(false);
+          }}
+          placeholder={t('minigame.cipher.answerPlaceholder')}
+          className="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-sm font-mono"
+        />
+        <button
+          type="button"
+          onClick={handleCheck}
+          className="rounded-xl bg-violet-600 px-4 py-2 text-sm font-semibold text-white hover:bg-violet-700"
+        >
+          {t('minigame.cipher.checkBtn')}
+        </button>
+      </div>
+
+      {error && (
+        <p className="text-xs font-medium text-red-600">{t('minigame.cipher.wrongAnswer')}</p>
+      )}
+
+      {config.hint && (
+        <p className="rounded-lg bg-violet-50 border border-violet-200 px-3 py-2 text-xs text-violet-900">
           {config.hint}
         </p>
       )}

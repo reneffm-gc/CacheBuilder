@@ -19,6 +19,7 @@ class Game extends Model
         'title',
         'description',
         'status',
+        'beta_token',
         'schema_version',
         'definition_json',
         'starts_count',
@@ -45,7 +46,7 @@ class Game extends Model
         return $this->hasMany(MediaFile::class, 'game_id');
     }
 
-    public function toFrontendArray(): array
+    public function toFrontendArray(bool $includeBetaToken = false): array
     {
         $def = is_array($this->definition_json) ? $this->definition_json : [];
         $meta = is_array($def['meta'] ?? null) ? $def['meta'] : [];
@@ -65,6 +66,12 @@ class Game extends Model
             'startsCount' => (int) ($this->starts_count ?? 0),
             'completionsCount' => (int) ($this->completions_count ?? 0),
         ];
+
+        if ($includeBetaToken) {
+            $def['betaToken'] = $this->beta_token;
+        } else {
+            unset($def['betaToken']);
+        }
 
         return $def;
     }

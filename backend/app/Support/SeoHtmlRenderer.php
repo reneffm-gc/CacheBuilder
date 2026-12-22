@@ -92,15 +92,12 @@ class SeoHtmlRenderer
             },
             "image": "https://cachebuilder.de/og-image-en.png",
             "featureList": [
-              "GPS zones (circles & polygons) with radar and zone vibration",
-              "Interactive minigames: combination lock, hot-cold detector, UV light, image hotspots & Morse puzzles",
-              "Modern smartphone sensors: compass bearing & shake gesture",
-              "QR code scanner with printable sheets & Play-Anywhere mode",
-              "Visual When-If-Then rule editor, flowchart & ready-made templates",
-              "Built-in GPS simulator & bilingual games (DE/EN)",
-              "Offline mode (PWA) with pre-cached media & OpenStreetMap map tiles",
-              "Dark mode with dimmed map for night caches",
-              "Save-state backup & transfer via QR code and .cbb file"
+              "GPS zones (circles & polygons) with map switcher (OSM, OpenTopoMap & Satellite), radar and vibration",
+              "9 interactive minigames: combination lock, hot-cold detector, UV light, image hotspots, Morse puzzles, compass, shake, virtual radio tuner & rotatable cipher wheel",
+              "Read-aloud mode (text-to-speech), ambient audio & QR code scanner with printable sheets",
+              "Visual When-If-Then rule editor, flowchart, templates & Play-Anywhere",
+              "Secret beta-tester link & auto-generated Reviewer Documentation (plain text & PDF)",
+              "Offline mode (PWA), dark mode with dimmed map & save-state transfer (QR code / .cbb file)"
             ]
           },
           {
@@ -127,7 +124,7 @@ class SeoHtmlRenderer
                 "name": "Which interactive features and sensors does CacheBuilder support?",
                 "acceptedAnswer": {
                   "@type": "Answer",
-                  "text": "GPS zones with radar and vibration, QR codes, combination lock, hot-cold detector, virtual UV light, image hotspots, Morse puzzles, compass bearing, shake gestures, notebook, branching dialogs, timers, and Play-Anywhere."
+                  "text": "GPS zones with map switcher (OSM, Topo & Satellite), radar and vibration, QR codes, 9 minigames (combination lock, hot-cold detector, UV light, image hotspots, Morse puzzles, compass, shake, virtual radio tuner & rotatable cipher wheel), read-aloud mode, notebook, branching dialogs, timers, Play-Anywhere, dark mode, offline mode (PWA), and save-state transfer via QR code and .cbb file."
                 }
               },
               {
@@ -135,7 +132,7 @@ class SeoHtmlRenderer
                 "name": "Can I test my game before publishing it?",
                 "acceptedAnswer": {
                   "@type": "Answer",
-                  "text": "Yes. The built-in live simulator lets you move GPS positions by clicking the map and test QR scans, time windows, languages, and all minigames comfortably on your desktop. For regular players, GPS simulation is hidden by default."
+                  "text": "Yes. Test GPS, QR scans, time windows, languages, and all minigames comfortably on desktop — or share your unpublished draft via a secret beta-tester link for field testing. For regular players, GPS simulation is hidden by default, and CacheBuilder auto-generates complete Reviewer Documentation (plain text & PDF)."
                 }
               },
               {

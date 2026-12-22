@@ -274,8 +274,11 @@ body,
 html.dark .leaflet-container {
   background-color: #0f172a;
 }
-html.dark .leaflet-tile-pane {
+html.dark .cb-map-layer-standard .leaflet-tile-pane {
   filter: invert(100%) hue-rotate(180deg) brightness(88%) contrast(92%) saturate(85%);
+}
+html.dark .cb-map-layer-satellite .leaflet-tile-pane {
+  filter: brightness(86%) contrast(104%);
 }
 html.dark .leaflet-control-zoom a {
   background-color: #1e293b;

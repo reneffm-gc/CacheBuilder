@@ -20,7 +20,7 @@ class GameController extends Controller
         $games = Game::where('owner_id', $request->user()->id)
             ->orderByDesc('updated_at')
             ->get()
-            ->map(fn (Game $game) => $game->toFrontendArray())
+            ->map(fn (Game $game) => $game->toFrontendArray(true))
             ->values();
 
         return response()->json($games);
@@ -38,7 +38,7 @@ class GameController extends Controller
             return response()->json(['message' => 'Kein Zugriff auf dieses Spiel.'], 403);
         }
 
-        return response()->json($game->toFrontendArray());
+        return response()->json($game->toFrontendArray(true));
     }
 
     public function completions(Request $request, string $id): JsonResponse
@@ -121,7 +121,7 @@ class GameController extends Controller
             'definition_json' => $payload,
         ]);
 
-        return response()->json($game->toFrontendArray(), 201);
+        return response()->json($game->toFrontendArray(true), 201);
     }
 
     public function update(Request $request, string $id): JsonResponse
@@ -152,7 +152,7 @@ class GameController extends Controller
             'definition_json' => $payload,
         ]);
 
-        return response()->json($game->fresh()->toFrontendArray());
+        return response()->json($game->fresh()->toFrontendArray(true));
     }
 
     public function destroy(Request $request, string $id): JsonResponse|Response
@@ -169,6 +169,43 @@ class GameController extends Controller
 
         Storage::disk('public')->deleteDirectory("games/{$game->id}");
         $game->delete();
+
+        return response()->noContent();
+    }
+
+    public function rotateBetaToken(Request $request, string $id): JsonResponse
+    {
+        $game = Game::find($id);
+
+        if (! $game) {
+            return response()->json(['message' => 'Spiel nicht gefunden.'], 404);
+        }
+
+        if ($game->owner_id !== $request->user()->id) {
+            return response()->json(['message' => 'Kein Zugriff auf dieses Spiel.'], 403);
+        }
+
+        $token = Str::random(32);
+        $game->beta_token = $token;
+        $game->save();
+
+        return response()->json(['betaToken' => $token]);
+    }
+
+    public function revokeBetaToken(Request $request, string $id): JsonResponse|Response
+    {
+        $game = Game::find($id);
+
+        if (! $game) {
+            return response()->json(['message' => 'Spiel nicht gefunden.'], 404);
+        }
+
+        if ($game->owner_id !== $request->user()->id) {
+            return response()->json(['message' => 'Kein Zugriff auf dieses Spiel.'], 403);
+        }
+
+        $game->beta_token = null;
+        $game->save();
 
         return response()->noContent();
     }

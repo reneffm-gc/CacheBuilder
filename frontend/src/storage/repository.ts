@@ -39,12 +39,14 @@ export interface GameRepository {
   listGames(): Promise<GameDefinition[]>;
   getGame(idOrSlug: string): Promise<GameDefinition | null>;
   /** Öffentlicher Abruf für Spieler (kein Login erforderlich). */
-  getPublicGame(slugOrId: string): Promise<GameDefinition | null>;
+  getPublicGame(slugOrId: string, betaToken?: string): Promise<GameDefinition | null>;
   saveGame(game: GameDefinition): Promise<GameDefinition>;
   deleteGame(id: string): Promise<void>;
   uploadMedia?(gameId: string, file: File): Promise<MediaAsset>;
   recordPlayEvent(slugOrId: string, event: PlayEventPayload): Promise<void>;
   getGameCompletions(gameId: string, verifyCode?: string): Promise<GameCompletionsResponse>;
+  rotateBetaToken(gameId: string): Promise<string>;
+  revokeBetaToken(gameId: string): Promise<void>;
 }
 
 const STORAGE_KEY = 'cachebuilder:games:v1';
@@ -83,8 +85,33 @@ export class LocalGameRepository implements GameRepository {
     return games.find((g) => g.id === idOrSlug || g.slug === idOrSlug) ?? null;
   }
 
-  async getPublicGame(slugOrId: string): Promise<GameDefinition | null> {
-    return this.getGame(slugOrId);
+  async getPublicGame(slugOrId: string, betaToken?: string): Promise<GameDefinition | null> {
+    const game = await this.getGame(slugOrId);
+    if (!game) return null;
+    if ((game.status ?? 'draft') !== 'published' && betaToken && game.betaToken === betaToken) {
+      return { ...game, betaPreview: true };
+    }
+    return game;
+  }
+
+  async rotateBetaToken(gameId: string): Promise<string> {
+    const games = this.readAll();
+    const idx = games.findIndex((g) => g.id === gameId);
+    const token = `${Math.random().toString(36).slice(2, 14)}${Math.random().toString(36).slice(2, 14)}`;
+    if (idx >= 0) {
+      games[idx] = { ...games[idx], betaToken: token };
+      this.writeAll(games);
+    }
+    return token;
+  }
+
+  async revokeBetaToken(gameId: string): Promise<void> {
+    const games = this.readAll();
+    const idx = games.findIndex((g) => g.id === gameId);
+    if (idx >= 0) {
+      games[idx] = { ...games[idx], betaToken: null };
+      this.writeAll(games);
+    }
   }
 
   async saveGame(game: GameDefinition): Promise<GameDefinition> {
@@ -244,19 +271,22 @@ export class ApiGameRepository implements GameRepository {
     }
   }
 
-  async getPublicGame(slugOrId: string): Promise<GameDefinition | null> {
+  async getPublicGame(slugOrId: string, betaToken?: string): Promise<GameDefinition | null> {
     try {
       if (typeof navigator !== 'undefined' && navigator.onLine === false) {
         const offline = getOfflineGame(slugOrId);
         return offline ? normalizeGameDefinition(offline.game) : null;
       }
+      const query = betaToken?.trim() ? `?beta=${encodeURIComponent(betaToken.trim())}` : '';
       const game = await this.request<GameDefinition>(
-        `/play/${encodeURIComponent(slugOrId)}`,
+        `/play/${encodeURIComponent(slugOrId)}${query}`,
         {},
         false
       );
       const normalized = normalizeGameDefinition(game);
-      updateCachedOfflineGameJson(normalized);
+      if (!normalized.betaPreview) {
+        updateCachedOfflineGameJson(normalized);
+      }
       return normalized;
     } catch (err) {
       if (err instanceof ApiError && err.status === 404) {
@@ -274,6 +304,20 @@ export class ApiGameRepository implements GameRepository {
       }
       throw err;
     }
+  }
+
+  async rotateBetaToken(gameId: string): Promise<string> {
+    const res = await this.request<{ betaToken: string }>(
+      `/games/${encodeURIComponent(gameId)}/beta-token`,
+      { method: 'POST' }
+    );
+    return res.betaToken;
+  }
+
+  async revokeBetaToken(gameId: string): Promise<void> {
+    await this.request<void>(`/games/${encodeURIComponent(gameId)}/beta-token`, {
+      method: 'DELETE',
+    });
   }
 
   async saveGame(game: GameDefinition): Promise<GameDefinition> {

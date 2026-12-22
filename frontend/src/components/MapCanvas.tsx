@@ -1,8 +1,40 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import type { LatLng, Zone } from '../engine/schema';
 import type { RuntimeZoneState } from '../engine/runtime';
 import { useI18n } from '../i18n/I18nContext';
+
+export type MapLayerId = 'osm' | 'topo' | 'satellite';
+
+const MAP_LAYER_STORAGE_KEY = 'cachebuilder:mapLayer';
+
+const MAP_LAYERS: Record<MapLayerId, { url: string; maxZoom: number; attribution: string }> = {
+  osm: {
+    url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+    maxZoom: 19,
+    attribution: '&copy; OpenStreetMap',
+  },
+  topo: {
+    url: 'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',
+    maxZoom: 17,
+    attribution: '&copy; OpenTopoMap (CC-BY-SA)',
+  },
+  satellite: {
+    url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+    maxZoom: 19,
+    attribution: '&copy; Esri',
+  },
+};
+
+function readInitialLayer(): MapLayerId {
+  try {
+    const saved = typeof localStorage !== 'undefined' ? localStorage.getItem(MAP_LAYER_STORAGE_KEY) : null;
+    if (saved === 'osm' || saved === 'topo' || saved === 'satellite') return saved;
+  } catch {
+    // ignore
+  }
+  return 'osm';
+}
 
 interface MapCanvasProps {
   center: LatLng;
@@ -57,7 +89,9 @@ export function MapCanvas({
   const { t } = useI18n();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
+  const tileLayerRef = useRef<L.TileLayer | null>(null);
   const layerGroupRef = useRef<L.LayerGroup | null>(null);
+  const [mapLayer, setMapLayer] = useState<MapLayerId>(() => readInitialLayer());
   const onMapClickRef = useRef(onMapClick);
   const onZoneClickRef = useRef(onZoneClick);
 
@@ -75,10 +109,12 @@ export function MapCanvas({
       zoomControl: true,
     });
 
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 19,
-      attribution: '&copy; OpenStreetMap',
+    const initialCfg = MAP_LAYERS[mapLayer];
+    const tileLayer = L.tileLayer(initialCfg.url, {
+      maxZoom: initialCfg.maxZoom,
+      attribution: initialCfg.attribution,
     }).addTo(map);
+    tileLayerRef.current = tileLayer;
 
     const group = L.layerGroup().addTo(map);
 
@@ -98,9 +134,31 @@ export function MapCanvas({
       window.clearTimeout(resizeTimer);
       map.remove();
       mapRef.current = null;
+      tileLayerRef.current = null;
       layerGroupRef.current = null;
     };
   }, []);
+
+  // Kartenebene dynamisch wechseln
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    if (tileLayerRef.current) {
+      map.removeLayer(tileLayerRef.current);
+    }
+    const cfg = MAP_LAYERS[mapLayer];
+    const nextLayer = L.tileLayer(cfg.url, {
+      maxZoom: cfg.maxZoom,
+      attribution: cfg.attribution,
+    }).addTo(map);
+    nextLayer.bringToBack();
+    tileLayerRef.current = nextLayer;
+    try {
+      localStorage.setItem(MAP_LAYER_STORAGE_KEY, mapLayer);
+    } catch {
+      // ignore
+    }
+  }, [mapLayer]);
 
   // Container-Größenänderungen abfangen
   useEffect(() => {
@@ -252,10 +310,43 @@ export function MapCanvas({
   return (
     <div
       className={`relative isolate z-0 overflow-hidden ${
-        isCrosshair ? 'cb-map-crosshair' : ''
-      } ${className}`}
+        mapLayer === 'satellite' ? 'cb-map-layer-satellite' : 'cb-map-layer-standard'
+      } ${isCrosshair ? 'cb-map-crosshair' : ''} ${className}`}
     >
       <div ref={containerRef} className="h-full w-full" />
+      <div
+        role="group"
+        aria-label={t('map.layerSwitchAria')}
+        onClick={(e) => e.stopPropagation()}
+        onMouseDown={(e) => e.stopPropagation()}
+        onDoubleClick={(e) => e.stopPropagation()}
+        className="absolute top-2.5 right-2.5 z-[450] inline-flex items-center rounded-lg border border-slate-200 bg-white/95 p-0.5 shadow-sm backdrop-blur"
+      >
+        {(
+          [
+            { id: 'osm', label: t('map.layerOsm') },
+            { id: 'topo', label: t('map.layerTopo') },
+            { id: 'satellite', label: t('map.layerSatellite') },
+          ] as Array<{ id: MapLayerId; label: string }>
+        ).map((item) => {
+          const active = mapLayer === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              aria-pressed={active}
+              onClick={() => setMapLayer(item.id)}
+              className={`rounded-md px-2 py-1 text-[10px] font-semibold transition-colors ${
+                active
+                  ? 'bg-emerald-600 text-white shadow-xs'
+                  : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+              }`}
+            >
+              {item.label}
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }

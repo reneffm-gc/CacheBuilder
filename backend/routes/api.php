@@ -39,6 +39,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/games', [GameController::class, 'store']);
     Route::get('/games/{id}', [GameController::class, 'show']);
     Route::get('/games/{id}/completions', [GameController::class, 'completions']);
+    Route::post('/games/{id}/beta-token', [GameController::class, 'rotateBetaToken']);
+    Route::delete('/games/{id}/beta-token', [GameController::class, 'revokeBetaToken']);
     Route::put('/games/{id}', [GameController::class, 'update']);
     Route::delete('/games/{id}', [GameController::class, 'destroy']);
 

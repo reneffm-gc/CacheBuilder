@@ -778,4 +778,67 @@ class CacheBuilderApiTest extends TestCase
         $this->assertEqualsCanonicalizing(['DE', 'AT', 'CH'], $countries);
         $this->assertEqualsCanonicalizing(['/', '/play/demo', '/en'], $pages);
     }
+
+    public function test_beta_tester_link_allows_draft_preview_and_can_be_revoked(): void
+    {
+        $owner = User::create([
+            'name' => 'BetaOwner',
+            'email' => 'beta-owner@cachebuilder.de',
+            'password' => 'secret1234',
+        ]);
+        $other = User::create([
+            'name' => 'BetaOther',
+            'email' => 'beta-other@cachebuilder.de',
+            'password' => 'secret1234',
+        ]);
+
+        $ownerToken = $owner->createToken('test')->plainTextToken;
+        $otherToken = $other->createToken('test')->plainTextToken;
+
+        $this->withHeader('Authorization', "Bearer {$ownerToken}")
+            ->postJson('/api/games', $this->sampleGamePayload('Beta-Entwurf', 'draft'))
+            ->assertCreated();
+
+        // Entwurf ohne Beta-Token -> 404
+        $this->getJson('/api/play/test-cache')->assertNotFound();
+
+        // Fremder Nutzer darf keinen Beta-Token erzeugen oder widerrufen
+        $this->app['auth']->forgetGuards();
+        $this->withHeader('Authorization', "Bearer {$otherToken}")
+            ->postJson('/api/games/game_test_001/beta-token')
+            ->assertForbidden();
+        $this->withHeader('Authorization', "Bearer {$otherToken}")
+            ->deleteJson('/api/games/game_test_001/beta-token')
+            ->assertForbidden();
+
+        // Owner erzeugt Beta-Token
+        $this->app['auth']->forgetGuards();
+        $betaToken = $this->withHeader('Authorization', "Bearer {$ownerToken}")
+            ->postJson('/api/games/game_test_001/beta-token')
+            ->assertOk()
+            ->json('betaToken');
+
+        $this->assertIsString($betaToken);
+        $this->assertGreaterThanOrEqual(24, strlen($betaToken));
+
+        // Falscher Token -> 404
+        $this->app['auth']->forgetGuards();
+        $this->getJson('/api/play/test-cache?beta=falscher-token')->assertNotFound();
+
+        // Gültiger Token -> 200 mit betaPreview=true, ohne betaToken zu leaken
+        $res = $this->getJson("/api/play/test-cache?beta={$betaToken}")
+            ->assertOk()
+            ->assertJsonPath('meta.title', 'Beta-Entwurf')
+            ->assertJsonPath('betaPreview', true);
+        $this->assertArrayNotHasKey('betaToken', $res->json());
+
+        // Widerrufen -> 204, danach wieder 404
+        $this->app['auth']->forgetGuards();
+        $this->withHeader('Authorization', "Bearer {$ownerToken}")
+            ->deleteJson('/api/games/game_test_001/beta-token')
+            ->assertNoContent();
+
+        $this->app['auth']->forgetGuards();
+        $this->getJson("/api/play/test-cache?beta={$betaToken}")->assertNotFound();
+    }
 }

@@ -1,5 +1,6 @@
 import { Plus, Trash2 } from 'lucide-react';
 import { encodeToMorse } from '../../engine/morse';
+import { caesarShift } from '../../engine/radioCipher';
 import {
   generateId,
   type GameDefinition,
@@ -74,6 +75,26 @@ function defaultConfigForType(
         type: 'shake',
         targetShakes: 5,
         sensitivity: 14,
+        hint: '',
+      };
+    case 'radio':
+      return {
+        type: 'radio',
+        minFreqMhz: 87.5,
+        maxFreqMhz: 108.0,
+        targetFreqMhz: 104.7,
+        toleranceMhz: 0.2,
+        transmissionText: 'Treffpunkt: Alte Eiche – Code 42',
+        verifyCode: '',
+        hint: '',
+      };
+    case 'cipher':
+      return {
+        type: 'cipher',
+        plaintext: 'WALDSCHATZ',
+        shift: 7,
+        expectedAnswer: '',
+        showLiveDecode: true,
         hint: '',
       };
   }
@@ -190,6 +211,8 @@ export function MinigamesTab({ game, updateGame }: MinigamesTabProps) {
                       <option value="morse">{t('editor.minigames.type.morse')}</option>
                       <option value="compass">{t('editor.minigames.type.compass')}</option>
                       <option value="shake">{t('editor.minigames.type.shake')}</option>
+                      <option value="radio">{t('editor.minigames.type.radio')}</option>
+                      <option value="cipher">{t('editor.minigames.type.cipher')}</option>
                     </select>
                   </div>
                 </div>
@@ -932,6 +955,269 @@ export function MinigamesTab({ game, updateGame }: MinigamesTabProps) {
                         className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm"
                       />
                     </div>
+                  </div>
+                )}
+
+                {/* RADIO */}
+                {cfg.type === 'radio' && (
+                  <div className="space-y-3 rounded-xl bg-cyan-50/60 border border-cyan-100 p-3">
+                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 mb-1">
+                          {t('editor.minigames.radio.minFreq')}
+                        </label>
+                        <input
+                          type="number"
+                          step="0.1"
+                          value={cfg.minFreqMhz}
+                          onChange={(e) =>
+                            patchMinigame(mg.id, (m) => ({
+                              ...m,
+                              config:
+                                m.config.type === 'radio'
+                                  ? { ...m.config, minFreqMhz: Number(e.target.value) || 87.5 }
+                                  : m.config,
+                            }))
+                          }
+                          className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm font-mono"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 mb-1">
+                          {t('editor.minigames.radio.maxFreq')}
+                        </label>
+                        <input
+                          type="number"
+                          step="0.1"
+                          value={cfg.maxFreqMhz}
+                          onChange={(e) =>
+                            patchMinigame(mg.id, (m) => ({
+                              ...m,
+                              config:
+                                m.config.type === 'radio'
+                                  ? { ...m.config, maxFreqMhz: Number(e.target.value) || 108.0 }
+                                  : m.config,
+                            }))
+                          }
+                          className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm font-mono"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 mb-1">
+                          {t('editor.minigames.radio.targetFreq')}
+                        </label>
+                        <input
+                          type="number"
+                          step="0.1"
+                          value={cfg.targetFreqMhz}
+                          onChange={(e) =>
+                            patchMinigame(mg.id, (m) => ({
+                              ...m,
+                              config:
+                                m.config.type === 'radio'
+                                  ? { ...m.config, targetFreqMhz: Number(e.target.value) || 104.7 }
+                                  : m.config,
+                            }))
+                          }
+                          className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm font-mono"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 mb-1">
+                          {t('editor.minigames.radio.tolerance')}
+                        </label>
+                        <input
+                          type="number"
+                          step="0.1"
+                          min="0.1"
+                          value={cfg.toleranceMhz}
+                          onChange={(e) =>
+                            patchMinigame(mg.id, (m) => ({
+                              ...m,
+                              config:
+                                m.config.type === 'radio'
+                                  ? {
+                                      ...m.config,
+                                      toleranceMhz: Math.max(0.1, Number(e.target.value) || 0.2),
+                                    }
+                                  : m.config,
+                            }))
+                          }
+                          className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm font-mono"
+                        />
+                      </div>
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-600 mb-1">
+                        {t('editor.minigames.radio.transmission')}
+                      </label>
+                      <textarea
+                        rows={2}
+                        value={cfg.transmissionText}
+                        onChange={(e) =>
+                          patchMinigame(mg.id, (m) => ({
+                            ...m,
+                            config:
+                              m.config.type === 'radio'
+                                ? { ...m.config, transmissionText: e.target.value }
+                                : m.config,
+                          }))
+                        }
+                        className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm"
+                      />
+                    </div>
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 mb-1">
+                          {t('editor.minigames.radio.verifyCode')}
+                        </label>
+                        <input
+                          type="text"
+                          value={cfg.verifyCode || ''}
+                          onChange={(e) =>
+                            patchMinigame(mg.id, (m) => ({
+                              ...m,
+                              config:
+                                m.config.type === 'radio'
+                                  ? { ...m.config, verifyCode: e.target.value }
+                                  : m.config,
+                            }))
+                          }
+                          className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm font-mono"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 mb-1">
+                          {t('editor.minigames.lock.hint')}
+                        </label>
+                        <input
+                          type="text"
+                          value={cfg.hint || ''}
+                          onChange={(e) =>
+                            patchMinigame(mg.id, (m) => ({
+                              ...m,
+                              config:
+                                m.config.type === 'radio'
+                                  ? { ...m.config, hint: e.target.value }
+                                  : m.config,
+                            }))
+                          }
+                          className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* CIPHER */}
+                {cfg.type === 'cipher' && (
+                  <div className="space-y-3 rounded-xl bg-violet-50/60 border border-violet-100 p-3">
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                      <div className="sm:col-span-2">
+                        <label className="block text-xs font-semibold text-slate-600 mb-1">
+                          {t('editor.minigames.cipher.plaintext')}
+                        </label>
+                        <input
+                          type="text"
+                          value={cfg.plaintext}
+                          onChange={(e) =>
+                            patchMinigame(mg.id, (m) => ({
+                              ...m,
+                              config:
+                                m.config.type === 'cipher'
+                                  ? { ...m.config, plaintext: e.target.value }
+                                  : m.config,
+                            }))
+                          }
+                          className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm font-mono uppercase"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 mb-1">
+                          {t('editor.minigames.cipher.shift')} (1–25)
+                        </label>
+                        <input
+                          type="number"
+                          min={1}
+                          max={25}
+                          value={cfg.shift}
+                          onChange={(e) =>
+                            patchMinigame(mg.id, (m) => ({
+                              ...m,
+                              config:
+                                m.config.type === 'cipher'
+                                  ? {
+                                      ...m.config,
+                                      shift: Math.max(1, Math.min(25, Number(e.target.value) || 1)),
+                                    }
+                                  : m.config,
+                            }))
+                          }
+                          className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm font-mono"
+                        />
+                      </div>
+                    </div>
+                    <div className="rounded-lg border border-violet-200 bg-white px-3 py-2 text-xs font-mono text-violet-900">
+                      {t('editor.minigames.cipher.preview')}:{' '}
+                      <strong>{caesarShift(cfg.plaintext, cfg.shift)}</strong>
+                    </div>
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 mb-1">
+                          {t('editor.minigames.cipher.expectedAnswer')}
+                        </label>
+                        <input
+                          type="text"
+                          value={cfg.expectedAnswer || ''}
+                          onChange={(e) =>
+                            patchMinigame(mg.id, (m) => ({
+                              ...m,
+                              config:
+                                m.config.type === 'cipher'
+                                  ? { ...m.config, expectedAnswer: e.target.value }
+                                  : m.config,
+                            }))
+                          }
+                          className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm font-mono"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 mb-1">
+                          {t('editor.minigames.lock.hint')}
+                        </label>
+                        <input
+                          type="text"
+                          value={cfg.hint || ''}
+                          onChange={(e) =>
+                            patchMinigame(mg.id, (m) => ({
+                              ...m,
+                              config:
+                                m.config.type === 'cipher'
+                                  ? { ...m.config, hint: e.target.value }
+                                  : m.config,
+                            }))
+                          }
+                          className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm"
+                        />
+                      </div>
+                    </div>
+                    <label className="flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={cfg.showLiveDecode !== false}
+                        onChange={(e) =>
+                          patchMinigame(mg.id, (m) => ({
+                            ...m,
+                            config:
+                              m.config.type === 'cipher'
+                                ? { ...m.config, showLiveDecode: e.target.checked }
+                                : m.config,
+                          }))
+                        }
+                        className="h-4 w-4 accent-violet-600"
+                      />
+                      <span>{t('editor.minigames.cipher.showLiveDecode')}</span>
+                    </label>
                   </div>
                 )}
               </div>

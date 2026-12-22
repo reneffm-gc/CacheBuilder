@@ -290,6 +290,34 @@ describe('authClient & ApiGameRepository', () => {
     expect(fetchMock.mock.calls[3][1].method).toBe('DELETE');
   });
 
+  it('supports beta token rotation, revocation and beta query param on public play endpoint', async () => {
+    setAuthToken('tok_owner');
+    const game = createEmptyGame('Beta-Game');
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(mockJsonResponse(200, { betaToken: 'secret-beta-token-123' }))
+      .mockResolvedValueOnce(mockJsonResponse(200, { ...game, betaPreview: true }))
+      .mockResolvedValueOnce(mockJsonResponse(204));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const repo = new ApiGameRepository('https://cachebuilder.de/api');
+    const token = await repo.rotateBetaToken(game.id);
+    expect(token).toBe('secret-beta-token-123');
+    expect(fetchMock.mock.calls[0][0]).toBe(
+      `https://cachebuilder.de/api/games/${game.id}/beta-token`
+    );
+    expect(fetchMock.mock.calls[0][1].method).toBe('POST');
+
+    const preview = await repo.getPublicGame(game.slug, token);
+    expect(preview?.betaPreview).toBe(true);
+    expect(fetchMock.mock.calls[1][0]).toBe(
+      `https://cachebuilder.de/api/play/${game.slug}?beta=secret-beta-token-123`
+    );
+
+    await repo.revokeBetaToken(game.id);
+    expect(fetchMock.mock.calls[2][1].method).toBe('DELETE');
+  });
+
   it('fetches admin analytics summary with Bearer token', async () => {
     setAuthToken('tok_admin');
     const sampleSummary = {

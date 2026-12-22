@@ -42,12 +42,17 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // OpenStreetMap-Kartenkacheln (Cache-first unter kanonischem Key)
+  // OpenStreetMap-, OpenTopoMap- und Satelliten-Kartenkacheln (Cache-first)
   if (
     url.hostname === 'tile.openstreetmap.org' ||
-    url.hostname.endsWith('.tile.openstreetmap.org')
+    url.hostname.endsWith('.tile.openstreetmap.org') ||
+    url.hostname.endsWith('.tile.opentopomap.org') ||
+    url.hostname === 'server.arcgisonline.com'
   ) {
-    const canonicalKey = `https://tile.openstreetmap.org${url.pathname}`;
+    const isOsm =
+      url.hostname === 'tile.openstreetmap.org' ||
+      url.hostname.endsWith('.tile.openstreetmap.org');
+    const canonicalKey = isOsm ? `https://tile.openstreetmap.org${url.pathname}` : req.url;
     event.respondWith(
       caches.open(TILE_CACHE).then(async (cache) => {
         const cached = await cache.match(canonicalKey);

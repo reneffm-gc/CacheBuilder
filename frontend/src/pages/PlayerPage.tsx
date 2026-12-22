@@ -15,6 +15,8 @@ import {
   CloudOff,
   Compass,
   Copy,
+  FlaskConical,
+  Headphones,
   MapPin,
   MessageSquare,
   Navigation,
@@ -48,6 +50,13 @@ import {
   relocateGameForPlayAnywhere,
 } from '../engine/geo';
 import { localizeGame } from '../engine/localizeGame';
+import {
+  isSpeechSupported,
+  loadTtsPreference,
+  saveTtsPreference,
+  speakText,
+  stopSpeaking,
+} from '../engine/speech';
 import { usePageSeo } from '../hooks/usePageSeo';
 import {
   addPlayerNote,
@@ -140,6 +149,9 @@ export function PlayerPage() {
   const [pendingHashRestore, setPendingHashRestore] = useState<RuntimeState | null>(null);
   const [hashRestoreError, setHashRestoreError] = useState<string | null>(null);
   const [transferToast, setTransferToast] = useState<string | null>(null);
+  const [readAloud, setReadAloud] = useState<boolean>(() => loadTtsPreference());
+  const ttsSupported = isSpeechSupported();
+  const lastSpokenRef = useRef<string>('');
 
   useEffect(() => {
     const onOnline = () => setIsOnline(true);
@@ -171,7 +183,8 @@ export function PlayerPage() {
   useEffect(() => {
     if (!id) return;
     setLoading(true);
-    gameRepository.getPublicGame(id).then((loaded) => {
+    const betaParam = new URLSearchParams(window.location.search).get('beta') || undefined;
+    gameRepository.getPublicGame(id, betaParam).then((loaded) => {
       if (!loaded) {
         setRawGame(null);
         setState(null);
@@ -190,9 +203,11 @@ export function PlayerPage() {
       } else {
         setState(startGame(localizeGame(normalized, locale)));
         reportedCompleteRef.current = null;
-        void gameRepository.recordPlayEvent(normalized.slug || normalized.id, {
-          type: 'start',
-        });
+        if (!normalized.betaPreview) {
+          void gameRepository.recordPlayEvent(normalized.slug || normalized.id, {
+            type: 'start',
+          });
+        }
       }
 
       const hashToken = extractSaveTokenFromHash(window.location.hash);
@@ -253,9 +268,9 @@ export function PlayerPage() {
     setState((prev) => (prev ? consumeAudioQueue(prev) : prev));
   }, [game, state?.audioQueue, muted]);
 
-  // Anonymen Abschluss einmalig melden
+  // Anonymen Abschluss einmalig melden (nicht bei Beta-Vorschau)
   useEffect(() => {
-    if (!rawGame || !state || state.status !== 'finished') return;
+    if (!rawGame || !state || state.status !== 'finished' || rawGame.betaPreview) return;
     if (reportedCompleteRef.current === state.gameId) return;
     reportedCompleteRef.current = state.gameId;
     const durationSeconds = Math.max(
@@ -269,7 +284,53 @@ export function PlayerPage() {
     });
   }, [rawGame, state?.status, state?.gameId, state?.startedAt, state?.finishInfo?.completionCode]);
 
-  // Zonen-Vibration & Ambient-Audio
+  // Sprachausgabe beim Verlassen stoppen
+  useEffect(() => {
+    return () => {
+      stopSpeaking();
+    };
+  }, []);
+
+  // Vorlese-Modus (Text-to-Speech)
+  useEffect(() => {
+    if (!readAloud || muted || !state || !game) {
+      stopSpeaking();
+      lastSpokenRef.current = '';
+      return;
+    }
+
+    const msg = state.messageQueue[0];
+    if (msg) {
+      const key = `msg:${msg.title}:${msg.text}`;
+      if (lastSpokenRef.current !== key) {
+        lastSpokenRef.current = key;
+        speakText(`${msg.title}. ${msg.text}`, locale);
+      }
+      return;
+    }
+
+    if (state.activeDialog) {
+      const dlg = game.dialogs.find((d) => d.id === state.activeDialog?.dialogId);
+      const node = dlg?.nodes.find((n) => n.id === state.activeDialog?.currentNodeId);
+      if (node) {
+        const key = `dlg:${node.id}`;
+        if (lastSpokenRef.current !== key) {
+          lastSpokenRef.current = key;
+          speakText(`${node.speaker ? `${node.speaker}: ` : ''}${node.text}`, locale);
+        }
+      }
+      return;
+    }
+
+    if (state.status === 'finished' && state.finishInfo) {
+      const key = `fin:${state.finishInfo.title}:${state.finishInfo.message}`;
+      if (lastSpokenRef.current !== key) {
+        lastSpokenRef.current = key;
+        speakText(`${state.finishInfo.title}. ${state.finishInfo.message}`, locale);
+      }
+    }
+  }, [readAloud, muted, state?.messageQueue, state?.activeDialog, state?.status, state?.finishInfo, game, locale]);
+
   useEffect(() => {
     if (!game || !state) return;
     const prev = prevInsideRef.current;
@@ -640,6 +701,27 @@ export function PlayerPage() {
                 </span>
               )}
             </button>
+            {ttsSupported && (
+              <button
+                type="button"
+                onClick={() => {
+                  const next = !readAloud;
+                  setReadAloud(next);
+                  saveTtsPreference(next);
+                  if (!next) stopSpeaking();
+                }}
+                title={readAloud ? t('player.ttsOff') : t('player.ttsOn')}
+                aria-label={readAloud ? t('player.ttsOff') : t('player.ttsOn')}
+                aria-pressed={readAloud}
+                className={`rounded-lg border p-1.5 transition-colors ${
+                  readAloud
+                    ? 'border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                    : 'border-slate-300 bg-white text-slate-600 hover:bg-slate-100'
+                }`}
+              >
+                <Headphones className="h-4 w-4" />
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setMuted((m) => !m)}
@@ -680,6 +762,12 @@ export function PlayerPage() {
       </header>
 
       <main className="mx-auto w-full max-w-2xl flex-1 p-3 space-y-3">
+        {rawGame?.betaPreview && (
+          <div className="flex items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50 px-3.5 py-2 text-xs font-semibold text-indigo-800">
+            <FlaskConical className="h-4 w-4 shrink-0" />
+            <span>{t('player.betaBanner')}</span>
+          </div>
+        )}
         {transferToast && (
           <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-900">
             {transferToast}

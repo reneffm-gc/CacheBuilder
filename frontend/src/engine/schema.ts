@@ -180,6 +180,26 @@ export interface ShakeMinigameConfig {
   hint?: string;
 }
 
+export interface RadioMinigameConfig {
+  type: 'radio';
+  minFreqMhz: number;
+  maxFreqMhz: number;
+  targetFreqMhz: number;
+  toleranceMhz: number;
+  transmissionText: string;
+  verifyCode?: string;
+  hint?: string;
+}
+
+export interface CipherMinigameConfig {
+  type: 'cipher';
+  plaintext: string;
+  shift: number;
+  expectedAnswer?: string;
+  showLiveDecode?: boolean;
+  hint?: string;
+}
+
 export type MinigameConfig =
   | LockMinigameConfig
   | HotColdMinigameConfig
@@ -187,7 +207,9 @@ export type MinigameConfig =
   | HotspotMinigameConfig
   | MorseMinigameConfig
   | CompassMinigameConfig
-  | ShakeMinigameConfig;
+  | ShakeMinigameConfig
+  | RadioMinigameConfig
+  | CipherMinigameConfig;
 
 export interface MinigameDef {
   id: string;
@@ -354,6 +376,8 @@ export interface GameDefinition {
   ownerId?: number;
   slug: string;
   status?: GameStatus;
+  betaToken?: string | null;
+  betaPreview?: boolean;
   schemaVersion: typeof SCHEMA_VERSION;
   meta: GameMeta;
   zones: Zone[];

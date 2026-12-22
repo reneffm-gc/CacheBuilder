@@ -7,6 +7,7 @@ import {
   CheckSquare,
   Clock,
   Download,
+  FileText,
   Gamepad2,
   GitBranch,
   Globe,
@@ -32,6 +33,7 @@ import QRCode from 'qrcode';
 import { Layout } from '../components/Layout';
 import { MapCanvas } from '../components/MapCanvas';
 import { QrCodeDisplay } from '../components/QrCodeDisplay';
+import { ReviewerDocModal } from '../components/ReviewerDocModal';
 import { ShareGameModal } from '../components/ShareGameModal';
 import { CharactersTab } from '../components/editor/CharactersTab';
 import { FlowchartTab } from '../components/editor/FlowchartTab';
@@ -98,6 +100,7 @@ export function EditorPage() {
   const [dirty, setDirty] = useState(false);
   const [saveNotice, setSaveNotice] = useState<string | null>(null);
   const [showShareModal, setShowShareModal] = useState(false);
+  const [showReviewerModal, setShowReviewerModal] = useState(false);
 
   const [selectedZoneId, setSelectedZoneId] = useState<string | null>(null);
   const [zoneDrawMode, setZoneDrawMode] = useState<'none' | 'circle' | 'polygon'>('none');
@@ -337,6 +340,15 @@ export function EditorPage() {
           >
             <Globe className="h-3.5 w-3.5" />
             {(game.status ?? 'draft') === 'published' ? t('common.published') : t('common.draft')}
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowReviewerModal(true)}
+            title={t('editor.reviewerDocTooltip')}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+          >
+            <FileText className="h-4 w-4" />
+            <span className="hidden lg:inline">{t('editor.reviewerDoc')}</span>
           </button>
           <button
             type="button"
@@ -1485,7 +1497,17 @@ export function EditorPage() {
         <ShareGameModal
           game={game}
           onPublish={() => void handleToggleStatus()}
+          onBetaTokenChange={(betaToken) =>
+            setGame((prev) => (prev ? { ...prev, betaToken } : prev))
+          }
           onClose={() => setShowShareModal(false)}
+        />
+      )}
+
+      {showReviewerModal && (
+        <ReviewerDocModal
+          game={game}
+          onClose={() => setShowReviewerModal(false)}
         />
       )}
     </Layout>
