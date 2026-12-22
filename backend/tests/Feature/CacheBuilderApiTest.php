@@ -7,6 +7,7 @@ use App\Support\DynamicMailService;
 use App\Support\SeoHtmlRenderer;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Tests\TestCase;
 
@@ -886,5 +887,18 @@ class CacheBuilderApiTest extends TestCase
             'email' => 'sec-owner@cachebuilder.de',
             'password' => 'wrong-password',
         ])->assertStatus(429);
+    }
+
+    public function test_sqlite_concurrency_pragmas_are_applied(): void
+    {
+        if (DB::getDriverName() !== 'sqlite') {
+            $this->markTestSkipped('Only applies to SQLite.');
+        }
+
+        $busyTimeout = DB::selectOne('PRAGMA busy_timeout');
+        $foreignKeys = DB::selectOne('PRAGMA foreign_keys');
+
+        $this->assertSame(5000, (int) ($busyTimeout->timeout ?? 0));
+        $this->assertSame(1, (int) ($foreignKeys->foreign_keys ?? 0));
     }
 }
