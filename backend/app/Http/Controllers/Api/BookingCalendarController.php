@@ -18,8 +18,22 @@ use Illuminate\Validation\Rule;
 
 class BookingCalendarController extends Controller
 {
+    private function ensureAdmin(Request $request): ?JsonResponse
+    {
+        if (! $request->user()?->isAdmin()) {
+            return response()->json([
+                'message' => 'Die Terminkalender-Funktion ist derzeit nur für Administratoren freigeschaltet.',
+            ], 403);
+        }
+
+        return null;
+    }
+
     public function index(Request $request): JsonResponse
     {
+        if ($denied = $this->ensureAdmin($request)) {
+            return $denied;
+        }
         $ownerId = $request->user()->id;
         $nowUtc = now();
 
@@ -42,6 +56,9 @@ class BookingCalendarController extends Controller
 
     public function show(Request $request, string $id): JsonResponse
     {
+        if ($denied = $this->ensureAdmin($request)) {
+            return $denied;
+        }
         $cal = BookingCalendar::with('mediaFiles', 'stages')->find($id);
         if (! $cal) {
             return response()->json(['message' => 'Terminkalender nicht gefunden.'], 404);
@@ -60,6 +77,9 @@ class BookingCalendarController extends Controller
 
     public function store(Request $request): JsonResponse
     {
+        if ($denied = $this->ensureAdmin($request)) {
+            return $denied;
+        }
         $data = $this->validateCalendar($request);
         if (! empty($data['gameId'])) {
             $ownsGame = Game::where('id', $data['gameId'])
@@ -86,6 +106,9 @@ class BookingCalendarController extends Controller
 
     public function update(Request $request, string $id): JsonResponse
     {
+        if ($denied = $this->ensureAdmin($request)) {
+            return $denied;
+        }
         $cal = BookingCalendar::find($id);
         if (! $cal) {
             return response()->json(['message' => 'Terminkalender nicht gefunden.'], 404);
@@ -134,6 +157,9 @@ class BookingCalendarController extends Controller
 
     public function destroy(Request $request, string $id): JsonResponse|Response
     {
+        if ($denied = $this->ensureAdmin($request)) {
+            return $denied;
+        }
         $cal = BookingCalendar::find($id);
         if (! $cal) {
             return response()->json(['message' => 'Terminkalender nicht gefunden.'], 404);
@@ -150,6 +176,9 @@ class BookingCalendarController extends Controller
 
     public function bookings(Request $request, string $id): JsonResponse
     {
+        if ($denied = $this->ensureAdmin($request)) {
+            return $denied;
+        }
         $cal = BookingCalendar::find($id);
         if (! $cal) {
             return response()->json(['message' => 'Terminkalender nicht gefunden.'], 404);
@@ -176,6 +205,9 @@ class BookingCalendarController extends Controller
 
     public function cancelBooking(Request $request, string $id, string $bookingId): JsonResponse
     {
+        if ($denied = $this->ensureAdmin($request)) {
+            return $denied;
+        }
         $cal = BookingCalendar::find($id);
         if (! $cal) {
             return response()->json(['message' => 'Terminkalender nicht gefunden.'], 404);
@@ -210,6 +242,9 @@ class BookingCalendarController extends Controller
 
     public function maintenanceNotify(Request $request, string $id): JsonResponse
     {
+        if ($denied = $this->ensureAdmin($request)) {
+            return $denied;
+        }
         $cal = BookingCalendar::find($id);
         if (! $cal) {
             return response()->json(['message' => 'Terminkalender nicht gefunden.'], 404);
@@ -281,6 +316,9 @@ class BookingCalendarController extends Controller
 
     public function listMedia(Request $request, string $id): JsonResponse
     {
+        if ($denied = $this->ensureAdmin($request)) {
+            return $denied;
+        }
         $cal = BookingCalendar::find($id);
         if (! $cal) {
             return response()->json(['message' => 'Terminkalender nicht gefunden.'], 404);
@@ -300,6 +338,9 @@ class BookingCalendarController extends Controller
 
     public function uploadMedia(Request $request, string $id): JsonResponse
     {
+        if ($denied = $this->ensureAdmin($request)) {
+            return $denied;
+        }
         $cal = BookingCalendar::find($id);
         if (! $cal) {
             return response()->json(['message' => 'Terminkalender nicht gefunden.'], 404);
@@ -349,6 +390,9 @@ class BookingCalendarController extends Controller
 
     public function deleteMedia(Request $request, string $id, string $mediaId): JsonResponse|Response
     {
+        if ($denied = $this->ensureAdmin($request)) {
+            return $denied;
+        }
         $cal = BookingCalendar::find($id);
         if (! $cal) {
             return response()->json(['message' => 'Terminkalender nicht gefunden.'], 404);
@@ -383,6 +427,9 @@ class BookingCalendarController extends Controller
 
     public function listStages(Request $request, string $id): JsonResponse
     {
+        if ($denied = $this->ensureAdmin($request)) {
+            return $denied;
+        }
         $cal = BookingCalendar::with('mediaFiles')->find($id);
         if (! $cal) {
             return response()->json(['message' => 'Terminkalender nicht gefunden.'], 404);
@@ -409,6 +456,9 @@ class BookingCalendarController extends Controller
 
     public function storeStage(Request $request, string $id): JsonResponse
     {
+        if ($denied = $this->ensureAdmin($request)) {
+            return $denied;
+        }
         $cal = BookingCalendar::find($id);
         if (! $cal) {
             return response()->json(['message' => 'Terminkalender nicht gefunden.'], 404);
@@ -442,6 +492,9 @@ class BookingCalendarController extends Controller
 
     public function updateStage(Request $request, string $id, string $stageId): JsonResponse
     {
+        if ($denied = $this->ensureAdmin($request)) {
+            return $denied;
+        }
         $cal = BookingCalendar::find($id);
         if (! $cal) {
             return response()->json(['message' => 'Terminkalender nicht gefunden.'], 404);
@@ -474,6 +527,9 @@ class BookingCalendarController extends Controller
 
     public function deleteStage(Request $request, string $id, string $stageId): JsonResponse|Response
     {
+        if ($denied = $this->ensureAdmin($request)) {
+            return $denied;
+        }
         $cal = BookingCalendar::find($id);
         if (! $cal) {
             return response()->json(['message' => 'Terminkalender nicht gefunden.'], 404);

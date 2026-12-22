@@ -55,15 +55,33 @@ class BookingCalendarApiTest extends TestCase
             'name' => 'Owner',
             'email' => 'cal-owner@cachebuilder.de',
             'password' => 'secret1234',
+            'is_admin' => true,
         ]);
         $other = User::create([
             'name' => 'Other',
             'email' => 'cal-other@cachebuilder.de',
             'password' => 'secret1234',
+            'is_admin' => true,
+        ]);
+        $regularUser = User::create([
+            'name' => 'RegularOwner',
+            'email' => 'cal-regular@cachebuilder.de',
+            'password' => 'secret1234',
         ]);
 
         $ownerToken = $owner->createToken('test')->plainTextToken;
         $otherToken = $other->createToken('test')->plainTextToken;
+        $regularToken = $regularUser->createToken('test')->plainTextToken;
+
+        // Normale Owner dürfen Terminkalender vorerst nicht nutzen (403)
+        $this->withHeader('Authorization', "Bearer {$regularToken}")
+            ->getJson('/api/calendars')
+            ->assertForbidden();
+        $this->app['auth']->forgetGuards();
+        $this->withHeader('Authorization', "Bearer {$regularToken}")
+            ->postJson('/api/calendars', $this->sampleCalendarPayload())
+            ->assertForbidden();
+        $this->app['auth']->forgetGuards();
 
         $created = $this->withHeader('Authorization', "Bearer {$ownerToken}")
             ->postJson('/api/calendars', $this->sampleCalendarPayload(['fixedStartCode' => 'SECRET']))
@@ -155,6 +173,7 @@ class BookingCalendarApiTest extends TestCase
             'name' => 'SchedOwner',
             'email' => 'sched@cachebuilder.de',
             'password' => 'secret1234',
+            'is_admin' => true,
         ]);
         $token = $owner->createToken('test')->plainTextToken;
 
@@ -249,6 +268,7 @@ class BookingCalendarApiTest extends TestCase
             'name' => 'BadgeOwner',
             'email' => 'badge@cachebuilder.de',
             'password' => 'secret1234',
+            'is_admin' => true,
         ]);
         $token = $owner->createToken('test')->plainTextToken;
 
@@ -303,6 +323,7 @@ class BookingCalendarApiTest extends TestCase
             'name' => 'StageOwner',
             'email' => 'stage-owner@cachebuilder.de',
             'password' => 'secret1234',
+            'is_admin' => true,
         ]);
         $token = $owner->createToken('test')->plainTextToken;
 

@@ -76,6 +76,7 @@ export function DashboardPage() {
   const [completionsGame, setCompletionsGame] = useState<GameDefinition | null>(null);
 
   const isAdmin = Boolean(apiMode && user?.isAdmin);
+  const canUseCalendars = !apiMode || isAdmin;
   const [registrationEnabled, setRegistrationEnabled] = useState<boolean | null>(null);
   const [savingSetting, setSavingSetting] = useState(false);
   const [showUserAdmin, setShowUserAdmin] = useState(false);
@@ -90,6 +91,7 @@ export function DashboardPage() {
   };
 
   const loadCalendars = async () => {
+    if (!canUseCalendars) return;
     try {
       const list = await calendarRepository.listCalendars();
       setCalendars(list);
@@ -100,8 +102,13 @@ export function DashboardPage() {
 
   useEffect(() => {
     void loadGames();
-    void loadCalendars();
-  }, []);
+    if (canUseCalendars) {
+      void loadCalendars();
+    } else {
+      setCalendars([]);
+      setSection('games');
+    }
+  }, [canUseCalendars]);
 
   useEffect(() => {
     if (!isAdmin) return;
@@ -210,7 +217,7 @@ export function DashboardPage() {
       title={t('dashboard.title')}
       subtitle={t('dashboard.subtitle')}
       actions={
-        section === 'calendars' ? (
+        canUseCalendars && section === 'calendars' ? (
           <button
             type="button"
             onClick={() => setEditingCalendar(createEmptyCalendar(t('cal.newDefaultTitle')))}
@@ -355,48 +362,50 @@ export function DashboardPage() {
         </section>
       )}
 
-      <div className="mb-5 flex gap-2 border-b border-slate-200 pb-3">
-        <button
-          type="button"
-          onClick={() => setSection('games')}
-          className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition-colors ${
-            section === 'games'
-              ? 'bg-slate-900 text-white shadow-sm'
-              : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
-          }`}
-        >
-          <Gamepad2 className="h-4 w-4" />
-          {t('dashboard.sectionGames')}
-          <span
-            className={`rounded-full px-1.5 py-0.5 text-[11px] font-bold ${
-              section === 'games' ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'
+      {canUseCalendars && (
+        <div className="mb-5 flex gap-2 border-b border-slate-200 pb-3">
+          <button
+            type="button"
+            onClick={() => setSection('games')}
+            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition-colors ${
+              section === 'games'
+                ? 'bg-slate-900 text-white shadow-sm'
+                : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
             }`}
           >
-            {games.length}
-          </span>
-        </button>
-        <button
-          type="button"
-          onClick={() => setSection('calendars')}
-          className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition-colors ${
-            section === 'calendars'
-              ? 'bg-slate-900 text-white shadow-sm'
-              : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
-          }`}
-        >
-          <CalendarDays className="h-4 w-4" />
-          {t('dashboard.sectionCalendars')}
-          <span
-            className={`rounded-full px-1.5 py-0.5 text-[11px] font-bold ${
-              section === 'calendars' ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'
+            <Gamepad2 className="h-4 w-4" />
+            {t('dashboard.sectionGames')}
+            <span
+              className={`rounded-full px-1.5 py-0.5 text-[11px] font-bold ${
+                section === 'games' ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'
+              }`}
+            >
+              {games.length}
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setSection('calendars')}
+            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition-colors ${
+              section === 'calendars'
+                ? 'bg-slate-900 text-white shadow-sm'
+                : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
             }`}
           >
-            {calendars.length}
-          </span>
-        </button>
-      </div>
+            <CalendarDays className="h-4 w-4" />
+            {t('dashboard.sectionCalendars')}
+            <span
+              className={`rounded-full px-1.5 py-0.5 text-[11px] font-bold ${
+                section === 'calendars' ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'
+              }`}
+            >
+              {calendars.length}
+            </span>
+          </button>
+        </div>
+      )}
 
-      {section === 'calendars' ? (
+      {canUseCalendars && section === 'calendars' ? (
         <div className="space-y-4">
           {calendars.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center space-y-3">
@@ -738,7 +747,7 @@ export function DashboardPage() {
           }}
         />
       )}
-      {editingCalendar && (
+      {canUseCalendars && editingCalendar && (
         <CalendarEditorModal
           initial={editingCalendar}
           games={games}
@@ -746,7 +755,7 @@ export function DashboardPage() {
           onClose={() => setEditingCalendar(null)}
         />
       )}
-      {bookingsCalendar && (
+      {canUseCalendars && bookingsCalendar && (
         <CalendarBookingsModal
           calendar={bookingsCalendar}
           onCalendarUpdated={(updated) => {
